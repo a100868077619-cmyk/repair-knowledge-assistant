@@ -81,12 +81,13 @@ class LocalRetriever:
         top_k: int = 5,
     ) -> list[RetrievalResult]:
         query_tokens = _tokenize(query)
+        query_terms = _tokenize_in_order(query)
         filtered_chunks = [
             chunk for chunk in self.chunks if _matches_filters(chunk, filters or {})
         ]
 
         results = [
-            self._score_chunk(chunk, query, query_tokens)
+            self._score_chunk(chunk, query, query_tokens, query_terms)
             for chunk in filtered_chunks
         ]
         useful_results = [result for result in results if result.score > 0]
@@ -97,17 +98,18 @@ class LocalRetriever:
         chunk: dict[str, Any],
         query: str,
         query_tokens: set[str],
+        query_terms: list[str],
     ) -> RetrievalResult:
         text = _searchable_text(chunk)
         text_tokens = _tokenize(text)
+        text_terms = _tokenize_in_order(text)
         matched_terms = sorted(query_tokens & text_tokens)
 
-        overlap = len(matched_terms)
-        coverage = overlap / max(len(query_tokens), 1)
-        density = overlap / math.sqrt(max(len(text_tokens), 1))
+        lexical_score = _lexical_recall_score(query_tokens, text_tokens, query_terms, text_terms)
+        rerank_score = _rerank_score(query, chunk, text, query_tokens, query_terms, text_tokens)
         intent_bonus = _intent_bonus(query, chunk.get("chunk_type", ""))
         exact_bonus = _exact_value_bonus(query, text)
-        score = round(coverage * 4 + density * 2 + intent_bonus + exact_bonus, 4)
+        score = round(lexical_score + rerank_score + intent_bonus + exact_bonus, 4)
 
         return RetrievalResult(
             chunk=chunk,
@@ -186,6 +188,129 @@ def _searchable_text(chunk: dict[str, Any]) -> str:
 
 def _tokenize(text: str) -> set[str]:
     return {token.lower() for token in TOKEN_PATTERN.findall(text)}
+
+
+def _tokenize_in_order(text: str) -> list[str]:
+    return [token.lower() for token in TOKEN_PATTERN.findall(text)]
+
+
+def _lexical_recall_score(
+    query_tokens: set[str],
+    text_tokens: set[str],
+    query_terms: list[str],
+    text_terms: list[str],
+) -> float:
+    matched_terms = query_tokens & text_tokens
+    overlap = len(matched_terms)
+    coverage = overlap / max(len(query_tokens), 1)
+    density = overlap / math.sqrt(max(len(text_tokens), 1))
+    phrase_bonus = _phrase_overlap_bonus(query_terms, text_terms)
+    return coverage * 3.5 + density * 1.5 + phrase_bonus
+
+
+def _phrase_overlap_bonus(query_terms: list[str], text_terms: list[str]) -> float:
+    if len(query_terms) < 2 or len(text_terms) < 2:
+        return 0.0
+
+    query_bigrams = {
+        f"{query_terms[index]} {query_terms[index + 1]}"
+        for index in range(len(query_terms) - 1)
+    }
+    text_bigrams = {
+        f"{text_terms[index]} {text_terms[index + 1]}"
+        for index in range(len(text_terms) - 1)
+    }
+    if not query_bigrams:
+        return 0.0
+    return len(query_bigrams & text_bigrams) / len(query_bigrams) * 1.75
+
+
+def _rerank_score(
+    query: str,
+    chunk: dict[str, Any],
+    text: str,
+    query_tokens: set[str],
+    query_terms: list[str],
+    text_tokens: set[str],
+) -> float:
+    return round(
+        _metadata_query_affinity(query, chunk)
+        + _keyword_field_bonus(query_tokens, chunk)
+        + _detected_value_bonus(query, chunk)
+        + _whole_query_substring_bonus(query, text)
+        + _compact_chunk_bonus(query_terms, text_tokens),
+        4,
+    )
+
+
+def _metadata_query_affinity(query: str, chunk: dict[str, Any]) -> float:
+    query_lower = query.lower()
+    bonus = 0.0
+    for key, weight in (
+        ("brand", 0.35),
+        ("year", 0.25),
+        ("model", 0.3),
+        ("engine", 0.45),
+        ("engine_generation", 0.35),
+        ("system", 0.35),
+        ("doc_type", 0.35),
+    ):
+        value = chunk.get(key)
+        if value and str(value).lower() in query_lower:
+            bonus += weight
+    return bonus
+
+
+def _keyword_field_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
+    bonus = 0.0
+    if "capacity" in query_tokens or "oil" in query_tokens or "coolant" in query_tokens:
+        if chunk.get("chunk_type") in {"fluid_spec", "spec_table"}:
+            bonus += 0.9
+    if "torque" in query_tokens or "nm" in query_tokens:
+        if chunk.get("chunk_type") == "torque_spec":
+            bonus += 1.0
+    if query_tokens & {"fault", "code", "dtc"}:
+        if chunk.get("chunk_type") == "fault_code" or chunk.get("doc_type") == "fault_code":
+            bonus += 1.0
+    if query_tokens & {"wiring", "connector", "pin", "fuse", "relay"}:
+        if chunk.get("chunk_type") == "wiring":
+            bonus += 0.9
+    if query_tokens & {"maintenance", "interval", "service"}:
+        if chunk.get("doc_type") == "maintenance_schedule":
+            bonus += 0.65
+    return bonus
+
+
+def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
+    metadata = chunk.get("metadata") or {}
+    detected = metadata.get("detected_values") or {}
+    query_lower = query.lower()
+    bonus = 0.0
+    for values, weight in (
+        ("fault_codes", 0.9),
+        ("fluid_values", 0.7),
+        ("torque_values", 0.7),
+        ("wiring_refs", 0.7),
+    ):
+        for value in detected.get(values) or []:
+            if str(value).lower() in query_lower:
+                bonus += weight
+    return bonus
+
+
+def _whole_query_substring_bonus(query: str, text: str) -> float:
+    normalized_query = " ".join(_tokenize_in_order(query))
+    normalized_text = " ".join(_tokenize_in_order(text))
+    if normalized_query and normalized_query in normalized_text:
+        return 1.25
+    return 0.0
+
+
+def _compact_chunk_bonus(query_terms: list[str], text_tokens: set[str]) -> float:
+    if not query_terms:
+        return 0.0
+    matched_density = len(set(query_terms) & text_tokens) / max(len(text_tokens), 1)
+    return min(matched_density * 3, 0.75)
 
 
 def _intent_bonus(query: str, chunk_type: str) -> float:

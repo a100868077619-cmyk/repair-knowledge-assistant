@@ -25,7 +25,7 @@ class LocalRetrieverTest(unittest.TestCase):
 
         self.assertGreaterEqual(len(results), 1)
         top = results[0].to_dict()
-        self.assertEqual(top["chunk_type"], "spec_table")
+        self.assertEqual(top["chunk_type"], "fluid_spec")
         self.assertIn("5.25 L", top["text"])
         self.assertEqual(top["page_start"], 1)
 
@@ -81,7 +81,55 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(results[0].chunk["chunk_type"], "fault_code")
         self.assertIn("P0171", results[0].chunk["text"])
 
+    def test_hybrid_rerank_prefers_specific_torque_chunk_over_broader_procedure(self) -> None:
+        chunks = [
+            {
+                "chunk_id": "chk_procedure",
+                "document_id": "doc_1",
+                "chunk_type": "procedure",
+                "text": "Oil replacement procedure for BMW B48. Drain plug service steps and oil fill checks.",
+                "source_file": "repair.txt",
+                "source_uri": "oss://repair-knowledge/raw/bmw/2020/repair.txt",
+                "page_start": 1,
+                "page_end": 1,
+                "section_title": "Oil replacement procedure",
+                "brand": "BMW",
+                "year": "2020",
+                "engine": "B48",
+                "system": "engine",
+                "doc_type": "repair_manual",
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_torque",
+                "document_id": "doc_1",
+                "chunk_type": "torque_spec",
+                "text": "Oil drain plug torque\nTighten drain plug to 30 Nm.",
+                "source_file": "repair.txt",
+                "source_uri": "oss://repair-knowledge/raw/bmw/2020/repair.txt",
+                "page_start": 2,
+                "page_end": 2,
+                "section_title": "Oil drain plug torque",
+                "brand": "BMW",
+                "year": "2020",
+                "engine": "B48",
+                "system": "engine",
+                "doc_type": "repair_manual",
+                "metadata": {"detected_values": {"torque_values": ["30 Nm"]}},
+            },
+        ]
+        retriever = LocalRetriever(chunks)
+
+        results = retriever.search(
+            "BMW drain plug torque 30 Nm",
+            filters={"brand": "BMW", "year": "2020", "engine": "B48"},
+            top_k=2,
+        )
+
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_torque")
+        self.assertGreater(results[0].score, results[1].score)
+
 
 if __name__ == "__main__":
     unittest.main()
-
