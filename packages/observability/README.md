@@ -1,0 +1,1 @@
+# Observability\n\nRetrieval trace helpers for query, evidence, verification, score, and latency logs.\n

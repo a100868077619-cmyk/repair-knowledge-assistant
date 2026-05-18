@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+
+# Build outputs
+dist/
+build/
+.next/
+infra/aliyun/build/
+infra/aliyun/dist/
+
+# Environment
+.env
+.env.local
+
+# Large local data
+data/
+raw/
+ocr/
+normalized/
+chunks/
+embeddings/
+
+# Logs
+*.log

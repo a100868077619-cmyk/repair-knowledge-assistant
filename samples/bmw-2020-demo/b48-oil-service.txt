@@ -1,0 +1,14 @@
+Engine oil service
+Capacity with filter: 5.25 L
+Oil grade: BMW Longlife-01 FE 0W-30
+
+Oil replacement procedure
+1. Warm the engine to operating temperature.
+2. Remove the oil drain plug and drain engine oil.
+3. Replace the oil filter element and sealing rings.
+4. Install the drain plug and tighten to the specified torque.
+5. Fill engine oil and check the oil level.
+
+Fault code P0171
+System too lean. Check intake leaks, crankcase ventilation, fuel trim values, and mass air flow sensor readings.
+

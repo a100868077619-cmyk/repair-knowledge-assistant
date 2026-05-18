@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>汽修资料检索</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="query-panel">
+        <div class="masthead">
+          <p class="eyebrow">Repair Knowledge Assistant</p>
+          <h1>汽修资料检索</h1>
+          <p class="lede">上传小型 TXT/PDF 到 OSS，解析最新任务，同步 chunks 后检索证据。</p>
+        </div>
+
+        <form id="upload-form" class="upload-form">
+          <label class="question-label" for="material-file">上传资料</label>
+          <input id="material-file" name="file" type="file" accept=".txt,.pdf,application/pdf,text/plain" />
+          <div class="actions compact-actions">
+            <button type="submit" class="secondary-button">上传到 OSS</button>
+            <button type="button" id="parse-button" class="ghost-button">解析最新任务</button>
+            <button type="button" id="sync-button" class="ghost-button">同步云端 chunks</button>
+          </div>
+          <p id="upload-status" class="status">支持小型 .txt / .pdf 文件。当前 MVP 上传限制：50MB。</p>
+        </form>
+
+        <section class="task-panel">
+          <div class="task-head">
+            <strong>任务状态</strong>
+            <button type="button" id="tasks-button" class="ghost-button small-button">刷新</button>
+          </div>
+          <div id="tasks-list" class="tasks-list">尚未加载任务状态。</div>
+        </section>
+
+        <form id="query-form" class="query-form">
+          <label class="question-label" for="question">问题</label>
+          <textarea id="question" name="question" rows="4">2020 BMW B48 oil capacity</textarea>
+
+          <div class="filters">
+            <label>
+              品牌
+              <input name="brand" value="BMW" />
+            </label>
+            <label>
+              年份
+              <input name="year" value="2020" />
+            </label>
+            <label>
+              车型
+              <input name="model" placeholder="X5" />
+            </label>
+            <label>
+              发动机
+              <input name="engine" value="B48" />
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="submit">检索资料</button>
+            <span id="status" class="status">API: http://127.0.0.1:8080</span>
+          </div>
+        </form>
+      </section>
+
+      <section class="result-panel">
+        <div class="result-head">
+          <h2>检索证据</h2>
+          <span id="result-count">等待查询</span>
+        </div>
+        <div id="results" class="results"></div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
