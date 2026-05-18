@@ -1,4 +1,4 @@
-﻿# Repair Knowledge Assistant - Project Handoff
+# Repair Knowledge Assistant - Project Handoff
 
 This file is the durable memory for Codex sessions. When a new chat, new computer,
 or compacted context starts, read this file first.
@@ -174,7 +174,7 @@ Not finished yet:
 The real Aliyun small loop has been verified:
 
 1. Local web/API uploads `.txt` and small `.pdf` files to OSS.
-2. OSS trigger must watch `raw/` uploads without a hardcoded `.txt` suffix.
+2. OSS trigger watches `raw/` uploads without a hardcoded `.txt` suffix.
 3. FC writes ingest reports under:
    `oss://repair-knowledge-dev/reports/ingest-tasks/`
 4. Local parser worker reads the latest ingest report, downloads the source file,
@@ -190,6 +190,12 @@ Current local API port:
 
 ```text
 http://127.0.0.1:8080
+```
+
+Verified alternate test port:
+
+```text
+http://127.0.0.1:8090
 ```
 
 Current launcher split:
@@ -211,10 +217,28 @@ Known verified objects:
   `oss://repair-knowledge-dev/raw/bmw/2020/b48/upload-smoke-20260517.txt`
 - API upload smoke after fixing web upload:
   `oss://repair-knowledge-dev/raw/bmw/2020/b48/api-upload-test.txt`
+- PDF upload smoke:
+  `oss://repair-knowledge-dev/raw/bmw/2020/b48/b48-pdf-smoke.pdf`
 
 Known verified query result:
 
 ```text
 Question: 2020 BMW B48 oil capacity
 Answer/evidence text: Capacity with filter: 5.25 L
+verification.status: verified
+confidence: 0.9
+```
+
+## Latest Verified PDF Small-Loop
+
+```text
+2026-05-18 17:08 +0800
+upload pdf -> OSS -> FC ingest report -> parse latest -> sync chunks -> query
+source_uri: oss://repair-knowledge-dev/raw/bmw/2020/b48/b48-pdf-smoke.pdf
+task_id: tsk_repair_knowledge_dev_raw_bmw_2020_b48_b48_pdf_smoke_pdf_e72d48eb6d89e2cd840ba7f39e26e96e
+normalized_uri: oss://repair-knowledge-dev/normalized/doc_b48_pdf_smoke.json
+chunks_uri: oss://repair-knowledge-dev/chunks/doc_b48_pdf_smoke.jsonl
+chunk_count after parse: 1
+chunk_count after sync: 17
+query trace verification: verified (0.9)
 ```
