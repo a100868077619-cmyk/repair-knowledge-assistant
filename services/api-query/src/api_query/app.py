@@ -551,10 +551,19 @@ def _enrich_task_detail(detail: dict[str, Any]) -> dict[str, Any]:
         return detail
 
     normalized_name = Path(str(normalized_uri)).name
+    normalized_candidates = {
+        normalized_name,
+        normalized_name.replace(".json", ".normalized.json"),
+    }
     local_candidates = [
-        ROOT / "data" / "web-parse-latest" / normalized_name,
-        ROOT / "data" / "cloud-parse-worker" / normalized_name,
-        ROOT / "data" / "local-pipeline-demo" / normalized_name,
+        ROOT / parent / candidate
+        for parent in (
+            Path("data/web-parse-latest"),
+            Path("data/cloud-parse-worker"),
+            Path("data/local-pipeline-demo"),
+            Path("data/pdf-smoke-output"),
+        )
+        for candidate in normalized_candidates
     ]
     for candidate in local_candidates:
         if not candidate.exists():

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "packages" / "retriever"))
 sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
 
 from api_query import create_handler
-from api_query.app import _build_upload_object_key, _parse_multipart_upload
+from api_query.app import _build_upload_object_key, _enrich_task_detail, _parse_multipart_upload
 from retriever import LocalRetriever
 
 
@@ -158,6 +158,24 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertIn(response.status, {200, 500})
         self.assertTrue("tasks" in payload or "error" in payload)
+
+    def test_enrich_task_detail_reads_local_normalized_suffix_variant(self) -> None:
+        detail = {
+            "task_id": "tsk_pdf",
+            "source_uri": "oss://repair-knowledge-dev/raw/bmw/2020/b48/b48-pdf-smoke.pdf",
+            "normalized_uri": "oss://repair-knowledge-dev/normalized/doc_b48_pdf_smoke.json",
+            "status": "PARSED",
+        }
+
+        enriched = _enrich_task_detail(detail)
+
+        self.assertEqual(enriched["source_file"], "b48-pdf-smoke.pdf")
+        self.assertEqual(enriched["metadata"]["brand"], "BMW")
+        self.assertEqual(enriched["metadata"]["year"], "2020")
+        self.assertEqual(enriched["metadata"]["engine"], "B48")
+        self.assertEqual(enriched["metadata"]["system"], "engine")
+        self.assertEqual(enriched["metadata"]["doc_type"], "repair_manual")
+        self.assertEqual(enriched["metadata"]["dtc"], "P0171")
 
 
 if __name__ == "__main__":
