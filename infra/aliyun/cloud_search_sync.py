@@ -1,8 +1,16 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 from pathlib import Path
+
+
+def _aliyun_cli_default() -> Path:
+    configured = Path.home() / ".local" / "bin" / "aliyun"
+    if configured.exists():
+        return configured
+    return Path("aliyun")
 
 
 def run(command: list[str]) -> str:
@@ -63,7 +71,7 @@ def sync_chunks(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Download OSS chunks for local search.")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser.add_argument("--aliyun", type=Path, default=_aliyun_cli_default())
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--bucket", default="repair-knowledge-dev")
     parser.add_argument("--work-dir", type=Path, default=Path("data/cloud-search"))
@@ -75,11 +83,8 @@ def main() -> None:
     args = parser.parse_args()
 
     result = sync_chunks(args.aliyun, args.region, args.bucket, args.work_dir, args.output)
-    import json
-
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
     main()
-

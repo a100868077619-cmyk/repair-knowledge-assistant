@@ -1,4 +1,4 @@
-# Web Repair App
+﻿# Web Repair App
 
 修理工查询网页端。
 
@@ -20,16 +20,16 @@
 
 ## Local Run
 
-Recommended cloud-backed run from repository root:
+Recommended cloud-backed run from Ubuntu / WSL repository root:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\start_cloud_web.ps1
+```bash
+./scripts/start_cloud_web.sh
 ```
 
 This command syncs OSS `chunks/` into:
 
 ```text
-data\cloud-search\combined_chunks.jsonl
+data/cloud-search/combined_chunks.jsonl
 ```
 
 Then it starts the local API with that cloud-synced chunks file.
@@ -54,7 +54,7 @@ FC report -> reports/ingest-tasks/tsk_repair_knowledge_dev_raw_bmw_2020_b48_uplo
 Open:
 
 ```text
-C:\Users\55036\Documents\Codex\2026-05-17\new-chat\repair-knowledge-assistant\apps\web-repair\index.html
+/home/hj/projects/repair-knowledge-assistant/apps/web-repair/index.html
 ```
 
 Alternative local demo API from repository root:
@@ -76,3 +76,4 @@ Capacity with filter: 5.25 L
 source: b48-oil-service.txt
 page: 1
 ```
+

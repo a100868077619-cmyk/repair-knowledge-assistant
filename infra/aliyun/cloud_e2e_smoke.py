@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -15,6 +15,13 @@ sys.path.insert(0, str(ROOT / "packages" / "retriever"))
 from cloud_parse_worker import parse_report_task
 from cloud_search_sync import sync_chunks
 from retriever import LocalRetriever
+
+
+def _aliyun_cli_default() -> Path:
+    configured = Path.home() / ".local" / "bin" / "aliyun"
+    if configured.exists():
+        return configured
+    return Path("aliyun")
 
 
 def run(command: list[str]) -> str:
@@ -81,7 +88,7 @@ def wait_for_report(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run real Aliyun ingest-to-search smoke test.")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser.add_argument("--aliyun", type=Path, default=_aliyun_cli_default())
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--bucket", default="repair-knowledge-dev")
     parser.add_argument(
@@ -100,7 +107,8 @@ def main() -> None:
     args = parser.parse_args()
 
     marker = datetime.now().strftime("%Y%m%d%H%M%S")
-    object_key = args.object_key or f"raw/bmw/2020/b48-oil-service-smoke-{marker}.txt"
+    default_suffix = args.source.suffix.lower() or ".txt"
+    object_key = args.object_key or f"raw/bmw/2020/b48-oil-service-smoke-{marker}{default_suffix}"
     object_key = object_key.replace("{marker}", marker)
     source_uri = f"oss://{args.bucket}/{object_key}"
     report_marker = Path(object_key).stem.replace("-", "_").lower()
@@ -177,3 +185,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

@@ -1,4 +1,4 @@
-# Repair Knowledge Assistant
+﻿# Repair Knowledge Assistant
 
 汽修资料智能检索系统，用于把维修手册、保养数据、故障码、电路图、零件资料等文档沉淀为可追溯的问答能力。
 
@@ -13,13 +13,11 @@ OSS raw upload
   -> FC OSS trigger
   -> ingest task
   -> parser worker
-  -> OCR/table extraction/normalization
+  -> normalization
   -> repair-aware chunker
-  -> embedding worker
-  -> vector store + metadata database
+  -> local/cloud chunk sync
   -> query API
   -> web app
-  -> Bailian answer generation with citations
 ```
 
 ## Repository Layout
@@ -39,12 +37,12 @@ packages/
   bailian-client/    # 阿里云百炼调用封装
   chunker/           # 汽修资料切分规则
   document-parser/   # PDF/Word/Excel/图片解析
-  retriever/         # 混合检索、过滤、重排
+  retriever/         # 检索、过滤、重排
   schema/            # 数据结构与元数据定义
   eval/              # 检索质量评测
 
 infra/
-  aliyun/            # OSS、FC、数据库、向量库部署说明和脚本
+  aliyun/            # OSS、FC、部署脚本和云端 smoke
 
 docs/
   architecture.md
@@ -54,24 +52,50 @@ docs/
   codex-workflow.md
 ```
 
-## First Milestone
+## WSL-First Run
 
-先用 10 到 30 份宝马维修资料跑通闭环：
+Current working repository root:
 
-1. 上传文件到 OSS `raw/`
-2. FC 接收上传事件并登记任务
-3. 解析 PDF 文本和基础表格
-4. 按汽修语义切分 chunk
-5. 生成 embedding 并入库
-6. 网页端查询并返回带出处的答案
-7. 用标准问题集评估召回准确率
+```text
+/home/hj/projects/repair-knowledge-assistant
+```
+
+Recommended startup flow:
+
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+./scripts/start_cloud_web.sh
+```
+
+Windows entrypoint is still available, but it now only delegates into WSL:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start_cloud_web.ps1
+```
+
+## Current Closed Loop
+
+1. Upload `.txt` or small `.pdf` files from the web page to OSS `raw/`
+2. OSS trigger creates an ingest task report
+3. Run `解析最新任务` or `infra/aliyun/cloud_parse_worker.py` to parse the latest task
+4. Sync cloud chunks into the local API dataset
+5. Query evidence from the web UI with structured filters
 
 ## Local Pipeline Demo
 
-Run a local parse-and-chunk demo from repository root:
+Run a local parse-and-chunk demo from the WSL repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe scripts\local_pipeline.py samples\bmw-2020-demo\b48-oil-service.txt --output-dir data\local-pipeline-demo --source-uri oss://repair-knowledge/raw/bmw/2020/b48-oil-service.txt --brand BMW --year 2020 --engine B48 --system engine --doc-type repair_manual
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+python3 scripts/local_pipeline.py \
+  samples/bmw-2020-demo/b48-oil-service.txt \
+  --output-dir data/local-pipeline-demo \
+  --source-uri oss://repair-knowledge/raw/bmw/2020/b48-oil-service.txt \
+  --brand BMW \
+  --year 2020 \
+  --engine B48 \
+  --system engine \
+  --doc-type repair_manual
 ```
 
 Expected output:

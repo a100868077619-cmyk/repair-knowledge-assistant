@@ -1,4 +1,4 @@
-# Repair Knowledge Assistant - Project Handoff
+﻿# Repair Knowledge Assistant - Project Handoff
 
 This file is the durable memory for Codex sessions. When a new chat, new computer,
 or compacted context starts, read this file first.
@@ -37,10 +37,19 @@ Capacity with filter: 5.25 L
 - FC function: `process-materials`
 - FC runtime: Python 3.10
 - FC handler: `index.handler`
-- Aliyun CLI path on Windows: `C:\aliyun-cli\aliyun.exe`
+- Aliyun CLI in WSL: `aliyun` or `~/.local/bin/aliyun`
+- Windows Aliyun CLI fallback: `C:\aliyun-cli\aliyun.exe`
 
 Do not commit or paste secrets. The local Aliyun CLI is already configured on the
 user's machine.
+
+## Network Note
+
+- General internet access may be available during development.
+- GitHub remote connectivity is controlled separately and may be disabled even
+  when other external network access works.
+- Before running `git push`, `git pull`, or other GitHub remote operations,
+  explicitly confirm that GitHub remote access has been enabled by the user.
 
 ## Important Local Paths
 
@@ -48,23 +57,23 @@ user's machine.
   `/home/hj/projects/repair-knowledge-assistant`
 - Legacy Windows snapshot root:
   `C:\Users\55036\Documents\Codex\2026-05-17\new-chat\repair-knowledge-assistant`
-- Python runtime:
-  `C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe`
+- Preferred Python runtime:
+  `/home/hj/projects/repair-knowledge-assistant/.venv/bin/python`
 - Web app:
-  `apps\web-repair\index.html`
+  `/home/hj/projects/repair-knowledge-assistant/apps/web-repair/index.html`
 - Query API:
-  `services\api-query\src\api_query\app.py`
+  `/home/hj/projects/repair-knowledge-assistant/services/api-query/src/api_query/app.py`
 - FC ingest function:
-  `services\fc-oss-ingest`
+  `/home/hj/projects/repair-knowledge-assistant/services/fc-oss-ingest`
 - Parser worker:
-  `services\worker-parser`
+  `/home/hj/projects/repair-knowledge-assistant/services/worker-parser`
 - Cloud scripts:
-  `infra\aliyun`
+  `/home/hj/projects/repair-knowledge-assistant/infra/aliyun`
 
 ## Codex Access And Model Policy
 
-When working from Codex on this machine, Ubuntu commands may need to run through
-WSL explicitly:
+When working from Codex on this machine, treat Ubuntu / WSL as the primary runtime
+environment and run project commands there:
 
 ```powershell
 wsl -d Ubuntu -- bash -lc 'cd /home/hj/projects/repair-knowledge-assistant && ...'
@@ -90,33 +99,50 @@ Token-saving rules:
 - Keep immediate task order in `NEXT_STEPS.md`.
 - After meaningful progress, update this file with verified facts only.
 
-## Industrial Roadmap Reserve
+## Current Web And Retrieval State
 
-Long-term direction: evolve this project into an industrial AI repair knowledge
-infrastructure, but do not implement the full AI Engineering OS immediately.
+Verified as of 2026-05-18:
 
-The reserve roadmap is documented in:
+- The local web flow is now fully usable for iterative testing on:
+  `http://127.0.0.1:8000`
+- Verified browser loop:
+  1. upload source file
+  2. parse latest task
+  3. sync cloud chunks
+  4. query evidence
+  5. switch task context from the task list
+- The web UI now includes:
+  - upload / parse / sync / query busy states
+  - auto-refreshing task list
+  - task summary counts
+  - clickable task cards
+  - task-context panel showing whether metadata came from latest parse or historical backfill
+  - query filters for `system`, `doc_type`, and `dtc`
+- Task detail API now exists:
+  - `GET /tasks`
+  - `GET /tasks/{task_id}`
+- Historical parsed tasks without embedded metadata are backfilled from local cached
+  normalized documents when available.
+- Metadata inference has been strengthened in `infra/aliyun/cloud_parse_worker.py`
+  to better detect `brand`, `year`, `engine`, `model`, `system`, `dtc`, and
+  improved `doc_type` heuristics.
+- The current retrieval layer now accepts structured filters for:
+  - `brand`
+  - `year`
+  - `model`
+  - `engine`
+  - `system`
+  - `doc_type`
+  - `dtc`
 
-```text
-docs/industrial-ai-repair-os-roadmap.md
-```
+Important current limitation:
 
-Current decision:
-
-- Deterministic verification now exists in `packages/verification`; `/query` responses include verification status, confidence, risk level, evidence count, and rule issues.
-- Benchmark and failure-case datasets now exist under `data/benchmark/` and `data/failure-cases/`; `scripts/run_retrieval_benchmark.py` runs the local retrieval regression benchmark.
-- Repair-aware chunking now classifies fluid specs, torque specs, warnings, wiring, fault codes, procedures, maintenance schedules, parts catalog entries, and generic spec tables; chunk metadata records risk level and detected values.
-- Metadata schema now supports year ranges, engine generation, transmission, market, language, source type/priority, and confidence fields for retrieval truth verification.
-- `docs/retrieval-truth-policy.md` defines required evidence, source priority, vehicle applicability, high-risk answer behavior, verification checks, confidence guidance, and failure recording.
-- Treat the industrial architecture as a north-star, not the current build plan.
-- Near-term work follows minimum industrialization: retrieval truth policy,
-  stronger metadata, repair-aware chunking, benchmark/failure datasets,
-  deterministic verification, and retrieval observability.
-- Delay complex Agent Mesh work until retrieval quality, metadata, benchmark,
-  and verification loops are stable.
-- Remind the team to revisit the roadmap when benchmark coverage reaches 100+
-  verified questions, hybrid retrieval/rerank exists, or production/multi-user
-  deployment becomes the next milestone.
+- Structured filters are now wired through the API and web UI, but the active
+  local demo chunk dataset is still mixed between older and newer chunk metadata
+  generations.
+- This means filters such as `doc_type=fault_code` and `dtc=P0171` may behave
+  strictly, yet still feel sparse until the whole demo dataset is regenerated
+  with the latest metadata inference and chunker output.
 
 ## Current Implementation State
 
@@ -131,7 +157,7 @@ Working now:
 - Upload from web/API to Aliyun OSS.
 - OSS -> FC trigger that creates ingest task reports.
 - Local parser worker that consumes latest OSS ingest report.
-- Local sync from OSS `chunks/` into `data\cloud-search\combined_chunks.jsonl`.
+- Local sync from OSS `chunks/` into `data/cloud-search/combined_chunks.jsonl`.
 
 Not finished yet:
 
@@ -148,7 +174,7 @@ Not finished yet:
 The real Aliyun small loop has been verified:
 
 1. Local web/API uploads `.txt` and small `.pdf` files to OSS.
-2. OSS triggers FC.
+2. OSS trigger must watch `raw/` uploads without a hardcoded `.txt` suffix.
 3. FC writes ingest reports under:
    `oss://repair-knowledge-dev/reports/ingest-tasks/`
 4. Local parser worker reads the latest ingest report, downloads the source file,
@@ -157,13 +183,24 @@ The real Aliyun small loop has been verified:
    - `chunks/*.jsonl`
    - `reports/parse-status/*.json`
 5. Local sync downloads cloud chunks to:
-   `data\cloud-search\combined_chunks.jsonl`
+   `data/cloud-search/combined_chunks.jsonl`
 6. Local query returns evidence from synced chunks.
 
 Current local API port:
 
 ```text
 http://127.0.0.1:8080
+```
+
+Current launcher split:
+
+- Primary entrypoint: `./scripts/start_cloud_web.sh` from WSL
+- Windows helper: `scripts/start_cloud_web.ps1`, which delegates into WSL
+
+Current verified local regression state:
+
+```text
+python3 -m unittest services/api-query/tests/test_api_query.py infra/aliyun/tests/test_cloud_e2e_smoke.py infra/aliyun/tests/test_cloud_parse_worker.py -> 15 tests passing
 ```
 
 Known verified objects:
@@ -181,229 +218,3 @@ Known verified query result:
 Question: 2020 BMW B48 oil capacity
 Answer/evidence text: Capacity with filter: 5.25 L
 ```
-
-Latest verified real loop:
-
-```text
-2026-05-17 20:10 +0800
-upload -> OSS -> FC ingest report -> parse latest -> sync chunks
-source_uri: oss://repair-knowledge-dev/raw/bmw/2020/b48/api-upload-test.txt
-task_id: tsk_repair_knowledge_dev_raw_bmw_2020_b48_api_upload_test_txt_ec9ecaa2374a92234d31e53ca0433aee
-normalized_uri: oss://repair-knowledge-dev/normalized/doc_api_upload_test.json
-chunks_uri: oss://repair-knowledge-dev/chunks/doc_api_upload_test.jsonl
-chunk_count after sync: 14
-status: PARSED
-```
-
-## OSS Layout Used By The MVP
-
-Current MVP writes/reads these prefixes:
-
-```text
-raw/                         uploaded source files
-reports/ingest-tasks/        FC-created ingest reports
-normalized/                  normalized parsed document JSON
-chunks/                      chunk JSONL files
-reports/parse-status/        parser status reports by task id
-```
-
-Default upload prefix used by the local web/API:
-
-```text
-raw/bmw/2020/b48/
-```
-
-This is only an MVP default. Later the web app should let users choose brand,
-year, model, engine, system, and document type.
-
-## Useful Commands
-
-Run API tests:
-
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest services.api-query.tests.test_api_query
-```
-
-Start the local cloud-backed web API:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\start_cloud_web.ps1
-```
-
-Open the web page manually:
-
-```text
-apps\web-repair\index.html
-```
-
-Run a real cloud smoke test:
-
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe infra\aliyun\cloud_e2e_smoke.py
-```
-
-Upload through the local API:
-
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe scripts\upload_via_api.py
-```
-
-Check API health once the server is running:
-
-```powershell
-Invoke-RestMethod -Method GET -Uri http://127.0.0.1:8080/health
-```
-
-Check task list once the server is running:
-
-```powershell
-Invoke-RestMethod -Method GET -Uri http://127.0.0.1:8080/tasks
-```
-
-Run the full current test suite by area:
-
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest services.api-query.tests.test_api_query
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest infra.aliyun.tests.test_cloud_search_sync
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest infra.aliyun.tests.test_cloud_parse_worker
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest packages.chunker.tests.test_repair_chunker
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest packages.retriever.tests.test_local_retriever
-```
-
-## API Endpoints
-
-Current local API endpoints:
-
-- `GET /health`
-- `POST /query`
-- `POST /upload`
-- `POST /sync`
-- `POST /parse-latest`
-- `GET /tasks`
-
-The newest endpoint, `GET /tasks`, should list recent ingest reports and parsed
-status with fields like:
-
-- `task_id`
-- `ingest_report_uri`
-- `last_modified`
-- `size`
-- `parsed`
-
-Useful environment/config defaults:
-
-- API host: `127.0.0.1`
-- API port: `8080`
-- `ALIYUN_CLI`: `C:\aliyun-cli\aliyun.exe`
-- `ALIYUN_REGION`: `cn-beijing`
-- `UPLOAD_PREFIX`: `raw/bmw/2020/b48`
-- Cloud chunks file:
-  `data\cloud-search\combined_chunks.jsonl`
-
-## Component Map
-
-- `apps\web-repair`: static HTML/CSS/JS web page used by repair workers.
-- `services\api-query`: local HTTP API for health, upload, parse, sync, tasks,
-  and query.
-- `services\fc-oss-ingest`: Aliyun FC function that receives OSS events and
-  writes ingest task reports.
-- `services\worker-parser`: parser worker logic.
-- `packages\document-parser`: document text/table extraction utilities.
-- `packages\chunker`: repair-aware chunking rules.
-- `packages\retriever`: local JSONL retrieval.
-- `packages\schema`: shared document, chunk, and ingest data models.
-- `infra\aliyun`: cloud deployment, trigger, smoke-test, parse, and sync scripts.
-- `scripts`: local developer helper commands.
-
-## Current Next Step
-
-Continue from the task panel work:
-
-1. Run:
-   `python -m unittest services.api-query.tests.test_api_query`
-2. Start:
-   `powershell -ExecutionPolicy Bypass -File scripts\start_cloud_web.ps1`
-3. Verify:
-   `GET http://127.0.0.1:8080/tasks`
-4. Open:
-   `apps\web-repair\index.html`
-5. Test the workflow:
-   upload -> parse latest -> sync chunks -> refresh tasks -> query.
-
-If `/tasks` fails, inspect:
-
-- `_oss_ls()` parsing in `services\api-query\src\api_query\app.py`
-- parse-status matching against:
-  `oss://repair-knowledge-dev/reports/parse-status/<task_id>.json`
-
-Do not jump directly to the 100GB ingestion until this web small loop is clean.
-The immediate engineering priority is real behavior over architecture notes.
-
-## Known Risks And Watch Items
-
-- If the local API is started inside the Codex sandbox, `aliyun.exe oss cp` can
-  fail with Windows socket permission errors. Start `scripts\start_cloud_web.ps1`
-  with external permission when real OSS upload/sync is required.
-- Some Chinese text may display as mojibake in PowerShell `Get-Content`. This
-  may be terminal encoding, not necessarily file corruption. Verify in browser
-  before rewriting.
-- The current upload endpoint is only for small MVP files. Production should use
-  browser direct upload with temporary STS credentials instead of proxying large
-  files through the API.
-- The current retriever is JSONL/local keyword-style retrieval, not a production
-  vector index.
-- The current parser is not yet robust enough for all repair manuals, scanned
-  PDFs, wiring diagrams, or complex tables.
-- Do not store real 100GB repair documents in Git. Keep production data in OSS.
-- This folder is not currently confirmed as a Git repository. If long-term
-  collaboration matters, initialize Git and push to a private remote.
-
-## How A New Codex Session Should Resume
-
-1. Open this file.
-2. Check the project root exists.
-3. Run the API tests.
-4. Start `scripts\start_cloud_web.ps1`.
-5. Verify `/health` and `/tasks`.
-6. Open `apps\web-repair\index.html`.
-7. Complete the upload -> parse latest -> sync -> query loop.
-8. Update this file with any new verified result.
-
-## What To Ask The User Before Doing
-
-Ask before:
-
-- Uploading large files.
-- Deleting OSS objects.
-- Changing Aliyun cloud resources beyond the existing dev bucket/function.
-- Adding paid services such as vector DB, OCR, or Bailian production calls.
-- Moving secrets or credentials between machines.
-
-No need to ask before:
-
-- Reading local project files.
-- Running local tests.
-- Editing project code/docs.
-- Using the already configured Aliyun CLI for non-destructive inspection or
-  small smoke verification.
-
-## Recommended Memory Strategy
-
-Use project files as the source of truth, not chat history:
-
-1. Keep this file updated at every milestone.
-2. Keep `README.md` for user-facing overview.
-3. Keep `NEXT_STEPS.md` for short task order.
-4. Keep real cloud verification notes in `docs\real-pdf-validation.md` or a new
-   dated runbook.
-5. If moving computers, copy the entire `repair-knowledge-assistant` folder, not
-   only the Codex chat folder.
-
-## What Not To Store
-
-Do not store these in the repo:
-
-- Aliyun AccessKey ID or AccessKey Secret
-- Bailian API keys
-- Production repair manuals or the full 100GB material set
-- Any customer or vehicle private data

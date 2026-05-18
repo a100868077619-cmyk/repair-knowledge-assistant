@@ -6,6 +6,13 @@ import subprocess
 from pathlib import Path
 
 
+def _aliyun_cli_default() -> Path:
+    configured = Path.home() / ".local" / "bin" / "aliyun"
+    if configured.exists():
+        return configured
+    return Path("aliyun")
+
+
 def run_json(command: list[str]) -> dict:
     completed = subprocess.run(
         command,
@@ -24,8 +31,8 @@ def run_json(command: list[str]) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Create OSS trigger for FC ingest.")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser = argparse.ArgumentParser(description="Create or update OSS trigger for FC ingest.")
+    parser.add_argument("--aliyun", type=Path, default=_aliyun_cli_default())
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--account-id", default="1381476739914857")
     parser.add_argument("--service-name", default="repair-knowledge")
@@ -33,20 +40,24 @@ def main() -> None:
     parser.add_argument("--bucket", default="repair-knowledge-dev")
     parser.add_argument("--trigger-name", default="oss-raw-upload")
     parser.add_argument("--prefix", default="raw/")
-    parser.add_argument("--suffix", default=".txt")
+    parser.add_argument("--suffix", default="")
+    parser.add_argument("--update", action="store_true")
     args = parser.parse_args()
 
     source_arn = f"acs:oss:{args.region}:{args.account_id}:{args.bucket}"
     invocation_role = (
         f"acs:ram::{args.account_id}:role/aliyunosseventnotificationrole"
     )
+    key_filter = {
+        "prefix": args.prefix,
+    }
+    if args.suffix:
+        key_filter["suffix"] = args.suffix
+
     trigger_config = {
         "events": ["oss:ObjectCreated:PutObject"],
         "filter": {
-            "key": {
-                "prefix": args.prefix,
-                "suffix": args.suffix,
-            }
+            "key": key_filter,
         },
     }
     body = {
@@ -57,21 +68,25 @@ def main() -> None:
         "triggerConfig": json.dumps(trigger_config, separators=(",", ":")),
     }
 
-    result = run_json(
-        [
-            str(args.aliyun),
-            "fc-open",
-            "CreateTrigger",
-            "--region",
-            args.region,
-            "--serviceName",
-            args.service_name,
-            "--functionName",
-            args.function_name,
-            "--body",
-            json.dumps(body, separators=(",", ":")),
-        ]
-    )
+    command = [
+        str(args.aliyun),
+        "fc-open",
+        "UpdateTrigger" if args.update else "CreateTrigger",
+        "--region",
+        args.region,
+        "--serviceName",
+        args.service_name,
+        "--functionName",
+        args.function_name,
+    ]
+    if args.update:
+        command.extend(["--triggerName", args.trigger_name])
+    command.extend([
+        "--body",
+        json.dumps(body, separators=(",", ":")),
+    ])
+
+    result = run_json(command)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

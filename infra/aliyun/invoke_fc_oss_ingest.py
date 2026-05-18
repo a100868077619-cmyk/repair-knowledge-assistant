@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -6,9 +6,16 @@ import subprocess
 from pathlib import Path
 
 
+def _aliyun_cli_default() -> Path:
+    configured = Path.home() / ".local" / "bin" / "aliyun"
+    if configured.exists():
+        return configured
+    return Path("aliyun")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Invoke FC OSS ingest with a local event JSON.")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser.add_argument("--aliyun", type=Path, default=_aliyun_cli_default())
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--service-name", default="repair-knowledge")
     parser.add_argument("--function-name", default="process-materials")
@@ -48,4 +55,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

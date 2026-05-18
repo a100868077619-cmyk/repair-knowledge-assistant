@@ -1,32 +1,21 @@
 param(
-  [string]$Python = "C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe",
+  [string]$Distro = "Ubuntu",
   [string]$HostName = "127.0.0.1",
   [int]$Port = 8080
 )
 
 $ErrorActionPreference = "Stop"
-$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$ChunksPath = Join-Path $ProjectRoot "data\cloud-search\combined_chunks.jsonl"
-$WebPath = Join-Path $ProjectRoot "apps\web-repair\index.html"
-
-Set-Location $ProjectRoot
-
-Write-Host "Syncing cloud chunks from OSS..."
-& $Python infra\aliyun\cloud_search_sync.py
-
-if (-not (Test-Path $ChunksPath)) {
-  throw "Cloud chunks file not found: $ChunksPath"
-}
+$ProjectRoot = "/home/hj/projects/repair-knowledge-assistant"
+$WebPath = "$ProjectRoot/apps/web-repair/index.html"
 
 Write-Host ""
-Write-Host "Starting API with cloud chunks:"
-Write-Host $ChunksPath
+Write-Host "Starting cloud-backed web loop in WSL:"
+Write-Host $ProjectRoot
 Write-Host ""
-Write-Host "Open the web app:"
+Write-Host "Open the web app from WSL path:"
 Write-Host $WebPath
 Write-Host ""
 Write-Host "API URL: http://$HostName`:$Port"
 Write-Host "Press Ctrl+C to stop."
 
-& $Python services\api-query\src\api_query\server.py --host $HostName --port $Port --chunks $ChunksPath
-
+wsl -d $Distro -- bash -lc "cd $ProjectRoot && HOST_NAME=$HostName PORT=$Port ./scripts/start_cloud_web.sh"
