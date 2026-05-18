@@ -85,6 +85,25 @@ class HandleEventTest(unittest.TestCase):
                 "raw/bmw/2020/B48 service manual.pdf",
             )
 
+    def test_chinese_filename_task_id_is_ascii_safe(self) -> None:
+        event = sample_event()
+        event["events"][0]["oss"]["bucket"]["name"] = "repair-knowledge-dev"
+        event["events"][0]["oss"]["object"]["key"] = (
+            "raw/bmw/2020/b48/ea888第二代发动机详解-20260518195936-090e17da.pdf"
+        )
+        event["events"][0]["oss"]["object"]["eTag"] = "22F8955832BFEDB96A76F27EE73FF454"
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            repository = JsonlTaskRepository(Path(temp_dir) / "tasks.jsonl")
+
+            result = handle_event(event, repository)
+
+            task_id = result["task"]["task_id"]
+            self.assertTrue(task_id.isascii())
+            self.assertIn("ea888", task_id)
+            self.assertIn("090e17da", task_id)
+            self.assertTrue(task_id.startswith("tsk_repair_knowledge_dev_raw_bmw_2020_b48_"))
+
 
 if __name__ == "__main__":
     unittest.main()

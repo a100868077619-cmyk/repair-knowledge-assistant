@@ -1,19 +1,29 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import threading
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "packages" / "retriever"))
 sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
 
 from api_query import create_handler
-from api_query.app import _build_upload_object_key, _enrich_task_detail, _parse_multipart_upload
+from api_query.app import (
+    DEFAULT_UPLOAD_TIMEOUT_SECONDS,
+    _build_upload_object_key,
+    _enrich_task_detail,
+    _parse_multipart_upload,
+    _run_upload,
+    _upload_timeout_seconds,
+)
 from retriever import LocalRetriever
 
 
@@ -127,10 +137,37 @@ class ApiQueryTest(unittest.TestCase):
             )
 
     def test_build_upload_object_key(self) -> None:
-        self.assertEqual(
-            _build_upload_object_key("B48 Oil Service.txt"),
-            "raw/bmw/2020/b48/b48-oil-service.txt",
+        key = _build_upload_object_key("B48 Oil Service.txt")
+        self.assertTrue(key.startswith("raw/inbox/b48-oil-service-"))
+        self.assertTrue(key.endswith(".txt"))
+
+    def test_upload_timeout_seconds_defaults_on_invalid_value(self) -> None:
+        with patch.dict(os.environ, {"UPLOAD_TIMEOUT_SECONDS": "oops"}):
+            self.assertEqual(_upload_timeout_seconds(), DEFAULT_UPLOAD_TIMEOUT_SECONDS)
+
+    def test_run_upload_timeout_error_includes_diagnostics(self) -> None:
+        local_path = ROOT / "data" / "tmp-upload-test.pdf"
+        local_path.write_bytes(b"%PDF-1.4\nsmall test pdf")
+        self.addCleanup(lambda: local_path.unlink(missing_ok=True))
+
+        timeout_exc = subprocess.TimeoutExpired(
+            cmd=["aliyun", "oss", "cp"],
+            timeout=75,
+            output="partial progress",
+            stderr="network still pending",
         )
+        with (
+            patch.dict(os.environ, {"UPLOAD_TIMEOUT_SECONDS": "75"}, clear=False),
+            patch("api_query.app.subprocess.run", side_effect=timeout_exc),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                _run_upload(local_path, "oss://repair-knowledge-dev/raw/test.pdf")
+
+        message = str(ctx.exception)
+        self.assertIn("timed out after 75s", message)
+        self.assertIn("file_size_bytes=", message)
+        self.assertIn("partial_stdout=partial progress", message)
+        self.assertIn("partial_stderr=network still pending", message)
 
     def test_sync_endpoint_exists(self) -> None:
         conn = HTTPConnection(self.host, self.port)

@@ -1,0 +1,299 @@
+{
+  "version": "0.1.0",
+  "market": "CN",
+  "brands": [
+    {
+      "brand": "BMW",
+      "maker": "BMW Group",
+      "aliases": [
+        "bmw",
+        "宝马"
+      ],
+      "models": [
+        {
+          "model": "X1",
+          "aliases": [
+            "x1"
+          ]
+        },
+        {
+          "model": "X3",
+          "aliases": [
+            "x3"
+          ]
+        },
+        {
+          "model": "X5",
+          "aliases": [
+            "x5"
+          ]
+        },
+        {
+          "model": "3 Series",
+          "aliases": [
+            "3 series",
+            "3系"
+          ]
+        },
+        {
+          "model": "5 Series",
+          "aliases": [
+            "5 series",
+            "5系"
+          ]
+        }
+      ],
+      "engines": [
+        {
+          "family": "B48",
+          "aliases": [
+            "b48",
+            "b48tu"
+          ]
+        },
+        {
+          "family": "B58",
+          "aliases": [
+            "b58"
+          ]
+        },
+        {
+          "family": "N20",
+          "aliases": [
+            "n20"
+          ]
+        },
+        {
+          "family": "N55",
+          "aliases": [
+            "n55"
+          ]
+        },
+        {
+          "family": "N63",
+          "aliases": [
+            "n63"
+          ]
+        },
+        {
+          "family": "S58",
+          "aliases": [
+            "s58"
+          ]
+        }
+      ]
+    },
+    {
+      "brand": "Volkswagen",
+      "maker": "Volkswagen Group",
+      "aliases": [
+        "volkswagen",
+        "vw",
+        "大众",
+        "一汽大众",
+        "上汽大众"
+      ],
+      "models": [
+        {
+          "model": "Touareg",
+          "aliases": [
+            "touareg",
+            "途锐"
+          ]
+        },
+        {
+          "model": "Tiguan",
+          "aliases": [
+            "tiguan",
+            "途观"
+          ]
+        },
+        {
+          "model": "Magotan",
+          "aliases": [
+            "magotan",
+            "迈腾"
+          ]
+        },
+        {
+          "model": "Passat",
+          "aliases": [
+            "passat",
+            "帕萨特"
+          ]
+        },
+        {
+          "model": "Golf",
+          "aliases": [
+            "golf",
+            "高尔夫"
+          ]
+        }
+      ],
+      "engines": [
+        {
+          "family": "EA888",
+          "aliases": [
+            "ea888",
+            "1,8l 4v tfsi",
+            "1.8l 4v tfsi",
+            "2,0l-tfsi",
+            "2.0l tfsi",
+            "tfsi"
+          ]
+        },
+        {
+          "family": "EA211",
+          "aliases": [
+            "ea211"
+          ]
+        },
+        {
+          "family": "EA837",
+          "aliases": [
+            "ea837"
+          ]
+        }
+      ]
+    },
+    {
+      "brand": "Audi",
+      "maker": "Volkswagen Group",
+      "aliases": [
+        "audi",
+        "奥迪"
+      ],
+      "models": [
+        {
+          "model": "A3",
+          "aliases": [
+            "a3"
+          ]
+        },
+        {
+          "model": "A4L",
+          "aliases": [
+            "a4l"
+          ]
+        },
+        {
+          "model": "A6L",
+          "aliases": [
+            "a6l"
+          ]
+        },
+        {
+          "model": "Q5L",
+          "aliases": [
+            "q5l"
+          ]
+        }
+      ],
+      "engines": [
+        {
+          "family": "EA888",
+          "aliases": [
+            "ea888",
+            "1,8l 4v tfsi",
+            "1.8l 4v tfsi",
+            "2,0l-tfsi",
+            "2.0l tfsi",
+            "tfsi"
+          ]
+        },
+        {
+          "family": "EA837",
+          "aliases": [
+            "ea837"
+          ]
+        }
+      ]
+    },
+    {
+      "brand": "BYD",
+      "maker": "BYD Auto",
+      "aliases": [
+        "byd",
+        "比亚迪"
+      ],
+      "models": [
+        {
+          "model": "Han EV",
+          "aliases": [
+            "汉ev",
+            "汉 ev"
+          ]
+        },
+        {
+          "model": "Qin Plus",
+          "aliases": [
+            "秦plus",
+            "秦 plus"
+          ]
+        }
+      ],
+      "engines": []
+    },
+    {
+      "brand": "Toyota",
+      "maker": "Toyota Motor",
+      "aliases": [
+        "toyota",
+        "丰田"
+      ],
+      "models": [],
+      "engines": []
+    },
+    {
+      "brand": "Honda",
+      "maker": "Honda Motor",
+      "aliases": [
+        "honda",
+        "本田"
+      ],
+      "models": [],
+      "engines": []
+    },
+    {
+      "brand": "Geely",
+      "maker": "Geely Auto",
+      "aliases": [
+        "geely",
+        "吉利"
+      ],
+      "models": [],
+      "engines": []
+    },
+    {
+      "brand": "Changan",
+      "maker": "Changan Automobile",
+      "aliases": [
+        "changan",
+        "长安"
+      ],
+      "models": [],
+      "engines": []
+    },
+    {
+      "brand": "Chery",
+      "maker": "Chery Automobile",
+      "aliases": [
+        "chery",
+        "奇瑞"
+      ],
+      "models": [],
+      "engines": []
+    },
+    {
+      "brand": "Great Wall",
+      "maker": "Great Wall Motor",
+      "aliases": [
+        "great wall",
+        "gwm",
+        "长城"
+      ],
+      "models": [],
+      "engines": []
+    }
+  ]
+}

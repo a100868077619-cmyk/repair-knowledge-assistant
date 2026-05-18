@@ -72,6 +72,33 @@ class CloudParseWorkerImportTest(unittest.TestCase):
         self.assertEqual(metadata["system"], "electrical")
         self.assertEqual(metadata["doc_type"], "wiring_diagram")
 
+    def test_taxonomy_detects_ea888_despite_wrong_upload_path(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_ea888",
+            source_uri="oss://repair-knowledge/raw/inbox/ea888.pdf",
+            source_file="ea888.pdf",
+            content_type="application/pdf",
+            parser_version="test",
+            pages=[
+                NormalizedPage(
+                    page_number=1,
+                    text=(
+                        "链条传动四缸-TFSI-发动机的改进\n"
+                        "这种新型4缸发动机(EA888)正在逐渐取代齿型皮带式的4缸发动机。"
+                    ),
+                    metadata={},
+                )
+            ],
+            metadata={},
+        )
+
+        metadata = _infer_metadata("raw/bmw/2020/b48/ea888第二代发动机详解.pdf", document)
+
+        self.assertEqual(metadata["brand"], "Volkswagen")
+        self.assertEqual(metadata["engine"], "EA888")
+        self.assertEqual(metadata["classification_status"], "metadata_conflict")
+        self.assertIn("path_brand=BMW", metadata["classification_note"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -264,6 +264,10 @@ function renderTaskContext(task, applied, extra) {
     if (extra) {
       lines.push(`文档属性：${extra}`);
     }
+    if (task && task.metadata && task.metadata.classification_status) {
+      const note = task.metadata.classification_note ? ` (${task.metadata.classification_note})` : "";
+      lines.push(`归类状态：${task.metadata.classification_status}${note}`);
+    }
     if (task && task.source_file) {
       lines.push(`来源文件：${task.source_file}`);
     }

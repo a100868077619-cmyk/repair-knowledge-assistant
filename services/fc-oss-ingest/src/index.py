@@ -135,7 +135,7 @@ def validate_object_key(object_key: str) -> None:
 
 def build_task_id(bucket: str, object_key: str, etag: str) -> str:
     raw = f"{bucket}/{object_key}/{etag}"
-    safe = "".join(char if char.isalnum() else "_" for char in raw.lower())
+    safe = "".join(char if char.isascii() and char.isalnum() else "_" for char in raw.lower())
     return f"tsk_{safe[:160]}"
 
 

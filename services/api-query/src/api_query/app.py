@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 import time
+import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -20,7 +21,7 @@ sys.path.insert(0, str(ROOT / "packages" / "observability"))
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 SUPPORTED_UPLOAD_SUFFIXES = {".txt", ".pdf"}
-UPLOAD_TIMEOUT_SECONDS = 60
+DEFAULT_UPLOAD_TIMEOUT_SECONDS = 180
 
 
 def create_handler(chunks_path: Path):
@@ -356,14 +357,39 @@ def _aliyun_cli_path() -> str:
 
 def _build_upload_object_key(filename: str) -> str:
     safe_name = "".join(char if char.isalnum() or char in ".-_" else "-" for char in filename)
-    lower = safe_name.lower()
-    prefix = os.environ.get("UPLOAD_PREFIX", "raw/bmw/2020/b48")
-    return f"{prefix.strip('/')}/{lower}"
+    suffix = Path(safe_name).suffix.lower()
+    stem = Path(safe_name).stem.lower()
+    unique_suffix = f"{time.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
+    prefix = os.environ.get("UPLOAD_PREFIX", "raw/inbox")
+    return f"{prefix.strip('/')}/{stem}-{unique_suffix}{suffix}"
+
+
+def _upload_timeout_seconds() -> int:
+    raw_value = os.environ.get("UPLOAD_TIMEOUT_SECONDS", str(DEFAULT_UPLOAD_TIMEOUT_SECONDS))
+    try:
+        timeout = int(raw_value)
+    except ValueError:
+        return DEFAULT_UPLOAD_TIMEOUT_SECONDS
+    if timeout <= 0:
+        return DEFAULT_UPLOAD_TIMEOUT_SECONDS
+    return timeout
+
+
+def _truncate_cli_output(value: str | bytes | None, limit: int = 1200) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="replace")
+    cleaned = value.strip()
+    if len(cleaned) <= limit:
+        return cleaned
+    return cleaned[:limit] + "...<truncated>"
 
 
 def _run_upload(local_path: Path, destination: str) -> None:
     aliyun = _aliyun_cli_path()
     region = os.environ.get("ALIYUN_REGION", "cn-beijing")
+    timeout_seconds = _upload_timeout_seconds()
     source_path = Path(local_path)
     if not source_path.is_absolute():
         source_path = source_path.resolve()
@@ -385,14 +411,26 @@ def _run_upload(local_path: Path, destination: str) -> None:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=UPLOAD_TIMEOUT_SECONDS,
+            timeout=timeout_seconds,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
-            "Aliyun OSS upload timed out after "
-            f"{UPLOAD_TIMEOUT_SECONDS}s. This usually means the local API process "
-            "cannot reach OSS from the current sandbox/network environment."
-        ) from exc
+        partial_stdout = _truncate_cli_output(exc.stdout)
+        partial_stderr = _truncate_cli_output(exc.stderr)
+        file_size_bytes = source_path.stat().st_size if source_path.exists() else None
+        details = [
+            f"Aliyun OSS upload timed out after {timeout_seconds}s for {destination}.",
+            f"local_path={source_path}",
+            f"file_size_bytes={file_size_bytes}",
+            f"command={' '.join(command)}",
+        ]
+        if partial_stdout:
+            details.append(f"partial_stdout={partial_stdout}")
+        if partial_stderr:
+            details.append(f"partial_stderr={partial_stderr}")
+        details.append(
+            "If no new ingest task appears, treat this as a real upload failure instead of a false timeout."
+        )
+        raise RuntimeError(" ".join(details)) from exc
 
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout or "").strip()

@@ -16,6 +16,72 @@ from chunker import chunk_document
 from document_parser import parse_document
 
 
+def _load_vehicle_taxonomy() -> dict:
+    path = ROOT / "config" / "taxonomy" / "vehicles.cn.json"
+    if not path.exists():
+        return {"brands": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _alias_hit(alias: str, *texts: str) -> bool:
+    alias = alias.lower().strip()
+    if not alias:
+        return False
+    return any(alias in text for text in texts)
+
+
+def _taxonomy_metadata(object_key: str, text_body: str) -> dict[str, str]:
+    lowered = object_key.lower()
+    parts = [part.lower() for part in object_key.split("/")]
+    metadata: dict[str, str] = {}
+    engine_matches: list[dict[str, str]] = []
+
+    for brand in _load_vehicle_taxonomy().get("brands", []):
+        brand_name = str(brand.get("brand", ""))
+        if any(_alias_hit(str(alias), lowered, text_body) for alias in brand.get("aliases", [])):
+            metadata.setdefault("brand", brand_name)
+
+        for model in brand.get("models", []):
+            if any(_alias_hit(str(alias), lowered, text_body) for alias in model.get("aliases", [])):
+                metadata.setdefault("model", str(model.get("model", "")))
+
+        for engine in brand.get("engines", []):
+            if any(_alias_hit(str(alias), lowered, text_body) for alias in engine.get("aliases", [])):
+                engine_matches.append(
+                    {
+                        "brand": brand_name,
+                        "engine": str(engine.get("family", "")),
+                        "maker": str(brand.get("maker", "")),
+                    }
+                )
+
+    if engine_matches:
+        preferred = next(
+            (match for match in engine_matches if match["brand"] in {"Volkswagen", "Audi"}),
+            engine_matches[0],
+        )
+        metadata["engine"] = preferred["engine"]
+        metadata["maker"] = preferred["maker"]
+        if metadata.get("brand") not in {"Volkswagen", "Audi"} and preferred["engine"] == "EA888":
+            metadata["brand"] = preferred["brand"]
+
+    path_brands = []
+    for brand in _load_vehicle_taxonomy().get("brands", []):
+        if any(str(alias).lower() in parts for alias in brand.get("aliases", [])):
+            path_brands.append(str(brand.get("brand", "")))
+    if path_brands and metadata.get("brand") and metadata["brand"] not in path_brands:
+        metadata["classification_status"] = "metadata_conflict"
+        metadata["classification_note"] = f"path_brand={path_brands[0]}; inferred_brand={metadata['brand']}"
+    elif metadata:
+        metadata["classification_status"] = "classified"
+    else:
+        metadata["classification_status"] = "unclassified"
+
+    metadata.setdefault("market", "CN")
+    metadata.setdefault("taxonomy_version", str(_load_vehicle_taxonomy().get("version", "0.1.0")))
+    return metadata
+
+
 def _aliyun_cli_default() -> Path:
     configured = Path.home() / ".local" / "bin" / "aliyun"
     if configured.exists():
@@ -119,12 +185,7 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
     lead_text = "\n".join(lines[:8]).lower()
     metadata: dict[str, str] = {}
 
-    if "bmw" in parts or "bmw" in lowered or "bmw" in text_body:
-        metadata["brand"] = "BMW"
-    if "byd" in parts or "byd" in lowered or "比亚迪" in text_body:
-        metadata["brand"] = "BYD"
-    if "volkswagen" in parts or "vw" in parts or "大众" in text_body:
-        metadata["brand"] = "Volkswagen"
+    metadata.update(_taxonomy_metadata(object_key, text_body))
 
     for part in parts:
         if part.isdigit() and len(part) == 4:
@@ -135,15 +196,17 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
         if year_match:
             metadata["year"] = year_match.group(1)
 
-    for engine in ("b48", "b58", "n20", "n55", "n63", "s58", "ea888", "ea837"):
-        if engine in lowered or engine in text_body:
-            metadata["engine"] = engine.upper()
-            break
+    if "engine" not in metadata:
+        for engine in ("b48", "b58", "n20", "n55", "n63", "s58", "ea888", "ea837"):
+            if engine in lowered or engine in text_body:
+                metadata["engine"] = engine.upper()
+                break
 
-    for model in ("x5", "x3", "x1", "3 series", "5 series", "touareg", "tiguan", "汉ev", "汉 ev", "秦plus", "秦 plus"):
-        if model in lowered or model in text_body:
-            metadata["model"] = model.upper().replace(" ", "") if model.isascii() else model.replace(" ", "")
-            break
+    if "model" not in metadata:
+        for model in ("x5", "x3", "x1", "3 series", "5 series", "touareg", "tiguan", "汉ev", "汉 ev", "秦plus", "秦 plus"):
+            if model in lowered or model in text_body:
+                metadata["model"] = model.upper().replace(" ", "") if model.isascii() else model.replace(" ", "")
+                break
 
     dtc_match = re.search(r"\b([PBCU]\d{4})\b", text_body.upper())
     if dtc_match:
