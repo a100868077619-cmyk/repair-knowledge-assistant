@@ -134,12 +134,10 @@ Verified as of 2026-05-18:
 
 Important current limitation:
 
-- Structured filters are now wired through the API and web UI, but the active
-  local demo chunk dataset is still mixed between older and newer chunk metadata
-  generations.
-- This means filters such as `doc_type=fault_code` and `dtc=P0171` may behave
-  strictly, yet still feel sparse until the whole demo dataset is regenerated
-  with the latest metadata inference and chunker output.
+- Structured filters are now wired through the API and web UI.
+- Retrieval quality on the local demo still depends on sample coverage and
+  metadata inference quality, but no longer depends on a mixed old/new demo
+  dataset state.
 
 ## Current Implementation State
 
@@ -203,6 +201,22 @@ Current verified local regression state:
 
 ```text
 python3 -m unittest services/api-query/tests/test_api_query.py infra/aliyun/tests/test_cloud_e2e_smoke.py infra/aliyun/tests/test_cloud_parse_worker.py -> 15 tests passing
+```
+
+Latest verified local dataset state:
+
+```text
+2026-05-18 data/local-pipeline-demo/doc_b48_oil_service.chunks.jsonl rebuilt from current pipeline
+rebuilt_documents: 14
+combined_chunks: 34
+skipped_sources: 0
+```
+
+Latest verified retrieval/filter regression state:
+
+```text
+python3 scripts/check_filter_regression.py -> PASS
+python3 -m unittest packages/retriever/tests/test_local_retriever.py services/api-query/tests/test_api_query.py -> 15 tests passing
 ```
 
 Known verified objects:
