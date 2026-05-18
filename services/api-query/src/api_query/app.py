@@ -315,23 +315,11 @@ def _extract_filename(disposition: str) -> str | None:
     return None
 
 
-def _normalize_cli_candidate(candidate: str) -> str:
-    if len(candidate) >= 3 and candidate[1:3] == ':\\':
-        drive = candidate[0].lower()
-        rest = candidate[3:].replace('\\', '/')
-        while '//' in rest:
-            rest = rest.replace('//', '/')
-        rest = rest.lstrip('/')
-        return f"/mnt/{drive}/{rest}"
-    return candidate
-
-
 def _python_executable() -> str:
     configured = os.environ.get("PYTHON_EXE")
     if configured:
-        normalized = _normalize_cli_candidate(configured)
-        if normalized in {"python", "python3"} or Path(normalized).exists():
-            return normalized
+        if configured in {"python", "python3"} or Path(configured).exists():
+            return configured
         return configured
 
     candidates = [
@@ -340,20 +328,18 @@ def _python_executable() -> str:
         "/usr/bin/python3",
     ]
     for candidate in candidates:
-        normalized = _normalize_cli_candidate(candidate)
-        if normalized in {"python", "python3"}:
-            return normalized
-        if Path(normalized).exists():
-            return normalized
+        if candidate in {"python", "python3"}:
+            return candidate
+        if Path(candidate).exists():
+            return candidate
     return "python3"
 
 
 def _aliyun_cli_path() -> str:
     configured = os.environ.get("ALIYUN_CLI")
     if configured:
-        normalized = _normalize_cli_candidate(configured)
-        if normalized == "aliyun" or Path(normalized).exists():
-            return normalized
+        if configured == "aliyun" or Path(configured).exists():
+            return configured
         return configured
 
     candidates = [
@@ -361,12 +347,11 @@ def _aliyun_cli_path() -> str:
         str(Path.home() / ".local" / "bin" / "aliyun"),
     ]
     for candidate in candidates:
-        normalized = _normalize_cli_candidate(candidate)
-        if normalized == "aliyun":
-            return normalized
-        if Path(normalized).exists():
-            return normalized
-    return "/mnt/c/aliyun-cli/aliyun.exe"
+        if candidate == "aliyun":
+            return candidate
+        if Path(candidate).exists():
+            return candidate
+    return "aliyun"
 
 
 def _build_upload_object_key(filename: str) -> str:
@@ -419,14 +404,9 @@ def _run_upload(local_path: Path, destination: str) -> None:
 def _upload_temp_dir() -> Path:
     configured = os.environ.get("UPLOAD_TEMP_DIR")
     if configured:
-        path = Path(_normalize_cli_candidate(configured))
+        path = Path(configured)
         path.mkdir(parents=True, exist_ok=True)
         return path
-
-    windows_temp = Path("/mnt/c/Users/55036/AppData/Local/Temp/repair-knowledge-upload")
-    if windows_temp.parent.exists():
-        windows_temp.mkdir(parents=True, exist_ok=True)
-        return windows_temp
 
     fallback = ROOT / "data" / "tmp-upload"
     fallback.mkdir(parents=True, exist_ok=True)

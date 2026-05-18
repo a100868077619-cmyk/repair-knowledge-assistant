@@ -20,8 +20,9 @@ OSS 上传事件触发函数。
 
 From repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest services.fc-oss-ingest.tests.test_handler
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python -m unittest services/fc-oss-ingest/tests/test_handler.py
 ```
 
 ## Current Storage

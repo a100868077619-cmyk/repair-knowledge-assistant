@@ -30,8 +30,9 @@ Start with the smallest real cloud loop:
 
 [real-cloud-loop.md](real-cloud-loop.md)
 
-Build package:
+Build package from WSL:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File infra\aliyun\build_fc_oss_ingest.ps1
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+./infra/aliyun/build_fc_oss_ingest.sh
 ```

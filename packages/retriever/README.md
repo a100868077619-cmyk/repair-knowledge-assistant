@@ -22,12 +22,20 @@ The first implementation is a local JSONL retriever. It supports:
 
 Run tests from repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest packages.retriever.tests.test_local_retriever
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python -m unittest packages/retriever/tests/test_local_retriever.py
 ```
 
 Run a demo search:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe scripts\local_search.py data\local-pipeline-demo\doc_b48_oil_service.chunks.jsonl "2020 BMW B48 oil capacity" --brand BMW --year 2020 --engine B48 --top-k 2
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python scripts/local_search.py \
+  data/local-pipeline-demo/doc_b48_oil_service.chunks.jsonl \
+  "2020 BMW B48 oil capacity" \
+  --brand BMW \
+  --year 2020 \
+  --engine B48 \
+  --top-k 2
 ```

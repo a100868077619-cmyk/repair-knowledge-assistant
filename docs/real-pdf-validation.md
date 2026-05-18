@@ -24,16 +24,26 @@ Do not start with wiring diagrams or scanned manuals. Use text-based PDFs first.
 
 First inspect whether the PDFs are text-based:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe scripts\inspect_real_pdfs.py
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python scripts/inspect_real_pdfs.py
 ```
 
 If `likely_scanned=true`, the current MVP parser will not be enough and OCR should be added before expecting good answers.
 
 Example:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe infra\aliyun\cloud_e2e_smoke.py --source samples\real-pdf\your-file.pdf --object-key raw/bmw/2020/your-file-{marker}.pdf --query "2020 BMW B48 oil capacity" --expect-text "5.25 L" --brand BMW --year 2020 --engine B48 --timeout-seconds 90
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python infra/aliyun/cloud_e2e_smoke.py \
+  --source samples/real-pdf/your-file.pdf \
+  --object-key raw/bmw/2020/your-file-{marker}.pdf \
+  --query "2020 BMW B48 oil capacity" \
+  --expect-text "5.25 L" \
+  --brand BMW \
+  --year 2020 \
+  --engine B48 \
+  --timeout-seconds 90
 ```
 
 Replace `--query` and `--expect-text` with a fact that should exist in the PDF.

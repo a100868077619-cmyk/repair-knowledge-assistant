@@ -8,7 +8,7 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Create SLS full-text index.")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser.add_argument("--aliyun", type=Path, default=Path.home() / ".local" / "bin" / "aliyun")
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--project", default="repair-knowledge-logs-1381476739914857-cn-beijing")
     parser.add_argument("--logstore", default="fc-process-materials")
@@ -74,4 +74,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

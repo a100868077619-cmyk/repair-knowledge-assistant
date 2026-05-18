@@ -52,7 +52,7 @@ docs/
   codex-workflow.md
 ```
 
-## WSL-First Run
+## WSL Run
 
 Current working repository root:
 
@@ -65,12 +65,6 @@ Recommended startup flow:
 ```bash
 cd /home/hj/projects/repair-knowledge-assistant
 ./scripts/start_cloud_web.sh
-```
-
-Windows entrypoint is still available, but it now only delegates into WSL:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\start_cloud_web.ps1
 ```
 
 ## Current Closed Loop

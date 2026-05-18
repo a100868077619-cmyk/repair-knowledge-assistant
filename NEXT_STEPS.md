@@ -9,7 +9,7 @@
    - `NEXT_STEPS.md`
    - `docs/codex-workflow.md`
    - source files directly related to the current task
-3. Run commands in Ubuntu / WSL first. Treat Windows scripts as helper entrypoints only.
+3. Run commands in Ubuntu / WSL only for the main local workflow.
 4. Keep the implementation inside the current task boundary.
 5. Run relevant tests or local checks.
 6. Update `PROJECT_HANDOFF.md` only when verified project state changes.
@@ -18,18 +18,18 @@
 
 The current highest-value implementation order is now:
 
-1. Finish WSL-first executable entrypoints and cloud smoke configuration.
+1. Finish removing remaining Windows-specific docs and helper assumptions.
 2. Verify the OSS trigger accepts supported `raw/` uploads instead of only `.txt`.
 3. Re-run the web upload -> ingest task -> parse latest -> sync chunks loop with PDF.
-4. After the runnable path is stable, align the key project docs with the WSL-first workflow.
-5. Only then rebuild local demo datasets and historical outputs that depend on old metadata or old paths.
+4. Rebuild local demo datasets that still mix older and newer chunk metadata generations.
+5. Re-test retrieval filters end to end on regenerated data.
 
 ## Current Priority
 
 Right now the project should follow this sequence:
 
-- first fix whether the runnable path works in pure WSL
-- then update core handoff and README-level instructions
+- first keep the runnable path pure WSL
+- then finish repo-level doc cleanup
 - then decide which historical normalized/chunk artifacts need regeneration
 
 ## Closed-Loop Target

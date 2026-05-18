@@ -35,8 +35,9 @@ Current rule-based chunk types:
 
 Run tests from repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest packages.chunker.tests.test_repair_chunker
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python -m unittest packages/chunker/tests/test_repair_chunker.py
 ```
 
 ## Next Improvements

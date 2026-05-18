@@ -29,7 +29,7 @@ def run(command: list[str], allow_conflict: bool = False) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Configure SLS logs for FC service.")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser.add_argument("--aliyun", type=Path, default=Path.home() / ".local" / "bin" / "aliyun")
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--service-name", default="repair-knowledge")
     parser.add_argument("--role", default="acs:ram::1381476739914857:role/fc-oss-role")

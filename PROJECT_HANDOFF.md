@@ -38,7 +38,6 @@ Capacity with filter: 5.25 L
 - FC runtime: Python 3.10
 - FC handler: `index.handler`
 - Aliyun CLI in WSL: `aliyun` or `~/.local/bin/aliyun`
-- Windows Aliyun CLI fallback: `C:\aliyun-cli\aliyun.exe`
 
 Do not commit or paste secrets. The local Aliyun CLI is already configured on the
 user's machine.
@@ -55,8 +54,6 @@ user's machine.
 
 - Current Ubuntu project root:
   `/home/hj/projects/repair-knowledge-assistant`
-- Legacy Windows snapshot root:
-  `C:\Users\55036\Documents\Codex\2026-05-17\new-chat\repair-knowledge-assistant`
 - Preferred Python runtime:
   `/home/hj/projects/repair-knowledge-assistant/.venv/bin/python`
 - Web app:
@@ -75,7 +72,7 @@ user's machine.
 When working from Codex on this machine, treat Ubuntu / WSL as the primary runtime
 environment and run project commands there:
 
-```powershell
+```bash
 wsl -d Ubuntu -- bash -lc 'cd /home/hj/projects/repair-knowledge-assistant && ...'
 ```
 
@@ -198,10 +195,9 @@ Verified alternate test port:
 http://127.0.0.1:8090
 ```
 
-Current launcher split:
+Current launcher:
 
 - Primary entrypoint: `./scripts/start_cloud_web.sh` from WSL
-- Windows helper: `scripts/start_cloud_web.ps1`, which delegates into WSL
 
 Current verified local regression state:
 

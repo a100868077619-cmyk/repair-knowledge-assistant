@@ -15,18 +15,15 @@ Function handler: index.handler
 
 ## Current Local Status
 
-Windows PowerShell check:
+Expected local tooling in WSL:
 
 ```text
-aliyun: C:\aliyun-cli\aliyun.exe
-ossutil: not found
-wsl: no usable distro found from current shell
+aliyun: ~/.local/bin/aliyun or aliyun on PATH
+python: /home/hj/projects/repair-knowledge-assistant/.venv/bin/python
+project root: /home/hj/projects/repair-knowledge-assistant
 ```
 
-Before automatic deployment, install and configure either:
-
-- Aliyun CLI and ossutil on Windows
-- Aliyun CLI and ossutil inside Ubuntu/WSL
+Before automatic deployment, ensure Aliyun CLI is installed and configured inside Ubuntu / WSL.
 
 ## Safe Credential Rule
 
@@ -38,25 +35,19 @@ Use one of these instead:
 - RAM user with minimum permissions
 - temporary STS credentials configured locally
 
-## Build Package In Ubuntu/WSL
+## Build Package
 
-If the project is mounted under WSL:
+From repository root:
 
 ```bash
-cd /mnt/c/Users/55036/Documents/Codex/2026-05-17/new-chat/repair-knowledge-assistant
-bash infra/aliyun/build_fc_oss_ingest.sh
+cd /home/hj/projects/repair-knowledge-assistant
+./infra/aliyun/build_fc_oss_ingest.sh
 ```
 
 Expected output:
 
 ```text
 infra/aliyun/dist/fc-oss-ingest.zip
-```
-
-## Build Package In Windows PowerShell
-
-```powershell
-powershell -ExecutionPolicy Bypass -File infra\aliyun\build_fc_oss_ingest.ps1
 ```
 
 ## Function Compute Settings
@@ -78,7 +69,7 @@ Bucket: repair-knowledge-dev
 Endpoint/region: oss-cn-beijing.aliyuncs.com / cn-beijing
 Event: ObjectCreated:PutObject
 Prefix: raw/
-Suffix: .pdf first, then add .txt for smoke tests if needed
+Suffix: leave empty to accept supported raw/ uploads
 ```
 
 ## Smoke Test
@@ -89,17 +80,20 @@ Upload a small test file to:
 oss://repair-knowledge-dev/raw/bmw/2020/b48-oil-service.txt
 ```
 
-Expected FC log:
+Example upload from WSL:
 
-```json
-{
-  "created": true,
-  "task": {
-    "bucket": "repair-knowledge-dev",
-    "object_key": "raw/bmw/2020/b48-oil-service.txt",
-    "status": "PENDING"
-  }
-}
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+aliyun oss cp samples/bmw-2020-demo/b48-oil-service.txt \
+  oss://repair-knowledge-dev/raw/bmw/2020/b48-oil-service.txt \
+  --region cn-beijing \
+  --force
+```
+
+Expected result:
+
+```text
+FC writes an ingest report under reports/ingest-tasks/
 ```
 
 ## Current Cloud Status
@@ -136,35 +130,4 @@ Not yet verified:
 
 ```text
 SLS logs written by FC
-```
-
-Reason:
-
-```text
-SLS logConfig is now present, but GetLogs still returns [] and logstore used storage is 0.
-Direct InvokeFunction and OSS-triggered report writing work, so SLS log delivery is not blocking the ingest loop.
-```
-
-Created observability resources:
-
-```text
-SLS project: repair-knowledge-logs-1381476739914857-cn-beijing
-SLS logstore: fc-process-materials
-RAM role bound to FC service: acs:ram::1381476739914857:role/fc-oss-role
-Attached policy for logging: AliyunLogFullAccess
-```
-
-Successful automatic trigger report:
-
-```text
-oss://repair-knowledge-dev/reports/ingest-tasks/tsk_repair_knowledge_dev_raw_bmw_2020_b48_oil_service_autotrigger_20260517_1848_txt_8cdba06fb9f0a73b38867b4192ca243f.json
-```
-
-## Next Input Needed
-
-Please confirm where you installed the tools:
-
-```text
-aliyun CLI installed on: Windows or Ubuntu
-ossutil installed on: Windows or Ubuntu
 ```

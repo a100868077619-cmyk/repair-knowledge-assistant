@@ -59,8 +59,9 @@ Open:
 
 Alternative local demo API from repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe services\api-query\src\api_query\server.py --host 127.0.0.1 --port 8080
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python services/api-query/src/api_query/server.py --host 127.0.0.1 --port 8080
 ```
 
 Default query:

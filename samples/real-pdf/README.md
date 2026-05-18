@@ -19,8 +19,9 @@ Put 1 to 3 real repair PDFs in this folder for cloud validation.
 
 From repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe scripts\inspect_real_pdfs.py
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python scripts/inspect_real_pdfs.py
 ```
 
 If `likely_scanned=true`, OCR is needed before expecting good results.
@@ -29,7 +30,15 @@ If `likely_scanned=true`, OCR is needed before expecting good results.
 
 Example:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe infra\aliyun\cloud_e2e_smoke.py --source samples\real-pdf\your-file.pdf --object-key raw/bmw/2020/b48/your-file-{marker}.pdf --query "2020 BMW B48 oil capacity" --expect-text "5.25 L" --brand BMW --year 2020 --engine B48 --timeout-seconds 90
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python infra/aliyun/cloud_e2e_smoke.py \
+  --source samples/real-pdf/your-file.pdf \
+  --object-key raw/bmw/2020/b48/your-file-{marker}.pdf \
+  --query "2020 BMW B48 oil capacity" \
+  --expect-text "5.25 L" \
+  --brand BMW \
+  --year 2020 \
+  --engine B48 \
+  --timeout-seconds 90
 ```
-

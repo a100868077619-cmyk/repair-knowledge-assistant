@@ -16,6 +16,7 @@ The current worker parses a local source file and writes normalized JSON. It is 
 
 Run tests from repository root:
 
-```powershell
-C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m unittest services.worker-parser.tests.test_worker_parser
+```bash
+cd /home/hj/projects/repair-knowledge-assistant
+.venv/bin/python -m unittest services/worker-parser/tests/test_worker_parser.py
 ```
