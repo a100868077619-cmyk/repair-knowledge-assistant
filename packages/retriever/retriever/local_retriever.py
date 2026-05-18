@@ -122,6 +122,10 @@ def _matches_filters(chunk: dict[str, Any], filters: dict[str, str | None]) -> b
             continue
         if key == "year" and _matches_year_filter(chunk, str(value)):
             continue
+        if key == "dtc":
+            if not _matches_dtc_filter(chunk, str(value)):
+                return False
+            continue
         chunk_value = chunk.get(key)
         if chunk_value is None:
             return False
@@ -155,6 +159,8 @@ def _to_int(value: Any) -> int | None:
 
 
 def _searchable_text(chunk: dict[str, Any]) -> str:
+    metadata = chunk.get("metadata") or {}
+    detected = metadata.get("detected_values") or {}
     parts = [
         chunk.get("section_title"),
         chunk.get("chunk_type"),
@@ -173,6 +179,7 @@ def _searchable_text(chunk: dict[str, Any]) -> str:
         chunk.get("subsystem"),
         chunk.get("doc_type"),
         chunk.get("source_type"),
+        " ".join(detected.get("fault_codes") or []),
     ]
     return " ".join(str(part) for part in parts if part)
 
@@ -193,3 +200,15 @@ def _exact_value_bonus(query: str, text: str) -> float:
         return 1.5
     return 0.0
 
+
+
+def _matches_dtc_filter(chunk: dict[str, Any], value: str) -> bool:
+    metadata = chunk.get("metadata") or {}
+    detected = metadata.get("detected_values") or {}
+    fault_codes = detected.get("fault_codes") or []
+    if any(str(code).lower() == value.lower() for code in fault_codes):
+        return True
+    text = str(chunk.get("text") or "")
+    section_title = str(chunk.get("section_title") or "")
+    target = value.lower()
+    return target in text.lower() or target in section_title.lower()

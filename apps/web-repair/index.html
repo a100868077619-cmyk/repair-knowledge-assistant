@@ -18,8 +18,9 @@
         <form id="upload-form" class="upload-form">
           <label class="question-label" for="material-file">上传资料</label>
           <input id="material-file" name="file" type="file" accept=".txt,.pdf,application/pdf,text/plain" />
+          <div id="selected-file" class="file-meta">尚未选择文件。</div>
           <div class="actions compact-actions">
-            <button type="submit" class="secondary-button">上传到 OSS</button>
+            <button type="submit" id="upload-button" class="secondary-button">上传到 OSS</button>
             <button type="button" id="parse-button" class="ghost-button">解析最新任务</button>
             <button type="button" id="sync-button" class="ghost-button">同步云端 chunks</button>
           </div>
@@ -31,7 +32,18 @@
             <strong>任务状态</strong>
             <button type="button" id="tasks-button" class="ghost-button small-button">刷新</button>
           </div>
+          <div id="task-summary" class="task-summary">尚未加载任务状态。</div>
           <div id="tasks-list" class="tasks-list">尚未加载任务状态。</div>
+        </section>
+
+        <div id="metadata-hint" class="metadata-hint">最新解析任务的车型 metadata 会自动回填到下方查询区。</div>
+        <section id="task-context" class="task-context" aria-live="polite">
+          <div class="task-context-top">
+            <strong>当前任务上下文</strong>
+            <span id="task-context-badge" class="task-context-badge">未选中</span>
+          </div>
+          <div id="task-context-title" class="task-context-title">尚未切换任务。</div>
+          <div id="task-context-fields" class="task-context-fields">等待任务 metadata。</div>
         </section>
 
         <form id="query-form" class="query-form">
@@ -55,10 +67,22 @@
               发动机
               <input name="engine" value="B48" />
             </label>
+            <label>
+              系统
+              <input name="system" placeholder="engine / electrical" />
+            </label>
+            <label>
+              文档类型
+              <input name="doc_type" placeholder="repair_manual / fault_code" />
+            </label>
+            <label>
+              故障码
+              <input name="dtc" placeholder="P0171" />
+            </label>
           </div>
 
           <div class="actions">
-            <button type="submit">检索资料</button>
+            <button type="submit" id="query-button">检索资料</button>
             <span id="status" class="status">API: http://127.0.0.1:8080</span>
           </div>
         </form>

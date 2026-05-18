@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import sys
 import subprocess
 import tempfile
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+import sys
 from typing import Any
 from urllib.parse import urlparse
 
@@ -19,15 +18,15 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "packages" / "verification"))
 sys.path.insert(0, str(ROOT / "packages" / "observability"))
 
-from verification import verify_evidence
-from observability import build_query_trace, write_query_trace
-
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 SUPPORTED_UPLOAD_SUFFIXES = {".txt", ".pdf"}
 UPLOAD_TIMEOUT_SECONDS = 60
 
 
 def create_handler(chunks_path: Path):
+    from observability import build_query_trace, write_query_trace
+    from verification import verify_evidence
+
     retriever_holder = {"retriever": LocalRetriever.from_jsonl(chunks_path)}
     root = chunks_path.resolve().parents[2] if "data" in chunks_path.parts else Path.cwd()
 
@@ -59,6 +58,23 @@ def create_handler(chunks_path: Path):
                     self._send_json(
                         HTTPStatus.INTERNAL_SERVER_ERROR,
                         {"error": f"List tasks failed: {exc}"},
+                    )
+                return
+
+            if parsed.path.startswith("/tasks/"):
+                task_id = parsed.path.rsplit("/", 1)[-1].strip()
+                if not task_id:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Task id is required."})
+                    return
+                try:
+                    detail = _load_task_detail(task_id)
+                    self._send_json(HTTPStatus.OK, detail)
+                except FileNotFoundError as exc:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load task detail failed: {exc}"},
                     )
                 return
 
@@ -111,7 +127,7 @@ def create_handler(chunks_path: Path):
                     verification=verification_payload,
                     duration_ms=(time.perf_counter() - started_at) * 1000,
                 )
-                _write_query_trace(trace)
+                _write_query_trace(trace, write_query_trace)
                 self._send_json(
                     HTTPStatus.OK,
                     {
@@ -146,11 +162,15 @@ def create_handler(chunks_path: Path):
                     content_type,
                 )
                 object_key = _build_upload_object_key(upload["filename"])
-                with tempfile.TemporaryDirectory() as temp_dir:
-                    local_path = Path(temp_dir) / upload["filename"]
+                temp_dir = _upload_temp_dir()
+                local_path = temp_dir / upload["filename"]
+                try:
                     local_path.write_bytes(upload["content"])
                     destination = f"oss://repair-knowledge-dev/{object_key}"
                     _run_upload(local_path, destination)
+                finally:
+                    if local_path.exists():
+                        local_path.unlink()
 
                 self._send_json(
                     HTTPStatus.OK,
@@ -228,8 +248,6 @@ def create_handler(chunks_path: Path):
     return QueryHandler
 
 
-
-
 def _query_trace_path() -> Path:
     configured = os.environ.get("RETRIEVAL_TRACE_PATH")
     if configured:
@@ -237,12 +255,12 @@ def _query_trace_path() -> Path:
     return ROOT / "data" / "observability" / "retrieval_traces.jsonl"
 
 
-def _write_query_trace(trace: dict[str, Any]) -> None:
+def _write_query_trace(trace: dict[str, Any], writer) -> None:
     try:
-        write_query_trace(trace, _query_trace_path())
+        writer(trace, _query_trace_path())
     except Exception:
-        # Observability must not break user-facing query flow.
         return
+
 
 def _min_source_priority(payload: dict[str, Any]) -> int | None:
     value = payload.get("min_source_priority")
@@ -252,6 +270,7 @@ def _min_source_priority(payload: dict[str, Any]) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         raise ValueError("Field 'min_source_priority' must be an integer.")
+
 
 def _parse_multipart_upload(body: bytes, content_type: str) -> dict[str, Any]:
     boundary_marker = "boundary="
@@ -296,6 +315,60 @@ def _extract_filename(disposition: str) -> str | None:
     return None
 
 
+def _normalize_cli_candidate(candidate: str) -> str:
+    if len(candidate) >= 3 and candidate[1:3] == ':\\':
+        drive = candidate[0].lower()
+        rest = candidate[3:].replace('\\', '/')
+        while '//' in rest:
+            rest = rest.replace('//', '/')
+        rest = rest.lstrip('/')
+        return f"/mnt/{drive}/{rest}"
+    return candidate
+
+
+def _python_executable() -> str:
+    configured = os.environ.get("PYTHON_EXE")
+    if configured:
+        normalized = _normalize_cli_candidate(configured)
+        if normalized in {"python", "python3"} or Path(normalized).exists():
+            return normalized
+        return configured
+
+    candidates = [
+        str(ROOT / ".venv" / "bin" / "python"),
+        "python3",
+        "/usr/bin/python3",
+    ]
+    for candidate in candidates:
+        normalized = _normalize_cli_candidate(candidate)
+        if normalized in {"python", "python3"}:
+            return normalized
+        if Path(normalized).exists():
+            return normalized
+    return "python3"
+
+
+def _aliyun_cli_path() -> str:
+    configured = os.environ.get("ALIYUN_CLI")
+    if configured:
+        normalized = _normalize_cli_candidate(configured)
+        if normalized == "aliyun" or Path(normalized).exists():
+            return normalized
+        return configured
+
+    candidates = [
+        "aliyun",
+        str(Path.home() / ".local" / "bin" / "aliyun"),
+    ]
+    for candidate in candidates:
+        normalized = _normalize_cli_candidate(candidate)
+        if normalized == "aliyun":
+            return normalized
+        if Path(normalized).exists():
+            return normalized
+    return "/mnt/c/aliyun-cli/aliyun.exe"
+
+
 def _build_upload_object_key(filename: str) -> str:
     safe_name = "".join(char if char.isalnum() or char in ".-_" else "-" for char in filename)
     lower = safe_name.lower()
@@ -304,13 +377,16 @@ def _build_upload_object_key(filename: str) -> str:
 
 
 def _run_upload(local_path: Path, destination: str) -> None:
-    aliyun = os.environ.get("ALIYUN_CLI", r"C:\aliyun-cli\aliyun.exe")
+    aliyun = _aliyun_cli_path()
     region = os.environ.get("ALIYUN_REGION", "cn-beijing")
+    source_path = Path(local_path)
+    if not source_path.is_absolute():
+        source_path = source_path.resolve()
     command = [
         aliyun,
         "oss",
         "cp",
-        str(local_path),
+        str(source_path),
         destination,
         "--region",
         region,
@@ -340,8 +416,25 @@ def _run_upload(local_path: Path, destination: str) -> None:
         raise RuntimeError(f"Aliyun OSS upload failed: {detail}")
 
 
+def _upload_temp_dir() -> Path:
+    configured = os.environ.get("UPLOAD_TEMP_DIR")
+    if configured:
+        path = Path(_normalize_cli_candidate(configured))
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    windows_temp = Path("/mnt/c/Users/55036/AppData/Local/Temp/repair-knowledge-upload")
+    if windows_temp.parent.exists():
+        windows_temp.mkdir(parents=True, exist_ok=True)
+        return windows_temp
+
+    fallback = ROOT / "data" / "tmp-upload"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
+
+
 def _sync_cloud_chunks(chunks_path: Path) -> None:
-    aliyun = os.environ.get("ALIYUN_CLI", r"C:\aliyun-cli\aliyun.exe")
+    aliyun = _aliyun_cli_path()
     region = os.environ.get("ALIYUN_REGION", "cn-beijing")
     bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
     chunks_dir = chunks_path.parent / "chunks"
@@ -361,17 +454,34 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
     if completed.returncode != 0:
         raise RuntimeError(completed.stderr or completed.stdout)
 
+    merged_by_id: dict[str, str] = {}
+    if chunks_path.exists():
+        for line in chunks_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            chunk_id = record.get("chunk_id")
+            if chunk_id:
+                merged_by_id[str(chunk_id)] = json.dumps(record, ensure_ascii=False)
+
     files = sorted(chunks_dir.glob("*.jsonl"))
     chunks_path.parent.mkdir(parents=True, exist_ok=True)
+    for path in files:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            chunk_id = record.get("chunk_id")
+            if chunk_id and str(chunk_id) not in merged_by_id:
+                merged_by_id[str(chunk_id)] = json.dumps(record, ensure_ascii=False)
+
     with chunks_path.open("w", encoding="utf-8") as handle:
-        for path in files:
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    handle.write(line + "\n")
+        for line in merged_by_id.values():
+            handle.write(line + "\n")
 
 
 def _latest_ingest_report_uri() -> str:
-    aliyun = os.environ.get("ALIYUN_CLI", r"C:\aliyun-cli\aliyun.exe")
+    aliyun = _aliyun_cli_path()
     region = os.environ.get("ALIYUN_REGION", "cn-beijing")
     bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
     command = [
@@ -399,7 +509,7 @@ def _latest_ingest_report_uri() -> str:
 
 
 def _list_tasks(limit: int = 20) -> list[dict[str, Any]]:
-    aliyun = os.environ.get("ALIYUN_CLI", r"C:\aliyun-cli\aliyun.exe")
+    aliyun = _aliyun_cli_path()
     region = os.environ.get("ALIYUN_REGION", "cn-beijing")
     bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
     ingest_listing = _oss_ls(aliyun, region, f"oss://{bucket}/reports/ingest-tasks/")
@@ -427,6 +537,57 @@ def _list_tasks(limit: int = 20) -> list[dict[str, Any]]:
     return sorted(tasks, key=lambda task: task["last_modified"], reverse=True)[:limit]
 
 
+def _load_task_detail(task_id: str) -> dict[str, Any]:
+    aliyun = _aliyun_cli_path()
+    region = os.environ.get("ALIYUN_REGION", "cn-beijing")
+    bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
+    parse_status_uri = f"oss://{bucket}/reports/parse-status/{task_id}.json"
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        local_path = Path(temp_dir) / f"{task_id}.json"
+        command = [
+            aliyun,
+            "oss",
+            "cp",
+            parse_status_uri,
+            str(local_path),
+            "--region",
+            region,
+            "--force",
+        ]
+        completed = subprocess.run(command, check=False, capture_output=True, text=True)
+        if completed.returncode != 0:
+            raise FileNotFoundError(f"Task detail not found for {task_id}.")
+        detail = json.loads(local_path.read_text(encoding="utf-8"))
+    return _enrich_task_detail(detail)
+
+
+def _enrich_task_detail(detail: dict[str, Any]) -> dict[str, Any]:
+    if detail.get("metadata") and detail.get("source_file"):
+        return detail
+
+    normalized_uri = detail.get("normalized_uri")
+    if not normalized_uri:
+        return detail
+
+    normalized_name = Path(str(normalized_uri)).name
+    local_candidates = [
+        ROOT / "data" / "web-parse-latest" / normalized_name,
+        ROOT / "data" / "cloud-parse-worker" / normalized_name,
+        ROOT / "data" / "local-pipeline-demo" / normalized_name,
+    ]
+    for candidate in local_candidates:
+        if not candidate.exists():
+            continue
+        normalized = json.loads(candidate.read_text(encoding="utf-8"))
+        enriched = dict(detail)
+        enriched["metadata"] = normalized.get("metadata") or {}
+        enriched["source_file"] = normalized.get("source_file")
+        enriched["source_uri"] = normalized.get("source_uri", detail.get("source_uri"))
+        return enriched
+    return detail
+
+
 def _oss_ls(aliyun: str, region: str, uri: str) -> list[dict[str, Any]]:
     command = [aliyun, "oss", "ls", uri, "--region", region]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
@@ -449,10 +610,7 @@ def _oss_ls(aliyun: str, region: str, uri: str) -> list[dict[str, Any]]:
 
 
 def _run_parse_worker(root: Path, report_uri: str) -> dict[str, Any]:
-    python = os.environ.get(
-        "PYTHON_EXE",
-        r"C:\Users\55036\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe",
-    )
+    python = _python_executable()
     command = [
         python,
         str(root / "infra" / "aliyun" / "cloud_parse_worker.py"),
@@ -472,7 +630,7 @@ def _clean_filters(filters: Any) -> dict[str, str]:
     if not isinstance(filters, dict):
         raise ValueError("Field 'filters' must be an object.")
 
-    allowed = {"brand", "year", "model", "engine", "system", "doc_type"}
+    allowed = {"brand", "year", "model", "engine", "system", "doc_type", "dtc"}
     return {
         key: str(value)
         for key, value in filters.items()

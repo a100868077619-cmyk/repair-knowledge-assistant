@@ -9,9 +9,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages" / "schema"))
 sys.path.insert(0, str(ROOT / "packages" / "document-parser"))
 sys.path.insert(0, str(ROOT / "packages" / "chunker"))
+sys.path.insert(0, str(ROOT / "infra" / "aliyun"))
 
 from chunker import chunk_document
 from document_parser import parse_document
+from cloud_parse_worker import _infer_metadata
+
+
+def infer_metadata_from_document(source: Path, document) -> dict:
+    relative_hint = source.name
+    return _infer_metadata(relative_hint, document)
 
 
 def run_pipeline(
@@ -21,8 +28,12 @@ def run_pipeline(
     metadata: dict | None = None,
 ) -> dict:
     document = parse_document(source, source_uri=source_uri)
+    inferred_metadata = infer_metadata_from_document(source, document)
+    combined_metadata = dict(inferred_metadata)
     if metadata:
-        document = _with_metadata(document, metadata)
+        combined_metadata.update({key: value for key, value in metadata.items() if value is not None})
+    if combined_metadata:
+        document = _with_metadata(document, combined_metadata)
 
     chunks = chunk_document(document)
     output_dir.mkdir(parents=True, exist_ok=True)

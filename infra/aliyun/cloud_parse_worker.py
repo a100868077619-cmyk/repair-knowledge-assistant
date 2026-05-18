@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,13 @@ sys.path.insert(0, str(ROOT / "packages" / "chunker"))
 
 from chunker import chunk_document
 from document_parser import parse_document
+
+
+def _aliyun_cli_default() -> Path:
+    configured = Path.home() / ".local" / "bin" / "aliyun"
+    if configured.exists():
+        return configured
+    return Path("aliyun")
 
 
 def run(command: list[str]) -> str:
@@ -66,7 +74,7 @@ def parse_report_task(
     oss_cp(aliyun, region, source_uri, source_path)
 
     document = parse_document(source_path, source_uri=source_uri)
-    document = _with_metadata(document, _infer_metadata(object_key))
+    document = _with_metadata(document, _infer_metadata(object_key, document))
     chunks = chunk_document(document)
 
     normalized_path = work_dir / f"{document.document_id}.normalized.json"
@@ -101,32 +109,103 @@ def parse_report_task(
     return status
 
 
-def _infer_metadata(object_key: str) -> dict[str, str]:
+def _infer_metadata(object_key: str, document) -> dict[str, str]:
     lowered = object_key.lower()
     parts = [part.lower() for part in object_key.split("/")]
+    raw_text = "\n".join(page.text for page in document.pages)
+    text_body = raw_text.lower()
+    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+    title = lines[0].lower() if lines else ""
+    lead_text = "\n".join(lines[:8]).lower()
     metadata: dict[str, str] = {}
 
-    if "bmw" in parts or "bmw" in lowered:
+    if "bmw" in parts or "bmw" in lowered or "bmw" in text_body:
         metadata["brand"] = "BMW"
+    if "byd" in parts or "byd" in lowered or "比亚迪" in text_body:
+        metadata["brand"] = "BYD"
+    if "volkswagen" in parts or "vw" in parts or "大众" in text_body:
+        metadata["brand"] = "Volkswagen"
 
     for part in parts:
         if part.isdigit() and len(part) == 4:
             metadata["year"] = part
             break
+    if "year" not in metadata:
+        year_match = re.search(r"\b(19\d{2}|20\d{2}|21\d{2})\b", text_body)
+        if year_match:
+            metadata["year"] = year_match.group(1)
 
-    for engine in ("b48", "b58", "n20", "n55", "n63", "s58"):
-        if engine in lowered:
+    for engine in ("b48", "b58", "n20", "n55", "n63", "s58", "ea888", "ea837"):
+        if engine in lowered or engine in text_body:
             metadata["engine"] = engine.upper()
             break
 
-    if "oil" in lowered or "engine" in lowered:
-        metadata["system"] = "engine"
-    if "fault" in lowered or "dtc" in lowered:
+    for model in ("x5", "x3", "x1", "3 series", "5 series", "touareg", "tiguan", "汉ev", "汉 ev", "秦plus", "秦 plus"):
+        if model in lowered or model in text_body:
+            metadata["model"] = model.upper().replace(" ", "") if model.isascii() else model.replace(" ", "")
+            break
+
+    dtc_match = re.search(r"\b([PBCU]\d{4})\b", text_body.upper())
+    if dtc_match:
+        metadata["dtc"] = dtc_match.group(1)
+
+    system_rules = {
+        "cooling": ("coolant", "water pump", "thermostat", "radiator", "cooling"),
+        "electrical": ("wiring", "can bus", "circuit", "voltage", "relay", "electrical", "电路", "原理图"),
+        "fuel": ("fuel", "injector", "rail pressure", "mixture", "燃油"),
+        "intake": ("intake", "maf", "boost leak", "进气", "air flow"),
+        "engine": ("oil", "engine", "misfire", "timing", "crankcase", "点火", "lubrication"),
+    }
+    system_scores: dict[str, int] = {}
+    for system_name, keywords in system_rules.items():
+        score = 0
+        for keyword in keywords:
+            if keyword in lowered:
+                score += 3
+            if keyword in title:
+                score += 4
+            if keyword in lead_text:
+                score += 2
+            score += text_body.count(keyword)
+        if score:
+            system_scores[system_name] = score
+    if system_scores:
+        metadata["system"] = max(sorted(system_scores.items()), key=lambda item: item[1])[0]
+
+    fault_code_mentions = (
+        len(re.findall(r"\bfault code\b", text_body))
+        + len(re.findall(r"\bdtc\b", text_body))
+        + text_body.count("故障码")
+        + len(re.findall(r"\b[PBCU]\d{4}\b", text_body.upper()))
+    )
+    maintenance_hints = (
+        "service" in title
+        or "procedure" in lead_text
+        or "oil service" in text_body
+        or "replacement procedure" in text_body
+    )
+    wiring_hints = (
+        _contains_any(lowered, ("wiring", "diagram"))
+        or _contains_any(text_body, ("电路", "原理图", "接线图"))
+    )
+    explicit_fault_doc = (
+        _contains_any(lowered, ("fault-code", "fault_code", "dtc"))
+        or title.startswith("fault code")
+        or title.startswith("故障码")
+    )
+
+    if wiring_hints:
+        metadata["doc_type"] = "wiring_diagram"
+    elif explicit_fault_doc or (fault_code_mentions >= 2 and not maintenance_hints):
         metadata["doc_type"] = "fault_code"
     else:
         metadata.setdefault("doc_type", "repair_manual")
 
     return metadata
+
+
+def _contains_any(text: str, keywords: tuple[str, ...]) -> bool:
+    return any(keyword in text for keyword in keywords)
 
 
 def _with_metadata(document, metadata: dict[str, str]):
@@ -148,7 +227,7 @@ def _with_metadata(document, metadata: dict[str, str]):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Parse one OSS ingest task report.")
     parser.add_argument("report_uri")
-    parser.add_argument("--aliyun", type=Path, default=Path(r"C:\aliyun-cli\aliyun.exe"))
+    parser.add_argument("--aliyun", type=Path, default=_aliyun_cli_default())
     parser.add_argument("--region", default="cn-beijing")
     parser.add_argument("--work-dir", type=Path, default=ROOT / "data" / "cloud-parse-worker")
     args = parser.parse_args()

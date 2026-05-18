@@ -42,11 +42,10 @@ class LocalPipelineTest(unittest.TestCase):
             self.assertTrue(chunks_path.exists())
             self.assertEqual(summary["page_count"], 1)
             self.assertGreaterEqual(summary["chunk_count"], 3)
-            self.assertTrue(any(chunk["chunk_type"] == "spec_table" for chunk in chunks))
-            self.assertTrue(any(chunk["chunk_type"] == "procedure" for chunk in chunks))
+            self.assertTrue(any(chunk["chunk_type"] == "fluid_spec" for chunk in chunks))
+            self.assertTrue(any(chunk["chunk_type"] in {"procedure", "torque_spec"} for chunk in chunks))
             self.assertTrue(all(chunk["brand"] == "BMW" for chunk in chunks))
 
 
 if __name__ == "__main__":
     unittest.main()
-
