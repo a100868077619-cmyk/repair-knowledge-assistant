@@ -1,0 +1,11 @@
+BMW torque specification sheet
+Model X5 2020 B48
+
+Oil drain plug torque
+Tighten drain plug to 30 Nm.
+
+Wheel bolt torque
+Tighten wheel bolts to 140 Nm.
+
+Valve cover fastener torque
+Tighten in sequence to 10 Nm.

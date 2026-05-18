@@ -36,6 +36,18 @@ DATASETS = [
         "metadata": {"brand": "BYD", "year": "2024", "model": "HanEV", "system": "electrical"},
     },
     {
+        "source": ROOT / "samples" / "bmw-2020-demo" / "vw-cooling-diagnosis.txt",
+        "output_dir": ROOT / "data" / "local-pipeline-demo",
+        "source_uri": "oss://repair-knowledge/raw/volkswagen/2021/cooling-diagnosis.txt",
+        "metadata": {"brand": "Volkswagen", "year": "2021", "model": "Tiguan", "engine": "EA888"},
+    },
+    {
+        "source": ROOT / "samples" / "bmw-2020-demo" / "bmw-torque-specs.txt",
+        "output_dir": ROOT / "data" / "local-pipeline-demo",
+        "source_uri": "oss://repair-knowledge/raw/bmw/2020/torque-specs.txt",
+        "metadata": {"brand": "BMW", "year": "2020", "engine": "B48", "model": "X5"},
+    },
+    {
         "source": ROOT / "data" / "cloud-parse-worker" / "b48-oil-service-autotrigger-20260517-1848.txt",
         "output_dir": ROOT / "data" / "cloud-parse-worker",
         "source_uri": "oss://repair-knowledge-dev/raw/bmw/2020/b48-oil-service-autotrigger-20260517-1848.txt",

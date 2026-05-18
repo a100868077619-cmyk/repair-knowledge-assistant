@@ -1,0 +1,10 @@
+Volkswagen cooling system diagnosis
+Model Tiguan 2021 EA888
+
+Coolant temperature remains high after highway driving.
+Check radiator fan operation, thermostat opening, coolant pump flow, and trapped air in the system.
+
+Bleeding procedure
+1. Fill coolant expansion tank to specification.
+2. Run the electric pump bleed routine.
+3. Recheck coolant level after thermostat opening.
