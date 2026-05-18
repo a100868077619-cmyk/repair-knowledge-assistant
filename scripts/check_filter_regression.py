@@ -30,6 +30,18 @@ CHECKS = [
         "filters": {"brand": "BMW", "year": "2020", "engine": "B48", "dtc": "P0171"},
         "expect_text": "P0171",
     },
+    {
+        "name": "wiring_electrical_byd",
+        "question": "Han EV connector fuse relay",
+        "filters": {"brand": "BYD", "year": "2024", "system": "electrical", "doc_type": "wiring_diagram"},
+        "expect_text": "Fuse F18",
+    },
+    {
+        "name": "maintenance_schedule_interval",
+        "question": "BMW maintenance interval",
+        "filters": {"brand": "BMW", "year": "2020", "doc_type": "maintenance_schedule"},
+        "expect_text": "10000 km",
+    },
 ]
 
 

@@ -1,0 +1,10 @@
+BYD Han EV wiring diagram
+Model Han EV 2024
+Electrical system
+
+Main connector C-12
+Pin A1 battery positive 12V
+Pin A2 ignition wake line
+Fuse F18 HVAC power supply
+Relay RY3 compressor enable
+CAN bus circuit to climate control module

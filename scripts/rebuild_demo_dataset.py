@@ -15,7 +15,25 @@ DATASETS = [
         "source": ROOT / "samples" / "bmw-2020-demo" / "b48-oil-service.txt",
         "output_dir": ROOT / "data" / "local-pipeline-demo",
         "source_uri": "oss://repair-knowledge/raw/bmw/2020/b48-oil-service.txt",
-        "metadata": {"brand": "BMW", "year": "2020", "engine": "B48"},
+        "metadata": {"brand": "BMW", "year": "2020", "engine": "B48", "model": "X5"},
+    },
+    {
+        "source": ROOT / "samples" / "bmw-2020-demo" / "b48-fault-codes.txt",
+        "output_dir": ROOT / "data" / "local-pipeline-demo",
+        "source_uri": "oss://repair-knowledge/raw/bmw/2020/b48-fault-codes.txt",
+        "metadata": {"brand": "BMW", "year": "2020", "engine": "B48", "model": "X5"},
+    },
+    {
+        "source": ROOT / "samples" / "bmw-2020-demo" / "maintenance-schedule.txt",
+        "output_dir": ROOT / "data" / "local-pipeline-demo",
+        "source_uri": "oss://repair-knowledge/raw/bmw/2020/maintenance-schedule.txt",
+        "metadata": {"brand": "BMW", "year": "2020", "engine": "B48", "model": "X5"},
+    },
+    {
+        "source": ROOT / "samples" / "bmw-2020-demo" / "byd-wiring-diagram.txt",
+        "output_dir": ROOT / "data" / "local-pipeline-demo",
+        "source_uri": "oss://repair-knowledge/raw/byd/2024/wiring-diagram.txt",
+        "metadata": {"brand": "BYD", "year": "2024", "model": "HanEV", "system": "electrical"},
     },
     {
         "source": ROOT / "data" / "cloud-parse-worker" / "b48-oil-service-autotrigger-20260517-1848.txt",

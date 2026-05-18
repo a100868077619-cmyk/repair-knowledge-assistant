@@ -1,0 +1,11 @@
+BMW maintenance schedule
+Model X5 2020 B48
+
+Engine oil service interval
+Every 10000 km or 12 months, whichever comes first.
+
+Coolant inspection
+Check coolant level and leak traces at every service visit.
+
+Spark plug replacement
+Replace every 40000 km under normal driving conditions.

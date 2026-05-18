@@ -179,6 +179,11 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
         + len(re.findall(r"\b[PBCU]\d{4}\b", text_body.upper()))
     )
     maintenance_hints = (
+        _contains_any(title, ("maintenance schedule", "service interval", "保养计划", "保养周期"))
+        or _contains_any(lead_text, ("maintenance", "schedule", "interval", "保养", "周期"))
+        or _contains_any(text_body, ("maintenance schedule", "service interval", "whichever comes first", "保养计划", "保养周期"))
+    )
+    procedure_hints = (
         "service" in title
         or "procedure" in lead_text
         or "oil service" in text_body
@@ -196,7 +201,9 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
 
     if wiring_hints:
         metadata["doc_type"] = "wiring_diagram"
-    elif explicit_fault_doc or (fault_code_mentions >= 2 and not maintenance_hints):
+    elif maintenance_hints and not explicit_fault_doc:
+        metadata["doc_type"] = "maintenance_schedule"
+    elif explicit_fault_doc or (fault_code_mentions >= 2 and not procedure_hints):
         metadata["doc_type"] = "fault_code"
     else:
         metadata.setdefault("doc_type", "repair_manual")

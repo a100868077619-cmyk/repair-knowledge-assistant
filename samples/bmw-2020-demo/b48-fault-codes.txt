@@ -1,0 +1,10 @@
+BMW B48 fault code reference
+Model X5 2020
+
+Fault code P0171
+System too lean.
+Check intake leaks, crankcase ventilation, fuel trim values, and mass air flow sensor readings.
+
+Fault code P0300
+Random misfire detected.
+Inspect ignition coils, spark plugs, injector balance, and compression.
