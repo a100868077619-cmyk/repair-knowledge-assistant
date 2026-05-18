@@ -59,7 +59,6 @@ def verify_evidence(
 
     max_risk = "normal"
     for chunk in evidence:
-        chunk_id = chunk.get("chunk_id")
         _check_citation_fields(chunk, issues)
         _check_metadata_filters(chunk, filters, issues)
         _check_source_priority(chunk, min_source_priority, issues)
@@ -99,10 +98,23 @@ def _check_metadata_filters(
     issues: list[VerificationIssue],
 ) -> None:
     chunk_id = chunk.get("chunk_id")
+    metadata = chunk.get("metadata") if isinstance(chunk.get("metadata"), dict) else {}
+    detected_values = metadata.get("detected_values") if isinstance(metadata.get("detected_values"), dict) else {}
     for key, expected in filters.items():
         if expected in (None, ""):
             continue
         if key == "year" and _matches_year(chunk, str(expected)):
+            continue
+        if key == "dtc":
+            if _matches_dtc(chunk, str(expected), detected_values):
+                continue
+            issues.append(
+                VerificationIssue(
+                    code="metadata_mismatch_dtc",
+                    message=f"Evidence does not match query filter dtc={expected!r}.",
+                    chunk_id=chunk_id,
+                )
+            )
             continue
         actual = chunk.get(key)
         if actual is None:
@@ -183,6 +195,19 @@ def _matches_year(chunk: dict[str, Any], year: str) -> bool:
     if end is None:
         end = start
     return start <= query_year <= end
+
+
+def _matches_dtc(chunk: dict[str, Any], expected: str, detected_values: dict[str, Any]) -> bool:
+    actual = chunk.get("dtc")
+    if actual is not None and str(actual).lower() == expected.lower():
+        return True
+    fault_codes = detected_values.get("fault_codes") or []
+    if any(str(code).lower() == expected.lower() for code in fault_codes):
+        return True
+    text = str(chunk.get("text") or "")
+    section_title = str(chunk.get("section_title") or "")
+    target = expected.lower()
+    return target in text.lower() or target in section_title.lower()
 
 
 def _chunk_risk(chunk: dict[str, Any]) -> str:

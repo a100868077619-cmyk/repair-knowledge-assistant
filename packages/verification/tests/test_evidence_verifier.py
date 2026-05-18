@@ -77,6 +77,36 @@ class EvidenceVerifierTest(unittest.TestCase):
         self.assertEqual(report.max_risk_level, "high")
         self.assertTrue(any(issue.code == "high_risk_missing_detected_values" for issue in report.issues))
 
+    def test_dtc_filter_accepts_detected_fault_code_without_top_level_field(self) -> None:
+        chunk = {
+            "chunk_id": "chk_fault_1",
+            "chunk_type": "fault_code",
+            "text": "Fault code P0171 System too lean.",
+            "section_title": "Fault code P0171",
+            "source_file": "b48-oil-service.txt",
+            "source_uri": "oss://repair-knowledge/raw/bmw/2020/b48-oil-service.txt",
+            "page_start": 1,
+            "page_end": 1,
+            "brand": "BMW",
+            "year": "2020",
+            "engine": "B48",
+            "system": "engine",
+            "doc_type": "repair_manual",
+            "metadata": {
+                "risk_level": "high",
+                "detected_values": {"fault_codes": ["P0171"]},
+            },
+        }
+
+        report = verify_evidence(
+            [chunk],
+            filters={"brand": "BMW", "year": "2020", "engine": "B48", "dtc": "P0171"},
+        )
+
+        self.assertEqual(report.status, "verified")
+        self.assertFalse(any(issue.code == "missing_metadata_dtc" for issue in report.issues))
+        self.assertFalse(any(issue.code == "metadata_mismatch_dtc" for issue in report.issues))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,10 @@
-# Real Aliyun Small Loop
+﻿# Real Aliyun Small Loop
 
 This guide connects the first real cloud loop:
 
 ```text
 Upload file to OSS raw/
-  -> OSS object-created trigger
+  -> OSS object-created trigger for supported repair files
   -> Function Compute index.handler
   -> Parse event
   -> Create ingest task
@@ -116,7 +116,7 @@ Configure an OSS trigger:
 Bucket: your bucket
 Events: ObjectCreated:PutObject
 Prefix: raw/
-Suffix: .pdf
+Suffix: leave empty to accept supported raw/ uploads, or set a specific suffix only when intentionally narrowing the trigger
 ```
 
 For first verification, use a small PDF or text-like PDF. Do not upload the 100GB corpus yet.
@@ -140,7 +140,7 @@ After uploading a supported file, FC logs should contain JSON similar to:
   "created": true,
   "task": {
     "bucket": "repair-knowledge-dev",
-    "object_key": "raw/bmw/2020/b48-oil-service.txt",
+    "object_key": "raw/bmw/2020/b48-oil-service.pdf",
     "status": "PENDING"
   }
 }
@@ -169,7 +169,7 @@ Completed:
 ```text
 Created FC service repair-knowledge in cn-beijing.
 Created FC function process-materials with Python 3.10 and handler index.handler.
-Created OSS trigger oss-raw-upload for repair-knowledge-dev/raw/*.txt.
+Created OSS trigger oss-raw-upload for repair-knowledge-dev/raw/ uploads; update the trigger filter if it still only matches .txt.
 Uploaded samples/bmw-2020-demo/b48-oil-service.txt to OSS raw path.
 Directly invoked process-materials with sample OSS event and received created=true.
 Added OSS report sink at reports/ingest-tasks/.
@@ -320,3 +320,5 @@ Replace `/tmp` task storage with one durable component:
 - MNS / EventBridge / RocketMQ
 
 For this project, a task table is the easiest next step because the admin console needs status visibility.
+
+
