@@ -32,6 +32,25 @@ Right now the project should follow this sequence:
 - then finish repo-level doc cleanup
 - then decide which historical normalized/chunk artifacts need regeneration
 
+## WSL PDF Runtime Command
+
+Before accepting the next real PDF, run:
+
+```bash
+.venv/bin/python scripts/check_pdf_runtime.py
+```
+
+If it reports missing dependencies, install the WSL PDF runtime with:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y poppler-utils
+.venv/bin/python -m pip install pypdf reportlab
+```
+
+`pypdf` is used by the parser, `reportlab` is used by PDF smoke generation, and
+Poppler commands help inspect/render real PDFs before ingestion.
+
 ## Closed-Loop Target
 
 The next concrete proof point is:

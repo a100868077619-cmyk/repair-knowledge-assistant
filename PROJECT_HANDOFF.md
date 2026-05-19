@@ -66,6 +66,8 @@ user's machine.
   `/home/hj/projects/repair-knowledge-assistant/services/worker-parser`
 - Cloud scripts:
   `/home/hj/projects/repair-knowledge-assistant/infra/aliyun`
+- WSL PDF runtime check:
+  `/home/hj/projects/repair-knowledge-assistant/scripts/check_pdf_runtime.py`
 
 ## Codex Access And Model Policy
 
