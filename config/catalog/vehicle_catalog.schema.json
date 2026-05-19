@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repair-knowledge.local/schemas/vehicle_catalog.schema.json",
+  "title": "CN NEV Vehicle Catalog",
+  "type": "object",
+  "required": [
+    "version",
+    "market",
+    "scope",
+    "language",
+    "energy_types",
+    "vehicle_classes",
+    "groups"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "market": {
+      "const": "CN"
+    },
+    "scope": {
+      "const": "new_energy_only"
+    },
+    "language": {
+      "const": "zh-CN"
+    },
+    "display_name_cn": {
+      "type": "string"
+    },
+    "excluded_scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source_policy": {
+      "type": "object"
+    },
+    "energy_types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/codeName"
+      }
+    },
+    "vehicle_classes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/codeName"
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      }
+    }
+  },
+  "$defs": {
+    "codeName": {
+      "type": "object",
+      "required": [
+        "code",
+        "name_cn"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "aliases": {
+          "$ref": "#/$defs/aliases"
+        }
+      },
+      "additionalProperties": false
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "provenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "source_type",
+          "confidence"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "source_path": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "group_id",
+        "name_cn",
+        "brands"
+      ],
+      "properties": {
+        "group_id": {
+          "type": "string"
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "ownership": {
+          "type": "string"
+        },
+        "aliases": {
+          "$ref": "#/$defs/aliases"
+        },
+        "brands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/brand"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "additionalProperties": false
+    },
+    "brand": {
+      "type": "object",
+      "required": [
+        "brand_id",
+        "name_cn",
+        "series"
+      ],
+      "properties": {
+        "brand_id": {
+          "type": "string"
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "name_en": {
+          "type": "string"
+        },
+        "brand_type": {
+          "type": "string"
+        },
+        "aliases": {
+          "$ref": "#/$defs/aliases"
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/series"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "additionalProperties": false
+    },
+    "series": {
+      "type": "object",
+      "required": [
+        "series_id",
+        "name_cn",
+        "models"
+      ],
+      "properties": {
+        "series_id": {
+          "type": "string"
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "aliases": {
+          "$ref": "#/$defs/aliases"
+        },
+        "vehicle_class": {
+          "type": "string"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/model"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "model_id",
+        "name_cn",
+        "energy_type",
+        "vehicle_class"
+      ],
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "aliases": {
+          "$ref": "#/$defs/aliases"
+        },
+        "energy_type": {
+          "enum": [
+            "BEV",
+            "PHEV",
+            "EREV",
+            "FCEV",
+            "UNKNOWN"
+          ]
+        },
+        "vehicle_class": {
+          "type": "string"
+        },
+        "sales_year_start": {
+          "type": "integer"
+        },
+        "sales_year_end": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "platform": {
+          "type": "string"
+        },
+        "powertrain": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

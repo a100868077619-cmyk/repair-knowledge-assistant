@@ -1,0 +1,384 @@
+{
+  "version": "0.1.0",
+  "market": "CN",
+  "language": "zh-CN",
+  "display_name_cn": "新能源维修资料系统目录树",
+  "intent_policy": {
+    "purpose": "Separate repair intent from vehicle identity so retrieval can first match vehicle nodes, then match repair systems, components, and material unit types.",
+    "fallback": "Lexical/domain keyword matching remains a fallback when source metadata is incomplete."
+  },
+  "material_unit_types": [
+    {
+      "code": "system_overview",
+      "name_cn": "系统说明",
+      "aliases": [
+        "系统概述",
+        "系统说明",
+        "工作原理"
+      ]
+    },
+    {
+      "code": "wiring_diagram",
+      "name_cn": "电路图",
+      "aliases": [
+        "电路图",
+        "线路图",
+        "接线图"
+      ]
+    },
+    {
+      "code": "ecu_terminal_reference",
+      "name_cn": "ECU端子图/端子表",
+      "aliases": [
+        "ECU端子图",
+        "端子图",
+        "端子表",
+        "端子定义",
+        "针脚定义"
+      ]
+    },
+    {
+      "code": "diagnostic_procedure",
+      "name_cn": "故障诊断流程",
+      "aliases": [
+        "故障诊断",
+        "诊断流程",
+        "故障症状表",
+        "DTC"
+      ]
+    },
+    {
+      "code": "remove_install",
+      "name_cn": "拆装调整",
+      "aliases": [
+        "拆卸",
+        "安装",
+        "拆装",
+        "调整",
+        "更换"
+      ]
+    },
+    {
+      "code": "specification",
+      "name_cn": "规格参数",
+      "aliases": [
+        "规格",
+        "参数",
+        "标准值",
+        "扭矩"
+      ]
+    }
+  ],
+  "system_groups": [
+    {
+      "group_id": "nev_powertrain",
+      "name_cn": "新能源动力系统",
+      "aliases": [
+        "新能源动力",
+        "三电",
+        "电驱",
+        "高压系统"
+      ],
+      "systems": [
+        {
+          "system_id": "traction_battery",
+          "name_cn": "动力电池系统",
+          "aliases": [
+            "动力电池",
+            "电池包",
+            "BMS"
+          ],
+          "subsystems": [
+            {
+              "subsystem_id": "bms",
+              "name_cn": "电池管理系统",
+              "aliases": [
+                "BMS",
+                "电池管理"
+              ],
+              "components": [
+                "电池管理控制器",
+                "电池采样线束",
+                "高压互锁"
+              ]
+            }
+          ]
+        },
+        {
+          "system_id": "electric_drive",
+          "name_cn": "驱动电机与电机控制器",
+          "aliases": [
+            "驱动电机",
+            "电机控制器",
+            "MCU",
+            "电驱系统"
+          ],
+          "subsystems": [
+            {
+              "subsystem_id": "motor_controller",
+              "name_cn": "电机控制器",
+              "aliases": [
+                "MCU",
+                "逆变器"
+              ],
+              "components": [
+                "驱动电机控制器",
+                "旋变传感器",
+                "三相线束"
+              ]
+            }
+          ]
+        },
+        {
+          "system_id": "charging",
+          "name_cn": "充电系统",
+          "aliases": [
+            "充电",
+            "慢充",
+            "快充",
+            "OBC",
+            "DC/DC"
+          ],
+          "subsystems": [
+            {
+              "subsystem_id": "onboard_charger",
+              "name_cn": "车载充电机",
+              "aliases": [
+                "OBC",
+                "车载充电机"
+              ],
+              "components": [
+                "充电口",
+                "车载充电机",
+                "直流转换器"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "group_id": "body_electrical",
+      "name_cn": "车身电气",
+      "aliases": [
+        "车身电器",
+        "车身电气",
+        "BCM"
+      ],
+      "systems": [
+        {
+          "system_id": "anti_theft",
+          "name_cn": "防盗系统",
+          "aliases": [
+            "防盗系统",
+            "防盗",
+            "智能钥匙",
+            "无钥匙进入"
+          ],
+          "subsystems": [
+            {
+              "subsystem_id": "anti_theft_ecu",
+              "name_cn": "防盗ECU",
+              "aliases": [
+                "防盗ECU",
+                "防盗控制器",
+                "智能钥匙控制器"
+              ],
+              "components": [
+                "防盗控制器",
+                "天线",
+                "启动按钮",
+                "门把手开关"
+              ]
+            }
+          ]
+        },
+        {
+          "system_id": "window_control",
+          "name_cn": "窗控系统",
+          "aliases": [
+            "窗控系统",
+            "车窗",
+            "电动车窗",
+            "玻璃升降",
+            "车窗升降"
+          ],
+          "subsystems": [
+            {
+              "subsystem_id": "window_lifter",
+              "name_cn": "玻璃升降系统",
+              "aliases": [
+                "玻璃升降",
+                "升降器",
+                "车窗电机"
+              ],
+              "components": [
+                "主驾车窗开关",
+                "车窗升降电机",
+                "玻璃升降器",
+                "防夹传感器"
+              ]
+            }
+          ]
+        },
+        {
+          "system_id": "lighting",
+          "name_cn": "照明系统",
+          "aliases": [
+            "照明",
+            "灯光",
+            "大灯",
+            "尾灯"
+          ],
+          "subsystems": []
+        }
+      ]
+    },
+    {
+      "group_id": "body_mechanical",
+      "name_cn": "车身与开闭件",
+      "aliases": [
+        "车身",
+        "开闭件",
+        "车门",
+        "行李箱"
+      ],
+      "systems": [
+        {
+          "system_id": "trunk_lid",
+          "name_cn": "行李箱盖",
+          "aliases": [
+            "行李箱盖",
+            "后备箱盖",
+            "尾门"
+          ],
+          "subsystems": [
+            {
+              "subsystem_id": "trunk_lid_adjustment",
+              "name_cn": "行李箱盖调整",
+              "aliases": [
+                "行李箱盖调整",
+                "尾门调整",
+                "后备箱盖调整"
+              ],
+              "components": [
+                "铰链",
+                "锁扣",
+                "缓冲块",
+                "撑杆"
+              ]
+            }
+          ]
+        },
+        {
+          "system_id": "doors",
+          "name_cn": "车门系统",
+          "aliases": [
+            "车门",
+            "门锁",
+            "门系统"
+          ],
+          "subsystems": []
+        }
+      ]
+    },
+    {
+      "group_id": "thermal",
+      "name_cn": "热管理与空调",
+      "aliases": [
+        "热管理",
+        "空调",
+        "冷却"
+      ],
+      "systems": [
+        {
+          "system_id": "hvac",
+          "name_cn": "空调系统",
+          "aliases": [
+            "空调系统",
+            "HVAC",
+            "制冷",
+            "制热"
+          ],
+          "subsystems": []
+        },
+        {
+          "system_id": "battery_thermal",
+          "name_cn": "电池热管理",
+          "aliases": [
+            "电池冷却",
+            "电池加热",
+            "热泵"
+          ],
+          "subsystems": []
+        }
+      ]
+    },
+    {
+      "group_id": "chassis",
+      "name_cn": "底盘系统",
+      "aliases": [
+        "底盘",
+        "制动",
+        "转向",
+        "悬架"
+      ],
+      "systems": [
+        {
+          "system_id": "brake",
+          "name_cn": "制动系统",
+          "aliases": [
+            "制动",
+            "刹车",
+            "ESP",
+            "ABS"
+          ],
+          "subsystems": []
+        },
+        {
+          "system_id": "steering",
+          "name_cn": "转向系统",
+          "aliases": [
+            "转向",
+            "EPS"
+          ],
+          "subsystems": []
+        }
+      ]
+    },
+    {
+      "group_id": "adas_infotainment",
+      "name_cn": "智能驾驶与座舱",
+      "aliases": [
+        "智能驾驶",
+        "辅助驾驶",
+        "座舱",
+        "车机"
+      ],
+      "systems": [
+        {
+          "system_id": "adas",
+          "name_cn": "辅助驾驶系统",
+          "aliases": [
+            "ADAS",
+            "辅助驾驶",
+            "毫米波雷达",
+            "摄像头"
+          ],
+          "subsystems": []
+        },
+        {
+          "system_id": "infotainment",
+          "name_cn": "智能座舱与多媒体",
+          "aliases": [
+            "车机",
+            "多媒体",
+            "中控屏",
+            "仪表"
+          ],
+          "subsystems": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# 新能源车型目录工程说明
+
+本目录工程把“车型身份”和“维修资料意图”拆成两棵树，避免把车型词、系统词、部件词全部堆进同一个检索关键词列表。
+
+## 目录分层
+
+车型目录树负责识别车辆身份：
+
+- 集团/OEM
+- 品牌/子品牌
+- 车系
+- 车型
+- 能源类型
+- 车辆类别
+- 别名
+- 来源与置信度
+
+维修系统树负责识别修理工真正要查的资料：
+
+- 系统大类
+- 系统
+- 子系统
+- 部件
+- 资料单元类型
+
+资料切分结果后续应映射到：
+
+```text
+车型节点 + 维修系统节点 + 资料单元类型 + 页码范围 + 来源文件 + 置信度
+```
+
+这样查询 `2018年比亚迪秦防盗系统ECU端子图` 时，可以先稳定识别 `比亚迪/秦`，再识别 `防盗系统/ECU端子图`，最后召回完整页组。
+
+## 文件说明
+
+- `config/catalog/vehicle_catalog.schema.json`：车型目录数据契约。
+- `config/catalog/vehicle_catalog.cn.nev.seed.json`：中国境内新能源车型种子库。
+- `config/catalog/repair_system_tree.cn.json`：维修系统与资料类型目录。
+- `scripts/build_vehicle_catalog_seed.py`：从参考 Excel/PDF 生成车型种子库。
+- `packages/catalog/catalog/vehicle_catalog.py`：目录校验与车型意图匹配工具。
+
+## 来源策略
+
+当前 seed 是 reference seed，不声明为官方全集。原因是新能源车型迭代快，且参考 PDF 自身注明基于 2024 市场数据并由 AI 生成。
+
+工程上必须保留 provenance：
+
+- `source_id`
+- `source_type`
+- `source_path`
+- `row` 或 `page`
+- `confidence`
+- `note`
+
+后续补官方资料时，只需要重复导入并提升来源置信度，不需要重构目录模型。
+
+## 与检索链路的关系
+
+第一阶段只建立稳定目录底座，不直接改动线上检索行为。
+
+后续接入建议：
+
+1. 查询解析先调用车型目录，得到 brand/series/model 候选。
+2. 查询解析再调用维修系统树，得到 system/subsystem/material_unit_type 候选。
+3. 检索先按车型候选缩小范围，资料 metadata 不完整时退回别名匹配。
+4. 排序阶段优先完整页组和明确资料单元，不再只看单页文本命中。
+5. 前端展示时输出完整资料单元的文本和原 PDF 页图。
