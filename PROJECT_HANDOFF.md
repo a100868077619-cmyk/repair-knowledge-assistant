@@ -121,8 +121,8 @@ Verified as of 2026-05-18:
 - Historical parsed tasks without embedded metadata are backfilled from local cached
   normalized documents when available.
 - Metadata inference has been strengthened in `infra/aliyun/cloud_parse_worker.py`
-  to better detect `brand`, `year`, `engine`, `model`, `system`, `dtc`, and
-  improved `doc_type` heuristics.
+  to better detect NEV taxonomy fields, `brand`, `year`, `model`, `system`,
+  `dtc`, and improved `doc_type` heuristics.
 - The current retrieval layer now accepts structured filters for:
   - `brand`
   - `year`
@@ -132,12 +132,26 @@ Verified as of 2026-05-18:
   - `doc_type`
   - `dtc`
 
+Current vehicle taxonomy state verified as of 2026-05-19:
+
+- The active taxonomy file is `config/taxonomy/nev.cn.json`.
+- The taxonomy scope is China domestic new-energy vehicles only:
+  `BEV`, `PHEV`, `EREV`, and `FCEV`.
+- ICE, diesel, gasoline, and non-plugin HEV vehicles are intentionally out of
+  the main taxonomy scope.
+- Human-facing taxonomy fields use Chinese names while stable internal keys
+  remain English, for example `brand_id`, `series_id`, and `energy_type`.
+- Parser taxonomy inference is content-first. Upload path brand folders are
+  used for conflict detection, not as the primary classification source.
+
 Important current limitation:
 
 - Structured filters are now wired through the API and web UI.
 - Retrieval quality on the local demo still depends on sample coverage and
   metadata inference quality, but no longer depends on a mixed old/new demo
   dataset state.
+- The NEV taxonomy is a stable scaffold and seed catalog, not yet a complete
+  MIIT catalog import.
 
 ## Current Implementation State
 
@@ -200,7 +214,7 @@ Current launcher:
 Current verified local regression state:
 
 ```text
-python3 -m unittest services/api-query/tests/test_api_query.py infra/aliyun/tests/test_cloud_e2e_smoke.py infra/aliyun/tests/test_cloud_parse_worker.py -> 15 tests passing
+python3 -m unittest infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py -> 25 tests passing
 ```
 
 Latest verified local dataset state:

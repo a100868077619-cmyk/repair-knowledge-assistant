@@ -17,9 +17,9 @@ from document_parser import parse_document
 
 
 def _load_vehicle_taxonomy() -> dict:
-    path = ROOT / "config" / "taxonomy" / "vehicles.cn.json"
+    path = ROOT / "config" / "taxonomy" / "nev.cn.json"
     if not path.exists():
-        return {"brands": []}
+        return {"brands": [], "energy_types": [], "scope": "new_energy_only"}
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -27,58 +27,87 @@ def _alias_hit(alias: str, *texts: str) -> bool:
     alias = alias.lower().strip()
     if not alias:
         return False
+    if alias.isascii() and re.fullmatch(r"[a-z0-9][a-z0-9-]*", alias):
+        pattern = re.compile(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])")
+        return any(pattern.search(text) for text in texts)
     return any(alias in text for text in texts)
 
 
+def _set_brand_metadata(
+    metadata: dict[str, str],
+    brand: dict,
+    brand_id: str,
+    brand_name_cn: str,
+    brand_name_en: str,
+) -> None:
+    metadata["brand_id"] = brand_id
+    metadata["brand"] = brand_name_cn or brand_name_en
+    metadata["brand_name_cn"] = brand_name_cn
+    metadata["brand_name_en"] = brand_name_en
+    metadata["oem_group_id"] = str(brand.get("oem_group_id", ""))
+    metadata["oem_group_name_cn"] = str(brand.get("oem_group_name_cn", ""))
+
+
 def _taxonomy_metadata(object_key: str, text_body: str) -> dict[str, str]:
+    taxonomy = _load_vehicle_taxonomy()
     lowered = object_key.lower()
     parts = [part.lower() for part in object_key.split("/")]
     metadata: dict[str, str] = {}
-    engine_matches: list[dict[str, str]] = []
 
-    for brand in _load_vehicle_taxonomy().get("brands", []):
-        brand_name = str(brand.get("brand", ""))
-        if any(_alias_hit(str(alias), lowered, text_body) for alias in brand.get("aliases", [])):
-            metadata.setdefault("brand", brand_name)
+    for energy_type in taxonomy.get("energy_types", []):
+        if any(_alias_hit(str(alias), lowered, text_body) for alias in energy_type.get("aliases", [])):
+            metadata.setdefault("energy_type", str(energy_type.get("code", "")))
+            metadata.setdefault("energy_type_name_cn", str(energy_type.get("name_cn", "")))
+            break
 
-        for model in brand.get("models", []):
-            if any(_alias_hit(str(alias), lowered, text_body) for alias in model.get("aliases", [])):
-                metadata.setdefault("model", str(model.get("model", "")))
+    path_brand_ids: list[str] = []
+    for brand in taxonomy.get("brands", []):
+        brand_id = str(brand.get("brand_id", ""))
+        brand_name_cn = str(brand.get("brand_name_cn", ""))
+        brand_name_en = str(brand.get("brand_name_en", ""))
+        aliases = [str(alias) for alias in brand.get("aliases", [])]
+        if any(alias.lower() in parts for alias in aliases + [brand_id]):
+            path_brand_ids.append(brand_id)
+        brand_text_hit = any(_alias_hit(alias, text_body) for alias in aliases)
+        brand_filename_hit = any(_alias_hit(alias, lowered) for alias in aliases)
+        if brand_text_hit or (brand_filename_hit and lowered.startswith("raw/inbox/")):
+            _set_brand_metadata(metadata, brand, brand_id, brand_name_cn, brand_name_en)
 
-        for engine in brand.get("engines", []):
-            if any(_alias_hit(str(alias), lowered, text_body) for alias in engine.get("aliases", [])):
-                engine_matches.append(
-                    {
-                        "brand": brand_name,
-                        "engine": str(engine.get("family", "")),
-                        "maker": str(brand.get("maker", "")),
-                    }
-                )
+        for sub_brand in brand.get("sub_brands", []):
+            if any(_alias_hit(str(alias), text_body) for alias in sub_brand.get("aliases", [])):
+                metadata["brand_id"] = str(sub_brand.get("brand_id", brand_id))
+                metadata["brand"] = str(sub_brand.get("brand_name_cn", brand_name_cn))
+                metadata["brand_name_cn"] = str(sub_brand.get("brand_name_cn", brand_name_cn))
+                metadata["parent_brand_id"] = brand_id
+                metadata["oem_group_id"] = str(brand.get("oem_group_id", ""))
+                metadata["oem_group_name_cn"] = str(brand.get("oem_group_name_cn", ""))
 
-    if engine_matches:
-        preferred = next(
-            (match for match in engine_matches if match["brand"] in {"Volkswagen", "Audi"}),
-            engine_matches[0],
-        )
-        metadata["engine"] = preferred["engine"]
-        metadata["maker"] = preferred["maker"]
-        if metadata.get("brand") not in {"Volkswagen", "Audi"} and preferred["engine"] == "EA888":
-            metadata["brand"] = preferred["brand"]
+        for series in brand.get("series", []):
+            if any(_alias_hit(str(alias), lowered, text_body) for alias in series.get("aliases", [])):
+                if "brand_id" not in metadata:
+                    _set_brand_metadata(metadata, brand, brand_id, brand_name_cn, brand_name_en)
+                metadata.setdefault("series_id", str(series.get("series_id", "")))
+                metadata.setdefault("series_name_cn", str(series.get("series_name_cn", "")))
+                metadata.setdefault("vehicle_class", str(series.get("vehicle_class", "")))
 
-    path_brands = []
-    for brand in _load_vehicle_taxonomy().get("brands", []):
-        if any(str(alias).lower() in parts for alias in brand.get("aliases", [])):
-            path_brands.append(str(brand.get("brand", "")))
-    if path_brands and metadata.get("brand") and metadata["brand"] not in path_brands:
+        for powertrain in brand.get("powertrains", []):
+            if any(_alias_hit(str(alias), lowered, text_body) for alias in powertrain.get("aliases", [])):
+                metadata.setdefault("powertrain_family", str(powertrain.get("powertrain_id", "")))
+                metadata.setdefault("powertrain_name_cn", str(powertrain.get("powertrain_name_cn", "")))
+                metadata.setdefault("energy_type", str(powertrain.get("energy_type", "")))
+
+    if path_brand_ids and metadata.get("brand_id") and metadata["brand_id"] not in path_brand_ids:
         metadata["classification_status"] = "metadata_conflict"
-        metadata["classification_note"] = f"path_brand={path_brands[0]}; inferred_brand={metadata['brand']}"
-    elif metadata:
+        metadata["classification_note"] = f"path_brand_id={path_brand_ids[0]}; inferred_brand_id={metadata['brand_id']}"
+    elif metadata.get("energy_type") or metadata.get("series_id") or metadata.get("powertrain_family"):
         metadata["classification_status"] = "classified"
     else:
-        metadata["classification_status"] = "unclassified"
+        metadata["classification_status"] = "out_of_scope"
+        metadata["classification_note"] = "No CN new-energy taxonomy match."
 
-    metadata.setdefault("market", "CN")
-    metadata.setdefault("taxonomy_version", str(_load_vehicle_taxonomy().get("version", "0.1.0")))
+    metadata.setdefault("market", str(taxonomy.get("market", "CN")))
+    metadata.setdefault("taxonomy_scope", str(taxonomy.get("scope", "new_energy_only")))
+    metadata.setdefault("taxonomy_version", str(taxonomy.get("version", "0.2.0")))
     return metadata
 
 
@@ -195,12 +224,6 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
         year_match = re.search(r"\b(19\d{2}|20\d{2}|21\d{2})\b", text_body)
         if year_match:
             metadata["year"] = year_match.group(1)
-
-    if "engine" not in metadata:
-        for engine in ("b48", "b58", "n20", "n55", "n63", "s58", "ea888", "ea837"):
-            if engine in lowered or engine in text_body:
-                metadata["engine"] = engine.upper()
-                break
 
     if "model" not in metadata:
         for model in ("x5", "x3", "x1", "3 series", "5 series", "touareg", "tiguan", "汉ev", "汉 ev", "秦plus", "秦 plus"):

@@ -1,0 +1,965 @@
+{
+  "version": "0.2.0",
+  "market": "CN",
+  "scope": "new_energy_only",
+  "display_name_cn": "中国境内新能源车型目录",
+  "excluded_scopes": [
+    "ICE",
+    "diesel",
+    "gasoline",
+    "non_plugin_hev"
+  ],
+  "energy_types": [
+    {
+      "code": "BEV",
+      "name_cn": "纯电动",
+      "aliases": [
+        "纯电",
+        "纯电动",
+        "ev",
+        "bev",
+        "electric"
+      ]
+    },
+    {
+      "code": "PHEV",
+      "name_cn": "插电式混合动力",
+      "aliases": [
+        "插混",
+        "插电混动",
+        "插电式混合动力",
+        "phev",
+        "dm-i",
+        "dmi",
+        "dm-p"
+      ]
+    },
+    {
+      "code": "EREV",
+      "name_cn": "增程式电动",
+      "aliases": [
+        "增程",
+        "增程式",
+        "增程式电动",
+        "erev",
+        "range extender"
+      ]
+    },
+    {
+      "code": "FCEV",
+      "name_cn": "燃料电池",
+      "aliases": [
+        "燃料电池",
+        "氢燃料",
+        "fcev"
+      ]
+    }
+  ],
+  "vehicle_classes": [
+    {
+      "code": "passenger_car",
+      "name_cn": "乘用车"
+    },
+    {
+      "code": "suv",
+      "name_cn": "SUV"
+    },
+    {
+      "code": "mpv",
+      "name_cn": "MPV"
+    },
+    {
+      "code": "pickup",
+      "name_cn": "皮卡"
+    },
+    {
+      "code": "logistics_vehicle",
+      "name_cn": "物流车"
+    },
+    {
+      "code": "bus",
+      "name_cn": "客车"
+    },
+    {
+      "code": "special_vehicle",
+      "name_cn": "专用车"
+    }
+  ],
+  "brands": [
+    {
+      "brand_id": "byd",
+      "brand_name_cn": "比亚迪",
+      "brand_name_en": "BYD",
+      "oem_group_id": "byd_group",
+      "oem_group_name_cn": "比亚迪集团",
+      "aliases": [
+        "byd",
+        "比亚迪"
+      ],
+      "sub_brands": [
+        {
+          "brand_id": "denza",
+          "brand_name_cn": "腾势",
+          "aliases": [
+            "腾势",
+            "denza"
+          ]
+        },
+        {
+          "brand_id": "fangchengbao",
+          "brand_name_cn": "方程豹",
+          "aliases": [
+            "方程豹",
+            "fangchengbao"
+          ]
+        },
+        {
+          "brand_id": "yangwang",
+          "brand_name_cn": "仰望",
+          "aliases": [
+            "仰望",
+            "yangwang"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "series_id": "qin",
+          "series_name_cn": "秦",
+          "aliases": [
+            "秦",
+            "秦plus",
+            "秦 plus"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "han",
+          "series_name_cn": "汉",
+          "aliases": [
+            "汉",
+            "汉ev",
+            "汉 ev",
+            "汉dm",
+            "汉 dm"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "seal",
+          "series_name_cn": "海豹",
+          "aliases": [
+            "海豹",
+            "seal"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "dolphin",
+          "series_name_cn": "海豚",
+          "aliases": [
+            "海豚",
+            "dolphin"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "song",
+          "series_name_cn": "宋",
+          "aliases": [
+            "宋",
+            "宋plus",
+            "宋 plus"
+          ],
+          "vehicle_class": "suv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "blade_battery_bev",
+          "powertrain_name_cn": "刀片电池纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "刀片电池",
+            "blade battery",
+            "ev"
+          ]
+        },
+        {
+          "powertrain_id": "dm_i",
+          "powertrain_name_cn": "DM-i 插电混动",
+          "energy_type": "PHEV",
+          "aliases": [
+            "dm-i",
+            "dmi",
+            "插混",
+            "插电混动"
+          ]
+        },
+        {
+          "powertrain_id": "dm_p",
+          "powertrain_name_cn": "DM-p 插电混动",
+          "energy_type": "PHEV",
+          "aliases": [
+            "dm-p",
+            "dmp"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "geely",
+      "brand_name_cn": "吉利",
+      "brand_name_en": "Geely",
+      "oem_group_id": "geely_group",
+      "oem_group_name_cn": "吉利控股集团",
+      "aliases": [
+        "geely",
+        "吉利"
+      ],
+      "sub_brands": [
+        {
+          "brand_id": "geely_galaxy",
+          "brand_name_cn": "银河",
+          "aliases": [
+            "银河",
+            "吉利银河",
+            "galaxy"
+          ]
+        },
+        {
+          "brand_id": "zeekr",
+          "brand_name_cn": "极氪",
+          "aliases": [
+            "极氪",
+            "zeekr"
+          ]
+        },
+        {
+          "brand_id": "lynkco_nev",
+          "brand_name_cn": "领克新能源",
+          "aliases": [
+            "领克",
+            "lynk"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "series_id": "galaxy_l",
+          "series_name_cn": "银河 L 系列",
+          "aliases": [
+            "银河l6",
+            "银河 l6",
+            "银河l7",
+            "银河 l7"
+          ],
+          "vehicle_class": "suv"
+        },
+        {
+          "series_id": "zeekr_001",
+          "series_name_cn": "极氪 001",
+          "aliases": [
+            "极氪001",
+            "zeekr 001"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "zeekr_009",
+          "series_name_cn": "极氪 009",
+          "aliases": [
+            "极氪009",
+            "zeekr 009"
+          ],
+          "vehicle_class": "mpv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "geely_bev",
+          "powertrain_name_cn": "吉利纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev",
+            "ev"
+          ]
+        },
+        {
+          "powertrain_id": "em_p",
+          "powertrain_name_cn": "雷神 EM-P",
+          "energy_type": "PHEV",
+          "aliases": [
+            "雷神",
+            "em-p",
+            "emp"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "changan",
+      "brand_name_cn": "长安",
+      "brand_name_en": "Changan",
+      "oem_group_id": "changan_group",
+      "oem_group_name_cn": "长安汽车",
+      "aliases": [
+        "changan",
+        "长安"
+      ],
+      "sub_brands": [
+        {
+          "brand_id": "deepal",
+          "brand_name_cn": "深蓝",
+          "aliases": [
+            "深蓝",
+            "deepal"
+          ]
+        },
+        {
+          "brand_id": "avatr",
+          "brand_name_cn": "阿维塔",
+          "aliases": [
+            "阿维塔",
+            "avatr"
+          ]
+        },
+        {
+          "brand_id": "qiyuan",
+          "brand_name_cn": "启源",
+          "aliases": [
+            "启源"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "series_id": "deepal_sl03",
+          "series_name_cn": "深蓝 SL03",
+          "aliases": [
+            "深蓝sl03",
+            "sl03"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "deepal_s7",
+          "series_name_cn": "深蓝 S7",
+          "aliases": [
+            "深蓝s7",
+            "s7"
+          ],
+          "vehicle_class": "suv"
+        },
+        {
+          "series_id": "avatr_11",
+          "series_name_cn": "阿维塔 11",
+          "aliases": [
+            "阿维塔11",
+            "avatr 11"
+          ],
+          "vehicle_class": "suv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "changan_bev",
+          "powertrain_name_cn": "长安纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev"
+          ]
+        },
+        {
+          "powertrain_id": "changan_erev",
+          "powertrain_name_cn": "长安增程系统",
+          "energy_type": "EREV",
+          "aliases": [
+            "增程",
+            "erev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "gac_aion",
+      "brand_name_cn": "广汽埃安",
+      "brand_name_en": "GAC Aion",
+      "oem_group_id": "gac_group",
+      "oem_group_name_cn": "广汽集团",
+      "aliases": [
+        "广汽埃安",
+        "埃安",
+        "aion",
+        "gac aion"
+      ],
+      "sub_brands": [
+        {
+          "brand_id": "hyptec",
+          "brand_name_cn": "昊铂",
+          "aliases": [
+            "昊铂",
+            "hyptec",
+            "hyper"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "series_id": "aion_s",
+          "series_name_cn": "AION S",
+          "aliases": [
+            "aion s",
+            "埃安s"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "aion_y",
+          "series_name_cn": "AION Y",
+          "aliases": [
+            "aion y",
+            "埃安y"
+          ],
+          "vehicle_class": "suv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "aion_bev",
+          "powertrain_name_cn": "埃安纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev",
+            "ev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "saic",
+      "brand_name_cn": "上汽",
+      "brand_name_en": "SAIC",
+      "oem_group_id": "saic_group",
+      "oem_group_name_cn": "上汽集团",
+      "aliases": [
+        "saic",
+        "上汽"
+      ],
+      "sub_brands": [
+        {
+          "brand_id": "roewe",
+          "brand_name_cn": "荣威新能源",
+          "aliases": [
+            "荣威",
+            "roewe"
+          ]
+        },
+        {
+          "brand_id": "im_motors",
+          "brand_name_cn": "智己",
+          "aliases": [
+            "智己",
+            "im"
+          ]
+        },
+        {
+          "brand_id": "feifan",
+          "brand_name_cn": "飞凡",
+          "aliases": [
+            "飞凡",
+            "rising auto"
+          ]
+        },
+        {
+          "brand_id": "mg_nev",
+          "brand_name_cn": "名爵新能源",
+          "aliases": [
+            "名爵",
+            "mg"
+          ]
+        }
+      ],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "saic_bev",
+          "powertrain_name_cn": "上汽新能源平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev",
+            "ev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "tesla_china",
+      "brand_name_cn": "特斯拉中国",
+      "brand_name_en": "Tesla China",
+      "oem_group_id": "tesla",
+      "oem_group_name_cn": "特斯拉",
+      "aliases": [
+        "tesla",
+        "特斯拉"
+      ],
+      "sub_brands": [],
+      "series": [
+        {
+          "series_id": "model_3",
+          "series_name_cn": "Model 3",
+          "aliases": [
+            "model 3",
+            "model3"
+          ],
+          "vehicle_class": "passenger_car"
+        },
+        {
+          "series_id": "model_y",
+          "series_name_cn": "Model Y",
+          "aliases": [
+            "model y",
+            "modely"
+          ],
+          "vehicle_class": "suv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "tesla_bev",
+          "powertrain_name_cn": "特斯拉纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev",
+            "ev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "li_auto",
+      "brand_name_cn": "理想",
+      "brand_name_en": "Li Auto",
+      "oem_group_id": "li_auto",
+      "oem_group_name_cn": "理想汽车",
+      "aliases": [
+        "理想",
+        "li auto",
+        "lixiang"
+      ],
+      "sub_brands": [],
+      "series": [
+        {
+          "series_id": "li_l_series",
+          "series_name_cn": "理想 L 系列",
+          "aliases": [
+            "理想l6",
+            "理想 l6",
+            "理想l7",
+            "理想 l7",
+            "理想l8",
+            "理想 l8",
+            "理想l9",
+            "理想 l9"
+          ],
+          "vehicle_class": "suv"
+        },
+        {
+          "series_id": "li_mega",
+          "series_name_cn": "理想 MEGA",
+          "aliases": [
+            "理想mega",
+            "mega"
+          ],
+          "vehicle_class": "mpv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "li_erev",
+          "powertrain_name_cn": "理想增程系统",
+          "energy_type": "EREV",
+          "aliases": [
+            "增程",
+            "erev"
+          ]
+        },
+        {
+          "powertrain_id": "li_bev",
+          "powertrain_name_cn": "理想纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "nio",
+      "brand_name_cn": "蔚来",
+      "brand_name_en": "NIO",
+      "oem_group_id": "nio",
+      "oem_group_name_cn": "蔚来汽车",
+      "aliases": [
+        "蔚来",
+        "nio"
+      ],
+      "sub_brands": [
+        {
+          "brand_id": "onvo",
+          "brand_name_cn": "乐道",
+          "aliases": [
+            "乐道",
+            "onvo"
+          ]
+        }
+      ],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "nio_bev",
+          "powertrain_name_cn": "蔚来纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev",
+            "换电"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "xpeng",
+      "brand_name_cn": "小鹏",
+      "brand_name_en": "XPeng",
+      "oem_group_id": "xpeng",
+      "oem_group_name_cn": "小鹏汽车",
+      "aliases": [
+        "小鹏",
+        "xpeng"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "xpeng_bev",
+          "powertrain_name_cn": "小鹏纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "leapmotor",
+      "brand_name_cn": "零跑",
+      "brand_name_en": "Leapmotor",
+      "oem_group_id": "leapmotor",
+      "oem_group_name_cn": "零跑汽车",
+      "aliases": [
+        "零跑",
+        "leapmotor"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "leap_bev_erev",
+          "powertrain_name_cn": "零跑纯电/增程平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "增程",
+            "bev",
+            "erev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "xiaomi",
+      "brand_name_cn": "小米汽车",
+      "brand_name_en": "Xiaomi Auto",
+      "oem_group_id": "xiaomi",
+      "oem_group_name_cn": "小米汽车",
+      "aliases": [
+        "小米汽车",
+        "小米",
+        "xiaomi"
+      ],
+      "sub_brands": [],
+      "series": [
+        {
+          "series_id": "xiaomi_su7",
+          "series_name_cn": "小米 SU7",
+          "aliases": [
+            "小米su7",
+            "su7"
+          ],
+          "vehicle_class": "passenger_car"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "xiaomi_bev",
+          "powertrain_name_cn": "小米纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "seres_aito",
+      "brand_name_cn": "问界/赛力斯",
+      "brand_name_en": "AITO Seres",
+      "oem_group_id": "seres",
+      "oem_group_name_cn": "赛力斯集团",
+      "aliases": [
+        "问界",
+        "aito",
+        "赛力斯",
+        "seres"
+      ],
+      "sub_brands": [],
+      "series": [
+        {
+          "series_id": "aito_m_series",
+          "series_name_cn": "问界 M 系列",
+          "aliases": [
+            "问界m5",
+            "问界 m5",
+            "问界m7",
+            "问界 m7",
+            "问界m9",
+            "问界 m9"
+          ],
+          "vehicle_class": "suv"
+        }
+      ],
+      "powertrains": [
+        {
+          "powertrain_id": "seres_erev_bev",
+          "powertrain_name_cn": "赛力斯增程/纯电平台",
+          "energy_type": "EREV",
+          "aliases": [
+            "增程",
+            "纯电",
+            "erev",
+            "bev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "chery_nev",
+      "brand_name_cn": "奇瑞新能源",
+      "brand_name_en": "Chery NEV",
+      "oem_group_id": "chery_group",
+      "oem_group_name_cn": "奇瑞集团",
+      "aliases": [
+        "奇瑞新能源",
+        "奇瑞",
+        "chery",
+        "风云",
+        "icar",
+        "星途新能源"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "chery_nev",
+          "powertrain_name_cn": "奇瑞新能源平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "插混",
+            "bev",
+            "phev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "gwm_nev",
+      "brand_name_cn": "长城新能源",
+      "brand_name_en": "Great Wall NEV",
+      "oem_group_id": "gwm",
+      "oem_group_name_cn": "长城汽车",
+      "aliases": [
+        "长城",
+        "哈弗新能源",
+        "魏牌",
+        "欧拉",
+        "坦克新能源",
+        "gwm",
+        "ora"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "gwm_nev",
+          "powertrain_name_cn": "长城新能源平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "插混",
+            "bev",
+            "phev",
+            "hi4"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "dongfeng_nev",
+      "brand_name_cn": "东风新能源",
+      "brand_name_en": "Dongfeng NEV",
+      "oem_group_id": "dongfeng",
+      "oem_group_name_cn": "东风汽车",
+      "aliases": [
+        "东风",
+        "岚图",
+        "猛士",
+        "纳米",
+        "dongfeng",
+        "voyah"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "dongfeng_nev",
+          "powertrain_name_cn": "东风新能源平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "增程",
+            "bev",
+            "erev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "faw_nev",
+      "brand_name_cn": "一汽新能源",
+      "brand_name_en": "FAW NEV",
+      "oem_group_id": "faw",
+      "oem_group_name_cn": "一汽集团",
+      "aliases": [
+        "一汽",
+        "红旗新能源",
+        "奔腾新能源",
+        "faw",
+        "hongqi"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "faw_nev",
+          "powertrain_name_cn": "一汽新能源平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "插混",
+            "bev",
+            "phev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "baic_nev",
+      "brand_name_cn": "北汽新能源",
+      "brand_name_en": "BAIC NEV",
+      "oem_group_id": "baic",
+      "oem_group_name_cn": "北汽集团",
+      "aliases": [
+        "北汽新能源",
+        "极狐",
+        "arcfox",
+        "baic"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "baic_bev",
+          "powertrain_name_cn": "北汽纯电平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "bev"
+          ]
+        }
+      ]
+    },
+    {
+      "brand_id": "commercial_nev",
+      "brand_name_cn": "新能源商用车",
+      "brand_name_en": "Commercial NEV",
+      "oem_group_id": "commercial_nev",
+      "oem_group_name_cn": "新能源商用车",
+      "aliases": [
+        "宇通",
+        "金龙",
+        "中通",
+        "远程新能源",
+        "福田新能源",
+        "东风商用",
+        "解放新能源",
+        "重汽新能源",
+        "江铃新能源",
+        "新能源物流车",
+        "新能源客车"
+      ],
+      "sub_brands": [],
+      "series": [],
+      "powertrains": [
+        {
+          "powertrain_id": "commercial_bev_fcev",
+          "powertrain_name_cn": "商用车纯电/燃料电池平台",
+          "energy_type": "BEV",
+          "aliases": [
+            "纯电",
+            "燃料电池",
+            "bev",
+            "fcev"
+          ]
+        }
+      ]
+    }
+  ],
+  "source_catalogs": [
+    {
+      "code": "miit_road_motor_vehicle_products",
+      "name_cn": "道路机动车辆生产企业及产品公告"
+    },
+    {
+      "code": "miit_purchase_tax_reduction_nev_catalog",
+      "name_cn": "减免车辆购置税的新能源汽车车型目录"
+    },
+    {
+      "code": "miit_vehicle_vessel_tax_nev_catalog",
+      "name_cn": "享受车船税减免优惠的节约能源 使用新能源汽车车型目录"
+    },
+    {
+      "code": "local_alias_overrides",
+      "name_cn": "本地别名补充"
+    }
+  ]
+}
