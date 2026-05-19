@@ -116,6 +116,42 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].chunk["chunk_id"], "chk_missing_model_metadata")
 
+    def test_vehicle_name_and_window_system_query_prefers_content_page(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_window_header",
+                "document_id": "doc_qin_window",
+                "chunk_type": "text",
+                "text": "\u79e6\u4e58\u7528\u8f66\u7ef4\u4fee\u624b\u518c 3",
+                "source_file": "ha16-\u7a97\u63a7\u7cfb\u7edf.pdf",
+                "source_uri": "oss://repair-knowledge/raw/inbox/ha16-window.pdf",
+                "page_start": 3,
+                "page_end": 3,
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_window_system_content",
+                "document_id": "doc_qin_window",
+                "chunk_type": "procedure",
+                "text": (
+                    "\u7a97\u63a7\u7cfb\u7edf\n"
+                    "\u7535\u52a8\u8f66\u7a97\u73bb\u7483\u5347\u964d\u5668\u7684\u68c0\u67e5\u6d41\u7a0b\u4e0e\u7ef4\u4fee\u6b65\u9aa4"
+                ),
+                "source_file": "ha16-\u7a97\u63a7\u7cfb\u7edf.pdf",
+                "source_uri": "oss://repair-knowledge/raw/inbox/ha16-window.pdf",
+                "page_start": 8,
+                "page_end": 8,
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "metadata": {"detected_values": {}},
+            },
+        ])
+
+        results = retriever.search("\u6bd4\u4e9a\u8fea\u79e6\u7a97\u63a7\u7cfb\u7edf", top_k=2)
+
+        self.assertGreaterEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_window_system_content")
+
     def test_vehicle_name_does_not_override_repair_phrase(self) -> None:
         retriever = LocalRetriever([
             {

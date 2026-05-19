@@ -14,6 +14,10 @@ DOMAIN_TERMS = (
     "比亚迪",
     "防盗系统",
     "空调系统",
+    "窗控系统",
+    "车窗",
+    "玻璃升降",
+    "门系统",
     "端子图",
     "端子表",
     "系统框图",
@@ -324,7 +328,9 @@ def _rerank_score(
         + _whole_query_substring_bonus(query, text)
         + _compact_chunk_bonus(query_terms, text_tokens)
         + _content_unit_bonus(query_tokens, chunk)
-        + _repair_phrase_bonus(query_tokens, text_tokens),
+        + _repair_phrase_bonus(query_tokens, text_tokens)
+        + _body_phrase_bonus(query_tokens, chunk)
+        + _sparse_text_penalty(chunk),
         4,
     )
 
@@ -386,6 +392,7 @@ def _repair_phrase_bonus(query_tokens: set[str], text_tokens: set[str]) -> float
     bonus = 0.0
     phrase_groups = (
         ({"行李箱盖调整", "行李箱盖", "调整"}, 2.8),
+        ({"窗控系统", "车窗", "玻璃升降"}, 2.6),
         ({"拆卸", "安装"}, 1.1),
         ({"更换"}, 1.1),
     )
@@ -393,6 +400,35 @@ def _repair_phrase_bonus(query_tokens: set[str], text_tokens: set[str]) -> float
         if query_tokens & terms and text_tokens & terms:
             bonus += weight
     return bonus
+
+
+def _body_phrase_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
+    body = " ".join(
+        str(chunk.get(field) or "")
+        for field in ("section_title", "text")
+    ).lower()
+    bonus = 0.0
+    for term, weight in (
+        ("窗控系统", 1.8),
+        ("行李箱盖调整", 1.4),
+        ("ecu 端子", 1.4),
+        ("端子图", 1.2),
+    ):
+        if term in body and term in query_tokens:
+            bonus += weight
+    return bonus
+
+
+def _sparse_text_penalty(chunk: dict[str, Any]) -> float:
+    text = str(chunk.get("text") or "").strip()
+    if not text:
+        return -0.6
+    meaningful = re.sub(r"[\W_]+", "", text, flags=re.UNICODE)
+    if len(meaningful) <= 6:
+        return -1.2
+    if "维修手册" in text and len(meaningful) <= 14:
+        return -1.5
+    return 0.0
 
 
 def _content_unit_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
