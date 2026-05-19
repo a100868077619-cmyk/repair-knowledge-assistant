@@ -147,6 +147,28 @@ class CloudParseWorkerImportTest(unittest.TestCase):
         self.assertNotIn("energy_type", metadata)
         self.assertEqual(metadata["classification_status"], "out_of_scope")
 
+    def test_electric_component_does_not_classify_document_as_bev(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_ac_diagram",
+            source_uri="oss://repair-knowledge/raw/inbox/ac-system.pdf",
+            source_file="ac-system.pdf",
+            content_type="application/pdf",
+            parser_version="test",
+            pages=[
+                NormalizedPage(
+                    page_number=1,
+                    text="Air Conditioning System AC-3 System Diagram A/C ECU Electric compressor control signal",
+                    metadata={},
+                )
+            ],
+            metadata={},
+        )
+
+        metadata = _infer_metadata("raw/inbox/ac-system-diagram.pdf", document)
+
+        self.assertNotIn("energy_type", metadata)
+        self.assertEqual(metadata["classification_status"], "out_of_scope")
+
     def test_nev_series_match_backfills_brand_metadata(self) -> None:
         document = NormalizedDocument(
             document_id="doc_model_y",
