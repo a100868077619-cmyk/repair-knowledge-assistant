@@ -146,6 +146,18 @@ Current vehicle taxonomy state verified as of 2026-05-19:
 - Parser taxonomy inference is content-first. Upload path brand folders are
   used for conflict detection, not as the primary classification source.
 
+Current WSL PDF runtime state verified as of 2026-05-19:
+
+- `scripts/check_pdf_runtime.py` now passes in WSL.
+- Python PDF modules available: `pypdf`, `reportlab`.
+- Poppler commands available: `pdfinfo`, `pdftotext`, `pdftoppm`.
+- Real PDF extraction quality still varies by source document:
+  - `data/cloud-parse-worker/ea888第二代发动机详解-20260518195936-090e17da.pdf`
+    has usable text extraction samples.
+  - `data/web-parse-latest/2.0升汽油发动机-cvja-20260518200748-899e3221.pdf`
+    currently extracts mostly garbled text and is not a good retrieval-quality
+    acceptance sample.
+
 Important current limitation:
 
 - Structured filters are now wired through the API and web UI.

@@ -55,11 +55,16 @@ Poppler commands help inspect/render real PDFs before ingestion.
 
 The next concrete proof point is:
 
-- upload a PDF from the web UI
+- upload a real PDF from the web UI
 - see a new ingest task appear
 - parse the latest task successfully
 - sync cloud chunks into `data/cloud-search/combined_chunks.jsonl`
 - query the synced evidence from the same running web loop
+
+Choose a PDF with clean extractable text first. Avoid using
+`data/web-parse-latest/2.0升汽油发动机-cvja-20260518200748-899e3221.pdf`
+as the retrieval-quality acceptance sample because current extraction is
+mostly garbled.
 
 ## After The Loop Works
 
