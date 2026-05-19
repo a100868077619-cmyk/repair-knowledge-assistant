@@ -54,6 +54,10 @@ def _taxonomy_metadata(object_key: str, text_body: str) -> dict[str, str]:
     parts = [part.lower() for part in object_key.split("/")]
     metadata: dict[str, str] = {}
 
+    energy_type_names = {
+        str(energy_type.get("code", "")): str(energy_type.get("name_cn", ""))
+        for energy_type in taxonomy.get("energy_types", [])
+    }
     for energy_type in taxonomy.get("energy_types", []):
         if any(_alias_hit(str(alias), lowered, text_body) for alias in energy_type.get("aliases", [])):
             metadata.setdefault("energy_type", str(energy_type.get("code", "")))
@@ -92,9 +96,13 @@ def _taxonomy_metadata(object_key: str, text_body: str) -> dict[str, str]:
 
         for powertrain in brand.get("powertrains", []):
             if any(_alias_hit(str(alias), lowered, text_body) for alias in powertrain.get("aliases", [])):
-                metadata.setdefault("powertrain_family", str(powertrain.get("powertrain_id", "")))
-                metadata.setdefault("powertrain_name_cn", str(powertrain.get("powertrain_name_cn", "")))
-                metadata.setdefault("energy_type", str(powertrain.get("energy_type", "")))
+                if metadata.get("brand_id") != brand_id:
+                    continue
+                # Brand-specific powertrain aliases are more precise than generic energy words.
+                metadata["powertrain_family"] = str(powertrain.get("powertrain_id", ""))
+                metadata["powertrain_name_cn"] = str(powertrain.get("powertrain_name_cn", ""))
+                metadata["energy_type"] = str(powertrain.get("energy_type", ""))
+                metadata["energy_type_name_cn"] = energy_type_names.get(metadata["energy_type"], "")
 
     if path_brand_ids and metadata.get("brand_id") and metadata["brand_id"] not in path_brand_ids:
         metadata["classification_status"] = "metadata_conflict"

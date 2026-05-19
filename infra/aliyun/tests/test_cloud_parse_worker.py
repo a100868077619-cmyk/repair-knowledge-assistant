@@ -97,6 +97,34 @@ class CloudParseWorkerImportTest(unittest.TestCase):
         self.assertEqual(metadata["energy_type"], "PHEV")
         self.assertEqual(metadata["classification_status"], "classified")
 
+    def test_brand_powertrain_overrides_generic_electric_alias(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_byd_qin_english",
+            source_uri="oss://repair-knowledge/raw/inbox/byd-qin.txt",
+            source_file="byd-qin.txt",
+            content_type="text/plain",
+            parser_version="test",
+            pages=[
+                NormalizedPage(
+                    page_number=1,
+                    text=(
+                        "BYD Qin PLUS DM-i PHEV High Voltage System Wiring Diagram\n"
+                        "Energy type: PHEV plug-in hybrid electric vehicle"
+                    ),
+                    metadata={},
+                )
+            ],
+            metadata={},
+        )
+
+        metadata = _infer_metadata("raw/inbox/byd-qin-plus-dmi-nev-acceptance.txt", document)
+
+        self.assertEqual(metadata["brand_id"], "byd")
+        self.assertEqual(metadata["powertrain_family"], "dm_i")
+        self.assertEqual(metadata["energy_type"], "PHEV")
+        self.assertEqual(metadata["energy_type_name_cn"], "插电式混合动力")
+        self.assertEqual(metadata["classification_status"], "classified")
+
     def test_short_ascii_alias_does_not_match_inside_words(self) -> None:
         document = NormalizedDocument(
             document_id="doc_general_service",
