@@ -77,6 +77,45 @@ _WIRING_HINTS = (
     "线色",
 )
 
+_SYSTEM_DIAGRAM_HINTS = (
+    "system diagram",
+    "system block diagram",
+    "block diagram",
+    "control diagram",
+    "系统框图",
+    "系统方框图",
+    "控制框图",
+    "框图",
+)
+
+_DIAGRAM_COMPONENT_HINTS = (
+    "ecu",
+    "a/c ecu",
+    "传感器",
+    "继电器",
+    "控制器",
+    "控制面板",
+    "模块",
+    "电机",
+    "鼓风机",
+    "压缩机",
+    "组合仪表",
+    "网关",
+    "ptc",
+)
+
+_DIAGRAM_SIGNAL_HINTS = (
+    "can",
+    "can线",
+    "lin",
+    "硬线",
+    "驱动信号",
+    "反馈信号",
+    "控制信号",
+    "温度信号",
+    "信号",
+)
+
 _MAINTENANCE_HINTS = (
     "maintenance schedule",
     "service interval",
@@ -110,6 +149,7 @@ _SPEC_VALUE_PATTERN = re.compile(r"\b\d+(\.\d+)?\s?(l|ml|nm|n·m|bar|kpa|psi|v|a
 _FLUID_VALUE_PATTERN = re.compile(r"\b\d+(\.\d+)?\s?(l|ml)\b", re.IGNORECASE)
 _TORQUE_VALUE_PATTERN = re.compile(r"\b\d+(\.\d+)?\s?(nm|n·m|n m)\b", re.IGNORECASE)
 _WIRING_VALUE_PATTERN = re.compile(r"\b(pin|terminal|connector|fuse|relay)\s?[A-Za-z0-9.-]+\b", re.IGNORECASE)
+_PAGE_CODE_PATTERN = re.compile(r"\b[A-Z]{1,4}[-–—]\d+\b")
 
 
 def chunk_document(document: NormalizedDocument) -> list[RetrievalChunk]:
@@ -117,6 +157,10 @@ def chunk_document(document: NormalizedDocument) -> list[RetrievalChunk]:
     doc_metadata = dict(document.metadata)
 
     for page in document.pages:
+        if _is_system_diagram_page(page.text):
+            chunks.append(_build_system_diagram_chunk(document, page, doc_metadata))
+            continue
+
         sections = _split_page_into_sections(page.text)
         for section_index, section_text in enumerate(sections, start=1):
             section_title = _detect_section_title(section_text)
@@ -201,6 +245,8 @@ def _detect_section_title(text: str) -> str | None:
 
 def _classify_chunk(text: str) -> str:
     lowered = text.lower()
+    if _is_system_diagram_page(text):
+        return "system_diagram"
     if _FAULT_CODE_PATTERN.search(text):
         return "fault_code"
     if _has_hint(lowered, _WARNING_HINTS):
@@ -220,6 +266,77 @@ def _classify_chunk(text: str) -> str:
     if _has_hint(lowered, _SPEC_HINTS) or _SPEC_VALUE_PATTERN.search(text):
         return "spec_table"
     return "text"
+
+
+def _is_system_diagram_page(text: str) -> bool:
+    lowered = text.lower()
+    has_diagram_title = _has_hint(lowered, _SYSTEM_DIAGRAM_HINTS)
+    component_hits = sum(1 for hint in _DIAGRAM_COMPONENT_HINTS if hint in lowered)
+    signal_hits = sum(1 for hint in _DIAGRAM_SIGNAL_HINTS if hint in lowered)
+    return has_diagram_title and (component_hits >= 2 or signal_hits >= 2)
+
+
+def _build_system_diagram_chunk(
+    document: NormalizedDocument,
+    page: NormalizedPage,
+    doc_metadata: dict[str, Any],
+) -> RetrievalChunk:
+    text = page.text.strip()
+    page_code = _detect_page_code(text)
+    title = _detect_section_title(text) or "System diagram"
+    diagram = _diagram_metadata(text)
+    if page_code:
+        diagram["page_code"] = page_code
+
+    return RetrievalChunk(
+        chunk_id=_chunk_id(document.document_id, page.page_number, 1, 1),
+        document_id=document.document_id,
+        chunk_type="system_diagram",
+        text=text,
+        source_file=document.source_file,
+        source_uri=document.source_uri,
+        page_start=page.page_number,
+        page_end=page.page_number,
+        section_title=title,
+        brand=doc_metadata.get("brand"),
+        year=doc_metadata.get("year"),
+        year_start=doc_metadata.get("year_start"),
+        year_end=doc_metadata.get("year_end"),
+        model=doc_metadata.get("model"),
+        engine=doc_metadata.get("engine"),
+        engine_generation=doc_metadata.get("engine_generation"),
+        transmission=doc_metadata.get("transmission"),
+        market=doc_metadata.get("market"),
+        language=doc_metadata.get("language"),
+        system=doc_metadata.get("system"),
+        subsystem=doc_metadata.get("subsystem"),
+        doc_type=doc_metadata.get("doc_type"),
+        source_type=doc_metadata.get("source_type"),
+        source_priority=_as_int(doc_metadata.get("source_priority")),
+        document_confidence=_as_float(doc_metadata.get("document_confidence")),
+        parser_confidence=_as_float(doc_metadata.get("parser_confidence")),
+        ocr_confidence=_as_float(doc_metadata.get("ocr_confidence")),
+        metadata={
+            "chunker_version": CHUNKER_VERSION,
+            "page_metadata": page.metadata,
+            "risk_level": _risk_level("system_diagram"),
+            "detected_values": _detected_values(text),
+            "diagram": diagram,
+        },
+    )
+
+
+def _detect_page_code(text: str) -> str | None:
+    match = _PAGE_CODE_PATTERN.search(text)
+    return match.group(0) if match else None
+
+
+def _diagram_metadata(text: str) -> dict[str, Any]:
+    lowered = text.lower()
+    return {
+        "components": sorted({hint for hint in _DIAGRAM_COMPONENT_HINTS if hint in lowered}),
+        "signals": sorted({hint for hint in _DIAGRAM_SIGNAL_HINTS if hint in lowered}),
+    }
 
 
 def _has_hint(lowered_text: str, hints: tuple[str, ...]) -> bool:
@@ -244,7 +361,7 @@ def _detected_values(text: str) -> dict[str, list[str]]:
 
 
 def _risk_level(chunk_type: str) -> str:
-    if chunk_type in {"torque_spec", "warning", "wiring", "fault_code"}:
+    if chunk_type in {"torque_spec", "warning", "wiring", "fault_code", "system_diagram"}:
         return "high"
     if chunk_type in {"fluid_spec", "procedure", "parts_catalog"}:
         return "medium"

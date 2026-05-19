@@ -29,9 +29,20 @@ The first implementation converts a `NormalizedDocument` into `RetrievalChunk` o
 Current rule-based chunk types:
 
 - `fault_code`
+- `fluid_spec`
+- `maintenance_schedule`
+- `parts_catalog`
 - `procedure`
 - `spec_table`
+- `system_diagram`
 - `text`
+- `torque_spec`
+- `warning`
+- `wiring`
+
+`system_diagram` keeps diagram-like pages, such as system block diagrams, as a
+single page-level chunk and stores page code, component hints, and signal hints
+under `metadata.diagram`.
 
 Run tests from repository root:
 

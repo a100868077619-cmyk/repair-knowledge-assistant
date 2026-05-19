@@ -81,6 +81,39 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(results[0].chunk["chunk_type"], "fault_code")
         self.assertIn("P0171", results[0].chunk["text"])
 
+    def test_retrieves_system_diagram_by_diagram_metadata(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_ac_diagram",
+                "document_id": "doc_ac",
+                "chunk_type": "system_diagram",
+                "text": "空调系统 AC-3 系统框图 A/C ECU 鼓风机 调速模块 电动压缩机",
+                "source_file": "ac-system.pdf",
+                "source_uri": "oss://repair-knowledge/raw/inbox/ac-system.pdf",
+                "page_start": 3,
+                "page_end": 3,
+                "section_title": "系统框图",
+                "brand": "比亚迪",
+                "system": "air_conditioning",
+                "doc_type": "wiring_diagram",
+                "metadata": {
+                    "diagram": {
+                        "page_code": "AC-3",
+                        "components": ["a/c ecu", "鼓风机", "调速模块", "电动压缩机"],
+                        "signals": ["can线", "驱动信号", "反馈信号"],
+                    },
+                    "detected_values": {},
+                },
+            }
+        ])
+
+        results = retriever.search("A/C ECU 控制哪些部件", top_k=1)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_type"], "system_diagram")
+        self.assertEqual(results[0].chunk["page_start"], 3)
+
+
     def test_hybrid_rerank_prefers_specific_torque_chunk_over_broader_procedure(self) -> None:
         chunks = [
             {

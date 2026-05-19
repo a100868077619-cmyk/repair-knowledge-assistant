@@ -17,6 +17,7 @@ INTENT_HINTS = {
     "fault_code": {"fault", "code", "dtc", "故障码", "报码"},
     "warning": {"warning", "caution", "注意", "警告"},
     "wiring": {"wiring", "connector", "pin", "fuse", "relay", "电路", "插头", "针脚"},
+    "system_diagram": {"diagram", "system", "block", "框图", "系统框图", "控制框图", "ecu", "can"},
     "maintenance_schedule": {"maintenance", "schedule", "service", "interval", "保养", "周期"},
     "parts_catalog": {"part", "parts", "catalog", "零件", "配件"},
 }
@@ -163,6 +164,7 @@ def _to_int(value: Any) -> int | None:
 def _searchable_text(chunk: dict[str, Any]) -> str:
     metadata = chunk.get("metadata") or {}
     detected = metadata.get("detected_values") or {}
+    diagram = metadata.get("diagram") or {}
     parts = [
         chunk.get("section_title"),
         chunk.get("chunk_type"),
@@ -182,6 +184,9 @@ def _searchable_text(chunk: dict[str, Any]) -> str:
         chunk.get("doc_type"),
         chunk.get("source_type"),
         " ".join(detected.get("fault_codes") or []),
+        " ".join(diagram.get("components") or []),
+        " ".join(diagram.get("signals") or []),
+        diagram.get("page_code"),
     ]
     return " ".join(str(part) for part in parts if part)
 
@@ -275,6 +280,9 @@ def _keyword_field_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float
     if query_tokens & {"wiring", "connector", "pin", "fuse", "relay"}:
         if chunk.get("chunk_type") == "wiring":
             bonus += 0.9
+    if query_tokens & {"diagram", "system", "block", "框图", "系统框图", "控制框图", "ecu", "can"}:
+        if chunk.get("chunk_type") == "system_diagram":
+            bonus += 1.0
     if query_tokens & {"maintenance", "interval", "service"}:
         if chunk.get("doc_type") == "maintenance_schedule":
             bonus += 0.65

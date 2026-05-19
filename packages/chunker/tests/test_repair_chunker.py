@@ -97,6 +97,46 @@ class RepairChunkerTest(unittest.TestCase):
         self.assertIn("5.25 L", by_type["fluid_spec"].metadata["detected_values"]["fluid_values"])
         self.assertIn("P0171", by_type["fault_code"].metadata["detected_values"]["fault_codes"])
 
+    def test_system_diagram_page_stays_as_whole_chunk(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_ac_system",
+            source_uri="oss://repair-knowledge/raw/inbox/ac-system.pdf",
+            source_file="ac-system.pdf",
+            content_type="application/pdf",
+            parser_version="0.1.0",
+            pages=[
+                NormalizedPage(
+                    page_number=3,
+                    text=(
+                        "空调系统 AC-3\n"
+                        "系统框图\n"
+                        "A/C ECU\n"
+                        "日光照射传感器 光照强度信号\n"
+                        "蒸发器温度传感器 温度信号\n"
+                        "空调压力传感器 高低压状态信号\n"
+                        "鼓风机继电器 调速模块 鼓风机\n"
+                        "内外循环电机 冷暖混合电机 模式电机 电动压缩机\n"
+                        "网关控制器 CAN线传输 硬线传输 驱动信号 反馈信号"
+                    ),
+                    metadata={"extraction_method": "pypdf"},
+                )
+            ],
+            metadata={"brand": "比亚迪", "system": "air_conditioning", "doc_type": "wiring_diagram"},
+        )
+
+        chunks = chunk_document(document)
+
+        self.assertEqual(len(chunks), 1)
+        chunk = chunks[0]
+        self.assertEqual(chunk.chunk_type, "system_diagram")
+        self.assertEqual(chunk.page_start, 3)
+        self.assertEqual(chunk.page_end, 3)
+        self.assertEqual(chunk.metadata["risk_level"], "high")
+        self.assertEqual(chunk.metadata["diagram"]["page_code"], "AC-3")
+        self.assertIn("鼓风机", chunk.metadata["diagram"]["components"])
+        self.assertIn("can线", chunk.metadata["diagram"]["signals"])
+
+
     def test_chunk_ids_are_stable(self) -> None:
         first = chunk_document(sample_document())
         second = chunk_document(sample_document())
