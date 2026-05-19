@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repair-knowledge.local/schemas/material_mapping.schema.json",
+  "title": "Repair Material Unit Mapping",
+  "type": "object",
+  "required": [
+    "material_unit_id",
+    "source_document_id",
+    "source_file",
+    "page_start",
+    "page_end",
+    "vehicle_refs",
+    "repair_refs",
+    "provenance"
+  ],
+  "properties": {
+    "material_unit_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]*$"
+    },
+    "source_document_id": {
+      "type": "string"
+    },
+    "source_file": {
+      "type": "string"
+    },
+    "source_uri": {
+      "type": "string"
+    },
+    "page_start": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "page_end": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "section_title": {
+      "type": "string"
+    },
+    "vehicle_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/vehicleRef"
+      }
+    },
+    "repair_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/repairRef"
+      }
+    },
+    "content_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/contentRef"
+      }
+    },
+    "completeness": {
+      "$ref": "#/$defs/completeness"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    }
+  },
+  "$defs": {
+    "vehicleRef": {
+      "type": "object",
+      "properties": {
+        "group_id": {
+          "type": "string"
+        },
+        "brand_id": {
+          "type": "string"
+        },
+        "series_id": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "repairRef": {
+      "type": "object",
+      "required": [
+        "system_group_id",
+        "system_id",
+        "material_unit_type"
+      ],
+      "properties": {
+        "system_group_id": {
+          "type": "string"
+        },
+        "system_id": {
+          "type": "string"
+        },
+        "subsystem_id": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "material_unit_type": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "contentRef": {
+      "type": "object",
+      "properties": {
+        "chunk_id": {
+          "type": "string"
+        },
+        "page_image_uri": {
+          "type": "string"
+        },
+        "text_span": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "completeness": {
+      "type": "object",
+      "properties": {
+        "page_grouping": {
+          "enum": [
+            "single_page",
+            "page_range",
+            "cross_page_unit"
+          ]
+        },
+        "is_complete_unit": {
+          "type": "boolean"
+        },
+        "expected_page_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source_type",
+        "confidence"
+      ],
+      "properties": {
+        "source_type": {
+          "type": "string"
+        },
+        "source_task_id": {
+          "type": "string"
+        },
+        "parser": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "review_status": {
+          "enum": [
+            "auto",
+            "reviewed",
+            "rejected"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

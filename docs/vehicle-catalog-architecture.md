@@ -36,8 +36,12 @@
 - `config/catalog/vehicle_catalog.schema.json`：车型目录数据契约。
 - `config/catalog/vehicle_catalog.cn.nev.seed.json`：中国境内新能源车型种子库。
 - `config/catalog/repair_system_tree.cn.json`：维修系统与资料类型目录。
+- `config/catalog/material_mapping.schema.json`：完整资料单元映射契约。
+- `config/catalog/material_mapping.example.json`：跨页 ECU 端子图资料单元示例。
 - `scripts/build_vehicle_catalog_seed.py`：从参考 Excel/PDF 生成车型种子库。
 - `packages/catalog/catalog/vehicle_catalog.py`：目录校验与车型意图匹配工具。
+- `packages/catalog/catalog/repair_catalog.py`：维修系统和资料类型意图匹配工具。
+- `packages/catalog/catalog/material_mapping.py`：资料单元映射校验工具。
 
 ## 来源策略
 
@@ -65,3 +69,17 @@
 3. 检索先按车型候选缩小范围，资料 metadata 不完整时退回别名匹配。
 4. 排序阶段优先完整页组和明确资料单元，不再只看单页文本命中。
 5. 前端展示时输出完整资料单元的文本和原 PDF 页图。
+
+## 完整资料单元
+
+修理工要的不是“命中一页”，而是“命中一段完整资料”。因此资料切分后需要生成 material mapping：
+
+- `material_unit_id`：稳定资料单元 id。
+- `vehicle_refs`：绑定车型目录节点，可以只到品牌/车系，也可以精确到车型。
+- `repair_refs`：绑定维修系统、子系统、部件和资料类型。
+- `page_start/page_end`：完整资料页码范围。
+- `content_refs`：文本 chunk 和 PDF 页图引用。
+- `completeness`：声明单页、页组或跨页资料单元，以及是否完整。
+- `provenance`：记录来源、解析器、置信度和审核状态。
+
+例如 `2018年比亚迪秦防盗系统ECU端子图` 应该落成一个跨页资料单元，而不是两个互不相干的单页 chunk。

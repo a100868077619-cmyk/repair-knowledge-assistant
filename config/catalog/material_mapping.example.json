@@ -1,0 +1,49 @@
+{
+  "material_unit_id": "material.byd_qin_anti_theft_ecu_terminal_2018_p11_p12",
+  "source_document_id": "doc_byd_qin_manual_2018",
+  "source_file": "HA-16A-防盗系统.pdf",
+  "source_uri": "oss://repair-knowledge-dev/raw/byd/2018/qin/HA-16A-防盗系统.pdf",
+  "page_start": 11,
+  "page_end": 12,
+  "section_title": "防盗系统ECU端子图",
+  "vehicle_refs": [
+    {
+      "brand_id": "brand.byd",
+      "series_id": "series.cn_aec241f9",
+      "confidence": 0.86
+    }
+  ],
+  "repair_refs": [
+    {
+      "system_group_id": "body_electrical",
+      "system_id": "anti_theft",
+      "subsystem_id": "anti_theft_ecu",
+      "component": "防盗控制器",
+      "material_unit_type": "ecu_terminal_reference",
+      "confidence": 0.9
+    }
+  ],
+  "content_refs": [
+    {
+      "chunk_id": "chunk_page_11",
+      "page_image_uri": "/page-images/doc_byd_qin_manual_2018/page-0011.png"
+    },
+    {
+      "chunk_id": "chunk_page_12",
+      "page_image_uri": "/page-images/doc_byd_qin_manual_2018/page-0012.png"
+    }
+  ],
+  "completeness": {
+    "page_grouping": "cross_page_unit",
+    "is_complete_unit": true,
+    "expected_page_count": 2,
+    "notes": "ECU端子图跨两页，检索展示时必须作为完整资料单元返回。"
+  },
+  "provenance": {
+    "source_type": "pdf_ingest",
+    "source_task_id": "example",
+    "parser": "document-parser",
+    "confidence": 0.86,
+    "review_status": "auto"
+  }
+}

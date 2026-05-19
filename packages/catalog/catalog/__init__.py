@@ -6,12 +6,28 @@ from .vehicle_catalog import (
     match_vehicle_intent,
     validate_catalog,
 )
+from .repair_catalog import (
+    RepairCatalog,
+    load_repair_catalog,
+    match_repair_intent,
+    validate_repair_catalog,
+)
+from .material_mapping import (
+    MaterialMappingValidationError,
+    validate_material_mapping,
+)
 
 __all__ = [
     "CatalogValidationError",
+    "MaterialMappingValidationError",
+    "RepairCatalog",
     "VehicleCatalog",
     "build_alias_index",
     "load_catalog",
+    "load_repair_catalog",
+    "match_repair_intent",
     "match_vehicle_intent",
     "validate_catalog",
+    "validate_material_mapping",
+    "validate_repair_catalog",
 ]
