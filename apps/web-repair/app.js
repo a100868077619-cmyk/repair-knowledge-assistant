@@ -308,12 +308,32 @@ function renderResults(evidence, verification = {}, traceId = "") {
         <span>score ${Number(item.score).toFixed(3)}</span>
       </div>
       <div class="evidence-text">${escapeHtml(item.text)}</div>
+      ${renderPageImages(item.page_images || [])}
       <div class="source">
-        ${escapeHtml(item.source_file)} | 第 ${escapeHtml(item.page_start)} 页
+        ${escapeHtml(item.source_file)} | ${formatPageRange(item.page_start, item.page_end)}
         | ${escapeHtml([item.brand, item.year, item.model, item.engine].filter(Boolean).join(" / "))}
       </div>
     </article>
     `).join("")}
+  `;
+}
+
+
+function renderPageImages(images) {
+  if (!Array.isArray(images) || images.length === 0) {
+    return "";
+  }
+  return `
+    <div class="evidence-images">
+      ${images.map((image) => `
+        <figure class="page-image-card">
+          <figcaption>${escapeHtml(image.label || `Page ${image.page || ""}`)}</figcaption>
+          <a href="${API_BASE}${escapeHtml(image.url)}" target="_blank" rel="noreferrer">
+            <img src="${API_BASE}${escapeHtml(image.url)}" alt="${escapeHtml(image.label || "PDF page image")}" loading="lazy" />
+          </a>
+        </figure>
+      `).join("")}
+    </div>
   `;
 }
 
@@ -471,6 +491,12 @@ function formatFileSize(size) {
 
 function formatTaskSize(size) {
   return Number.isFinite(size) ? `报告 ${formatFileSize(size)}` : "报告大小未知";
+}
+
+function formatPageRange(start, end) {
+  const pageStart = String(start ?? "?");
+  const pageEnd = String(end ?? pageStart);
+  return pageStart === pageEnd ? `第 ${escapeHtml(pageStart)} 页` : `第 ${escapeHtml(pageStart)}-${escapeHtml(pageEnd)} 页`;
 }
 
 function escapeHtml(value) {

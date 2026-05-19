@@ -68,7 +68,11 @@ _WIRING_HINTS = (
     "fuse",
     "relay",
     "wire color",
+    "terminal diagram",
+    "ecu terminal",
     "电路",
+    "端子图",
+    "端子",
     "插头",
     "针脚",
     "端子",
@@ -82,7 +86,11 @@ _SYSTEM_DIAGRAM_HINTS = (
     "system block diagram",
     "block diagram",
     "control diagram",
+    "terminal diagram",
+    "ecu terminal",
     "系统框图",
+    "端子图",
+    "端子表",
     "系统方框图",
     "控制框图",
     "框图",
@@ -102,6 +110,11 @@ _DIAGRAM_COMPONENT_HINTS = (
     "组合仪表",
     "网关",
     "ptc",
+    "防盗",
+    "防盗系统",
+    "智能钥匙",
+    "车身控制器",
+    "bcm",
 )
 
 _DIAGRAM_SIGNAL_HINTS = (
@@ -114,6 +127,10 @@ _DIAGRAM_SIGNAL_HINTS = (
     "控制信号",
     "温度信号",
     "信号",
+    "端子",
+    "线束",
+    "电源",
+    "搭铁",
 )
 
 _MAINTENANCE_HINTS = (
@@ -155,8 +172,16 @@ _PAGE_CODE_PATTERN = re.compile(r"\b[A-Z]{1,4}[-–—]\d+\b")
 def chunk_document(document: NormalizedDocument) -> list[RetrievalChunk]:
     chunks: list[RetrievalChunk] = []
     doc_metadata = dict(document.metadata)
+    grouped_pages: set[int] = set()
+
+    for start_page, following_page in zip(document.pages, document.pages[1:]):
+        if _is_ecu_terminal_start_page(start_page.text) and _is_terminal_measurement_page(following_page.text):
+            chunks.append(_build_system_diagram_chunk(document, start_page, doc_metadata, following_page))
+            grouped_pages.update({start_page.page_number, following_page.page_number})
 
     for page in document.pages:
+        if page.page_number in grouped_pages:
+            continue
         if _is_system_diagram_page(page.text):
             chunks.append(_build_system_diagram_chunk(document, page, doc_metadata))
             continue
@@ -276,12 +301,29 @@ def _is_system_diagram_page(text: str) -> bool:
     return has_diagram_title and (component_hits >= 2 or signal_hits >= 2)
 
 
+def _is_ecu_terminal_start_page(text: str) -> bool:
+    lowered = text.lower()
+    return ("ecu" in lowered and ("端子图" in lowered or "端子" in lowered)) or "ecu terminal" in lowered
+
+
+def _is_terminal_measurement_page(text: str) -> bool:
+    return (
+        "端子号" in text
+        and "线色" in text
+        and "端子描述" in text
+        and "正常值" in text
+    )
+
+
 def _build_system_diagram_chunk(
     document: NormalizedDocument,
     page: NormalizedPage,
     doc_metadata: dict[str, Any],
+    following_page: NormalizedPage | None = None,
 ) -> RetrievalChunk:
     text = page.text.strip()
+    if following_page:
+        text = f"{text}\n\n{following_page.text.strip()}"
     page_code = _detect_page_code(text)
     title = _detect_section_title(text) or "System diagram"
     diagram = _diagram_metadata(text)
@@ -296,7 +338,7 @@ def _build_system_diagram_chunk(
         source_file=document.source_file,
         source_uri=document.source_uri,
         page_start=page.page_number,
-        page_end=page.page_number,
+        page_end=following_page.page_number if following_page else page.page_number,
         section_title=title,
         brand=doc_metadata.get("brand"),
         year=doc_metadata.get("year"),
@@ -322,6 +364,10 @@ def _build_system_diagram_chunk(
             "risk_level": _risk_level("system_diagram"),
             "detected_values": _detected_values(text),
             "diagram": diagram,
+            "content_unit": {
+                "unit_type": "ecu_terminal_reference" if following_page else "page",
+                "complete_pages": [page.page_number, following_page.page_number] if following_page else [page.page_number],
+            },
         },
     )
 

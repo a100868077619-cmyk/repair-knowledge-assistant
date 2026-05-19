@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -11,7 +12,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from retriever import LocalRetriever
 
@@ -60,6 +61,10 @@ def create_handler(chunks_path: Path):
                         HTTPStatus.INTERNAL_SERVER_ERROR,
                         {"error": f"List tasks failed: {exc}"},
                     )
+                return
+
+            if parsed.path.startswith("/page-images/"):
+                self._serve_page_image(parsed.path, root)
                 return
 
             if parsed.path.startswith("/tasks/"):
@@ -113,7 +118,10 @@ def create_handler(chunks_path: Path):
                 filters = _clean_filters(payload.get("filters", {}))
                 top_k = int(payload.get("top_k", 5))
                 results = retriever_holder["retriever"].search(question, filters=filters, top_k=top_k)
-                evidence = [result.to_dict() for result in results]
+                evidence = [
+                    _attach_page_images(result.to_dict(), root)
+                    for result in results
+                ]
                 verification = verify_evidence(
                     evidence,
                     filters=filters,
@@ -225,6 +233,32 @@ def create_handler(chunks_path: Path):
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+        def _serve_page_image(self, request_path: str, root: Path) -> None:
+            relative = unquote(request_path.removeprefix("/page-images/"))
+            parts = [part for part in relative.split("/") if part]
+            if len(parts) != 2:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Page image not found."})
+                return
+
+            base_dir = (root / "data" / "page-images").resolve()
+            image_path = (base_dir / parts[0] / parts[1]).resolve()
+            try:
+                image_path.relative_to(base_dir)
+            except ValueError:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Page image not found."})
+                return
+            if not image_path.is_file() or image_path.suffix.lower() != ".png":
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Page image not found."})
+                return
+
+            body = image_path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
         def _read_json(self) -> dict[str, Any]:
             content_length = int(self.headers.get("Content-Length", "0"))
             raw_body = self.rfile.read(content_length)
@@ -261,6 +295,107 @@ def _write_query_trace(trace: dict[str, Any], writer) -> None:
         writer(trace, _query_trace_path())
     except Exception:
         return
+
+
+def _attach_page_images(evidence: dict[str, Any], root: Path) -> dict[str, Any]:
+    page_images = _page_images_for_evidence(evidence, root)
+    if page_images:
+        evidence = dict(evidence)
+        evidence["page_images"] = page_images
+    return evidence
+
+
+def _page_images_for_evidence(evidence: dict[str, Any], root: Path) -> list[dict[str, Any]]:
+    source_file = str(evidence.get("source_file") or "")
+    if not source_file.lower().endswith(".pdf"):
+        return []
+
+    page_start = _safe_int(evidence.get("page_start"))
+    page_end = _safe_int(evidence.get("page_end"))
+    if page_start is None:
+        return []
+    if page_end is None or page_end < page_start:
+        page_end = page_start
+
+    source_path = _find_local_source_pdf(root, source_file)
+    if source_path is None:
+        return []
+
+    source_key = str(evidence.get("source_uri") or source_path.as_posix())
+    cache_key = _page_image_cache_key(source_file, source_key)
+    image_dir = root / "data" / "page-images" / cache_key
+    images: list[dict[str, Any]] = []
+    for page_number in range(page_start, min(page_end, page_start + 5) + 1):
+        image_path = image_dir / f"page-{page_number:04d}.png"
+        if _ensure_page_image(source_path, image_path, page_number):
+            images.append(
+                {
+                    "page": page_number,
+                    "url": f"/page-images/{cache_key}/{image_path.name}",
+                    "label": f"Page {page_number}",
+                }
+            )
+    return images
+
+
+def _find_local_source_pdf(root: Path, source_file: str) -> Path | None:
+    safe_name = Path(source_file).name
+    for directory in (
+        root / "data" / "web-parse-latest",
+        root / "data" / "cloud-parse-worker",
+        root / "data" / "pdf-smoke",
+        root / "data" / "acceptance",
+    ):
+        candidate = directory / safe_name
+        if candidate.is_file():
+            return candidate
+
+    data_dir = root / "data"
+    if data_dir.is_dir():
+        for candidate in data_dir.rglob(safe_name):
+            if candidate.is_file() and candidate.suffix.lower() == ".pdf":
+                return candidate
+    return None
+
+
+def _ensure_page_image(source_path: Path, image_path: Path, page_number: int) -> bool:
+    if image_path.is_file():
+        return True
+    image_path.parent.mkdir(parents=True, exist_ok=True)
+    prefix = image_path.with_suffix("")
+    command = [
+        "pdftoppm",
+        "-f",
+        str(page_number),
+        "-l",
+        str(page_number),
+        "-singlefile",
+        "-r",
+        "144",
+        "-png",
+        str(source_path),
+        str(prefix),
+    ]
+    try:
+        completed = subprocess.run(command, check=False, capture_output=True, text=True, timeout=45)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0 and image_path.is_file()
+
+
+def _page_image_cache_key(source_file: str, source_key: str) -> str:
+    stem = Path(source_file).stem.lower()
+    safe_stem = "".join(char if char.isascii() and char.isalnum() else "-" for char in stem)
+    safe_stem = "-".join(part for part in safe_stem.split("-") if part)[:80] or "pdf"
+    digest = hashlib.sha1(source_key.encode("utf-8")).hexdigest()[:12]
+    return f"{safe_stem}-{digest}"
+
+
+def _safe_int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _min_source_priority(payload: dict[str, Any]) -> int | None:

@@ -19,6 +19,8 @@ from api_query import create_handler
 from api_query.app import (
     DEFAULT_UPLOAD_TIMEOUT_SECONDS,
     _build_upload_object_key,
+    _page_image_cache_key,
+    _page_images_for_evidence,
     _enrich_task_detail,
     _parse_multipart_upload,
     _run_upload,
@@ -83,6 +85,59 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(response.status, 204)
         self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
         self.assertIn("POST", response.getheader("Access-Control-Allow-Methods"))
+
+    def test_page_image_endpoint_serves_cached_png(self) -> None:
+        image_dir = ROOT / "data" / "page-images" / "test-cache"
+        image_dir.mkdir(parents=True, exist_ok=True)
+        image_path = image_dir / "page-0001.png"
+        image_path.write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.addCleanup(lambda: image_path.unlink(missing_ok=True))
+
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/page-images/test-cache/page-0001.png")
+        response = conn.getresponse()
+        body = response.read()
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Content-Type"), "image/png")
+        self.assertTrue(body.startswith(b"\x89PNG"))
+
+    def test_pdf_evidence_includes_page_image_urls_when_cached(self) -> None:
+        evidence = {
+            "source_file": "manual.pdf",
+            "source_uri": "oss://repair-knowledge/raw/manual.pdf",
+            "page_start": 11,
+            "page_end": 12,
+        }
+        cache_key = _page_image_cache_key(evidence["source_file"], evidence["source_uri"])
+        image_dir = ROOT / "data" / "page-images" / cache_key
+        image_dir.mkdir(parents=True, exist_ok=True)
+        (image_dir / "page-0011.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        (image_dir / "page-0012.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        source_path = ROOT / "data" / "web-parse-latest" / "manual.pdf"
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(b"%PDF-1.4\n")
+        self.addCleanup(lambda: (image_dir / "page-0011.png").unlink(missing_ok=True))
+        self.addCleanup(lambda: (image_dir / "page-0012.png").unlink(missing_ok=True))
+        self.addCleanup(lambda: source_path.unlink(missing_ok=True))
+
+        images = _page_images_for_evidence(evidence, ROOT)
+
+        self.assertEqual(
+            images,
+            [
+                {
+                    "page": 11,
+                    "url": f"/page-images/{cache_key}/page-0011.png",
+                    "label": "Page 11",
+                },
+                {
+                    "page": 12,
+                    "url": f"/page-images/{cache_key}/page-0012.png",
+                    "label": "Page 12",
+                },
+            ],
+        )
 
     def test_parse_multipart_upload(self) -> None:
         boundary = "----repair-boundary"

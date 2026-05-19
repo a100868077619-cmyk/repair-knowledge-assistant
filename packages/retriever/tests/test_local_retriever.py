@@ -72,6 +72,87 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(payload["source_type"], "OEM_MANUAL")
         self.assertEqual(payload["source_priority"], 1)
 
+    def test_filter_falls_back_to_text_when_metadata_is_missing(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_missing_model_metadata",
+                "document_id": "doc_byd_qin_antitheft",
+                "chunk_type": "system_diagram",
+                "text": (
+                    "\u6bd4\u4e9a\u8fea \u79e6 \u9632\u76d7\u7cfb\u7edf\n"
+                    "ECU \u7aef\u5b50\n"
+                    "\u7aef\u5b50\u53f7 \u7ebf\u8272 \u7aef\u5b50\u63cf\u8ff0 \u6761\u4ef6 \u6b63\u5e38\u503c\n"
+                    "G2R-28 W/R \u53f3\u524d\u95e8\u95ed\u9501\u5668\u4f4d\u7f6e\u68c0\u6d4b"
+                ),
+                "source_file": "ha-16--\u9632\u76d7\u7cfb\u7edf.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/qin/antitheft.pdf",
+                "page_start": 11,
+                "page_end": 12,
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": None,
+                "model": None,
+                "system": "electrical",
+                "metadata": {
+                    "detected_values": {},
+                    "content_unit": {
+                        "unit_type": "ecu_terminal_reference",
+                        "complete_pages": [11, 12],
+                    },
+                },
+            }
+        ])
+
+        results = retriever.search(
+            "2018\u5e74\u6bd4\u4e9a\u8fea\u79e6\u9632\u76d7\u7cfb\u7edfECU\u7aef\u5b50\u56fe",
+            filters={
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": "2018",
+                "model": "\u79e6",
+                "system": "\u9632\u76d7\u7cfb\u7edf",
+            },
+            top_k=1,
+        )
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_missing_model_metadata")
+
+    def test_vehicle_name_does_not_override_repair_phrase(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_qin_header",
+                "document_id": "doc_qin_door",
+                "chunk_type": "text",
+                "text": "\u79e6\u4e58\u7528\u8f66\u7ef4\u4fee\u624b\u518c 1",
+                "source_file": "ha-16a\u95e8\u7cfb\u7edf.pdf",
+                "source_uri": "oss://repair-knowledge/raw/inbox/ha-16a.pdf",
+                "page_start": 1,
+                "page_end": 1,
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_trunk_lid_adjust",
+                "document_id": "doc_qin_door",
+                "chunk_type": "procedure",
+                "text": (
+                    "\u56fe 6-3 \u884c\u674e\u7bb1\u76d6\u8c03\u6574\u793a\u610f\u56fe\n"
+                    "4\u3001\u53ef\u9760\u5730\u62e7\u7d27\u6bcf\u4e00\u4e2a\u87ba\u6813\uff1b\n"
+                    "5\u3001\u786e\u8ba4\u884c\u674e\u7bb1\u76d6\u5f00\u542f\u6b63\u5e38\u5e76\u53ef\u9760\u9501\u6b62\uff1b"
+                ),
+                "source_file": "ha-16a\u95e8\u7cfb\u7edf.pdf",
+                "source_uri": "oss://repair-knowledge/raw/inbox/ha-16a.pdf",
+                "page_start": 15,
+                "page_end": 15,
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "metadata": {"detected_values": {}},
+            },
+        ])
+
+        results = retriever.search("\u79e6\u884c\u674e\u7bb1\u76d6\u8c03\u6574", top_k=2)
+
+        self.assertGreaterEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_trunk_lid_adjust")
+
     def test_retrieves_fault_code_exact_match(self) -> None:
         retriever = LocalRetriever.from_jsonl(CHUNKS_PATH)
 
@@ -112,6 +193,102 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].chunk["chunk_type"], "system_diagram")
         self.assertEqual(results[0].chunk["page_start"], 3)
+
+
+    def test_retrieves_complete_ecu_terminal_reference_unit(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_byd_qin_terminal_unit",
+                "document_id": "doc_byd_qin_antitheft",
+                "chunk_type": "system_diagram",
+                "text": (
+                    "2018\u5e74 \u6bd4\u4e9a\u8fea \u79e6 \u9632\u76d7\u7cfb\u7edf\n"
+                    "ECU \u7aef\u5b50\n"
+                    "1. \u68c0\u67e5\u4eea\u8868\u677f\u914d\u7535\u76d2\n"
+                    "G2R G2P G2I K2B\n\n"
+                    "\u7aef\u5b50\u53f7 \u7ebf\u8272 \u7aef\u5b50\u63cf\u8ff0 \u6761\u4ef6 \u6b63\u5e38\u503c\n"
+                    "G2R-28 W/R \u53f3\u524d\u95e8\u95ed\u9501\u5668\u4f4d\u7f6e\u68c0\u6d4b "
+                    "\u53f3\u524d\u95e8\u9501\u95ed\u9501 \u5927\u4e8e 10K\u03a9\n"
+                    "G2R-28 W/R \u53f3\u524d\u95e8\u9501\u89e3\u9501 \u5c0f\u4e8e 1V\n"
+                    "G2R-9 V CAN_L \u59cb\u7ec8 \u7ea6 2.5V\n"
+                    "G2R-8 P CAN_H \u59cb\u7ec8 \u7ea6 2.5V\n"
+                    "T03-4 W/B \u5de6\u524d\u95e8\u95ed\u9501\u5668\u4f4d\u7f6e\u68c0\u6d4b "
+                    "\u5de6\u524d\u95e8\u89e3\u9501 \u5c0f\u4e8e 1V"
+                ),
+                "source_file": "qin-antitheft.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/2018/qin/antitheft.pdf",
+                "page_start": 11,
+                "page_end": 12,
+                "section_title": "ECU \u7aef\u5b50",
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": "2018",
+                "model": "\u79e6",
+                "market": "CN",
+                "language": "zh",
+                "system": "\u9632\u76d7\u7cfb\u7edf",
+                "doc_type": "repair_manual",
+                "metadata": {
+                    "diagram": {
+                        "components": ["\u9632\u76d7\u7cfb\u7edf", "\u7ec4\u5408\u4eea\u8868"],
+                        "signals": ["\u7aef\u5b50", "can"],
+                    },
+                    "detected_values": {},
+                    "content_unit": {
+                        "unit_type": "ecu_terminal_reference",
+                        "complete_pages": [11, 12],
+                    },
+                },
+            },
+            {
+                "chunk_id": "chk_byd_qin_overview",
+                "document_id": "doc_byd_qin_antitheft",
+                "chunk_type": "text",
+                "text": "2018\u5e74 \u6bd4\u4e9a\u8fea \u79e6 \u9632\u76d7\u7cfb\u7edf \u6982\u8ff0 \u9632\u76d7\u63a7\u5236\u7b56\u7565\u548c\u94a5\u5319\u5339\u914d\u8bf4\u660e\u3002",
+                "source_file": "qin-antitheft.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/2018/qin/antitheft.pdf",
+                "page_start": 2,
+                "page_end": 2,
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": "2018",
+                "model": "\u79e6",
+                "system": "\u9632\u76d7\u7cfb\u7edf",
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_byd_qin_toc",
+                "document_id": "doc_byd_qin_antitheft",
+                "chunk_type": "system_diagram",
+                "text": (
+                    "2018\u5e74 \u6bd4\u4e9a\u8fea \u79e6 \u9632\u76d7\u7cfb\u7edf "
+                    "\u7ec4\u4ef6\u4f4d\u7f6e \u7cfb\u7edf\u6846\u56fe \u7cfb\u7edf\u6982\u8ff0 "
+                    "ECU \u7aef\u5b50 \u6545\u969c\u75c7\u72b6\u8868"
+                ),
+                "source_file": "qin-antitheft.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/2018/qin/antitheft.pdf",
+                "page_start": 1,
+                "page_end": 1,
+                "section_title": "\u9632\u76d7\u7cfb\u7edf \u76ee\u5f55",
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": "2018",
+                "model": "\u79e6",
+                "system": "\u9632\u76d7\u7cfb\u7edf",
+                "metadata": {
+                    "detected_values": {},
+                    "content_unit": {"unit_type": "page", "complete_pages": [1]},
+                },
+            },
+        ])
+
+        results = retriever.search("2018\u5e74\u6bd4\u4e9a\u8fea\u79e6\u9632\u76d7\u7cfb\u7edfECU\u7aef\u5b50\u56fe", top_k=2)
+
+        self.assertGreaterEqual(len(results), 1)
+        top = results[0].to_dict()
+        self.assertEqual(top["chunk_id"], "chk_byd_qin_terminal_unit")
+        self.assertEqual(top["page_start"], 11)
+        self.assertEqual(top["page_end"], 12)
+        self.assertIn("ECU \u7aef\u5b50", top["text"])
+        self.assertIn("G2R-28", top["text"])
+        self.assertIn("T03-4", top["text"])
 
 
     def test_hybrid_rerank_prefers_specific_torque_chunk_over_broader_procedure(self) -> None:

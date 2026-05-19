@@ -3,8 +3,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-HIGH_RISK_CHUNK_TYPES = {"torque_spec", "warning", "wiring", "fault_code"}
+HIGH_RISK_CHUNK_TYPES = {"torque_spec", "warning", "wiring", "fault_code", "system_diagram"}
 MEDIUM_RISK_CHUNK_TYPES = {"fluid_spec", "procedure", "parts_catalog", "spec_table"}
+TEXT_FALLBACK_FILTERS = {"model", "system", "subsystem"}
 
 
 @dataclass(frozen=True)
@@ -103,7 +104,16 @@ def _check_metadata_filters(
     for key, expected in filters.items():
         if expected in (None, ""):
             continue
-        if key == "year" and _matches_year(chunk, str(expected)):
+        if key == "year":
+            if _matches_year(chunk, str(expected)) or _matches_text_fallback(chunk, str(expected)) or _is_unknown_year(chunk):
+                continue
+            issues.append(
+                VerificationIssue(
+                    code="metadata_mismatch_year",
+                    message=f"Evidence metadata year does not match query filter {expected!r}.",
+                    chunk_id=chunk_id,
+                )
+            )
             continue
         if key == "dtc":
             if _matches_dtc(chunk, str(expected), detected_values):
@@ -117,6 +127,10 @@ def _check_metadata_filters(
             )
             continue
         actual = chunk.get(key)
+        if actual is not None and str(actual).lower() == str(expected).lower():
+            continue
+        if (actual is None or key in TEXT_FALLBACK_FILTERS) and _matches_text_fallback(chunk, str(expected)):
+            continue
         if actual is None:
             issues.append(
                 VerificationIssue(
@@ -126,14 +140,13 @@ def _check_metadata_filters(
                 )
             )
             continue
-        if str(actual).lower() != str(expected).lower():
-            issues.append(
-                VerificationIssue(
-                    code=f"metadata_mismatch_{key}",
-                    message=f"Evidence metadata {key}={actual!r} does not match query filter {expected!r}.",
-                    chunk_id=chunk_id,
-                )
+        issues.append(
+            VerificationIssue(
+                code=f"metadata_mismatch_{key}",
+                message=f"Evidence metadata {key}={actual!r} does not match query filter {expected!r}.",
+                chunk_id=chunk_id,
             )
+        )
 
 
 def _check_source_priority(
@@ -181,6 +194,23 @@ def _check_high_risk_chunk(chunk: dict[str, Any], issues: list[VerificationIssue
                 severity="warning",
             )
         )
+
+
+def _matches_text_fallback(chunk: dict[str, Any], expected: str) -> bool:
+    target = expected.lower()
+    searchable = " ".join(
+        str(chunk.get(field) or "")
+        for field in ("text", "section_title", "source_file", "source_uri")
+    ).lower()
+    return target in searchable
+
+
+def _is_unknown_year(chunk: dict[str, Any]) -> bool:
+    return (
+        chunk.get("year") in (None, "")
+        and chunk.get("year_start") in (None, "")
+        and chunk.get("year_end") in (None, "")
+    )
 
 
 def _matches_year(chunk: dict[str, Any], year: str) -> bool:

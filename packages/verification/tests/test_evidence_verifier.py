@@ -77,6 +77,49 @@ class EvidenceVerifierTest(unittest.TestCase):
         self.assertEqual(report.max_risk_level, "high")
         self.assertTrue(any(issue.code == "high_risk_missing_detected_values" for issue in report.issues))
 
+
+    def test_text_fallback_accepts_terminal_reference_with_incomplete_metadata(self) -> None:
+        chunk = {
+            "chunk_id": "chk_terminal",
+            "chunk_type": "system_diagram",
+            "text": (
+                "\u79e6\u4e58\u7528\u8f66\u7ef4\u4fee\u624b\u518c\n"
+                "ECU \u7aef\u5b50\n"
+                "\u7aef\u5b50\u53f7 \u7ebf\u8272 \u7aef\u5b50\u63cf\u8ff0 \u6761\u4ef6 \u6b63\u5e38\u503c\n"
+                "G2R-28 W/R \u53f3\u524d\u95e8\u95ed\u9501\u5668\u4f4d\u7f6e\u68c0\u6d4b"
+            ),
+            "source_file": "ha-16--\u9632\u76d7\u7cfb\u7edf.pdf",
+            "source_uri": "oss://repair-knowledge/raw/byd/qin/ha-16--\u9632\u76d7\u7cfb\u7edf.pdf",
+            "page_start": 11,
+            "page_end": 12,
+            "brand": "\u6bd4\u4e9a\u8fea",
+            "year": None,
+            "model": None,
+            "system": "electrical",
+            "metadata": {
+                "risk_level": "high",
+                "detected_values": {},
+                "content_unit": {
+                    "unit_type": "ecu_terminal_reference",
+                    "complete_pages": [11, 12],
+                },
+            },
+        }
+
+        report = verify_evidence(
+            [chunk],
+            filters={
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": "2018",
+                "model": "\u79e6",
+                "system": "\u9632\u76d7\u7cfb\u7edf",
+            },
+        )
+
+        self.assertEqual(report.status, "verified")
+        self.assertFalse(any(issue.severity == "error" for issue in report.issues))
+
+
     def test_dtc_filter_accepts_detected_fault_code_without_top_level_field(self) -> None:
         chunk = {
             "chunk_id": "chk_fault_1",

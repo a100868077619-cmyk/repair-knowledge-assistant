@@ -371,6 +371,43 @@ button:disabled {
   white-space: pre-wrap;
 }
 
+
+.evidence-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.page-image-card {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f8faf9;
+}
+
+.page-image-card figcaption {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.page-image-card a {
+  display: block;
+  background: #fff;
+}
+
+.page-image-card img {
+  display: block;
+  width: 100%;
+  max-height: 760px;
+  object-fit: contain;
+  background: #fff;
+}
+
 .source {
   margin-top: 12px;
   color: var(--muted);

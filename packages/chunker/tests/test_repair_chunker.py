@@ -137,6 +137,71 @@ class RepairChunkerTest(unittest.TestCase):
         self.assertIn("can线", chunk.metadata["diagram"]["signals"])
 
 
+    def test_ecu_terminal_reference_pages_stay_together(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_byd_qin_antitheft",
+            source_uri="oss://repair-knowledge/raw/byd/2018/qin/antitheft.pdf",
+            source_file="qin-antitheft.pdf",
+            content_type="application/pdf",
+            parser_version="0.1.0",
+            pages=[
+                NormalizedPage(
+                    page_number=11,
+                    text=(
+                        "2018\u5e74 \u6bd4\u4e9a\u8fea \u79e6 \u9632\u76d7\u7cfb\u7edf\n"
+                        "ECU \u7aef\u5b50\n"
+                        "1. \u68c0\u67e5\u4eea\u8868\u677f\u914d\u7535\u76d2\n"
+                        "\u65ad\u5f00\u4eea\u8868\u677f\u914d\u7535\u76d2\u63a5\u63d2\u4ef6 G2Q\u3001G2P\u3001G2R "
+                        "\u4eea\u8868\u677f\u548c\u5de6\u5730\u677f\u5bf9\u63a5\u63a5\u63d2\u4ef6 K2E\u3001K2H\u3002\n"
+                        "\u6d4b\u7ebf\u675f\u7aef\u4fe1\u53f7\u3002\n"
+                        "G2R G2P G2I K2B"
+                    ),
+                    metadata={"extraction_method": "pdftotext"},
+                ),
+                NormalizedPage(
+                    page_number=12,
+                    text=(
+                        "\u7aef\u5b50\u53f7 \u7ebf\u8272 \u7aef\u5b50\u63cf\u8ff0 \u6761\u4ef6 \u6b63\u5e38\u503c\n"
+                        "G2R-28 W/R \u53f3\u524d\u95e8\u95ed\u9501\u5668\u4f4d\u7f6e\u68c0\u6d4b "
+                        "\u53f3\u524d\u95e8\u9501\u95ed\u9501 \u5927\u4e8e 10K\u03a9\n"
+                        "G2R-28 W/R \u53f3\u524d\u95e8\u9501\u89e3\u9501 \u5c0f\u4e8e 1V\n"
+                        "G2R-9 V CAN_L \u59cb\u7ec8 \u7ea6 2.5V\n"
+                        "G2R-8 P CAN_H \u59cb\u7ec8 \u7ea6 2.5V\n"
+                        "T03-4 W/B \u5de6\u524d\u95e8\u95ed\u9501\u5668\u4f4d\u7f6e\u68c0\u6d4b "
+                        "\u5de6\u524d\u95e8\u89e3\u9501 \u5c0f\u4e8e 1V"
+                    ),
+                    metadata={"extraction_method": "pdftotext"},
+                ),
+            ],
+            metadata={
+                "brand": "\u6bd4\u4e9a\u8fea",
+                "year": "2018",
+                "model": "\u79e6",
+                "market": "CN",
+                "language": "zh",
+                "system": "\u9632\u76d7\u7cfb\u7edf",
+                "doc_type": "repair_manual",
+            },
+        )
+
+        chunks = chunk_document(document)
+
+        self.assertEqual(len(chunks), 1)
+        chunk = chunks[0]
+        self.assertEqual(chunk.chunk_type, "system_diagram")
+        self.assertEqual(chunk.page_start, 11)
+        self.assertEqual(chunk.page_end, 12)
+        self.assertIn("ECU \u7aef\u5b50", chunk.text)
+        self.assertIn("G2R-28", chunk.text)
+        self.assertIn("CAN_L", chunk.text)
+        self.assertIn("T03-4", chunk.text)
+        self.assertEqual(
+            chunk.metadata["content_unit"]["unit_type"],
+            "ecu_terminal_reference",
+        )
+        self.assertEqual(chunk.metadata["content_unit"]["complete_pages"], [11, 12])
+
+
     def test_chunk_ids_are_stable(self) -> None:
         first = chunk_document(sample_document())
         second = chunk_document(sample_document())

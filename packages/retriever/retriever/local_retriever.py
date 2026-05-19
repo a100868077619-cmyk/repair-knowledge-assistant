@@ -8,16 +8,62 @@ from pathlib import Path
 from typing import Any
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+")
+TEXT_FALLBACK_FILTERS = {"model", "system", "subsystem"}
+
+DOMAIN_TERMS = (
+    "比亚迪",
+    "防盗系统",
+    "空调系统",
+    "端子图",
+    "端子表",
+    "系统框图",
+    "控制框图",
+    "车身控制器",
+    "智能钥匙",
+    "传感器",
+    "继电器",
+    "控制器",
+    "控制面板",
+    "组合仪表",
+    "调速模块",
+    "鼓风机",
+    "压缩机",
+    "端子",
+    "针脚",
+    "插头",
+    "线束",
+    "行李箱盖调整",
+    "行李箱盖",
+    "调整",
+    "示意图",
+    "拆卸",
+    "安装",
+    "更换",
+    "防盗",
+    "秦",
+)
 
 INTENT_HINTS = {
     "spec_table": {"capacity", "oil", "torque", "spec", "specification", "加注量", "容量", "扭矩", "规格"},
     "fluid_spec": {"capacity", "oil", "fluid", "coolant", "加注量", "容量", "机油", "冷却液"},
     "torque_spec": {"torque", "tighten", "nm", "扭矩", "拧紧"},
-    "procedure": {"procedure", "replace", "remove", "install", "更换", "拆卸", "安装", "步骤"},
+    "procedure": {"procedure", "replace", "remove", "install", "adjust", "更换", "拆卸", "安装", "调整", "步骤", "行李箱盖调整"},
     "fault_code": {"fault", "code", "dtc", "故障码", "报码"},
     "warning": {"warning", "caution", "注意", "警告"},
-    "wiring": {"wiring", "connector", "pin", "fuse", "relay", "电路", "插头", "针脚"},
-    "system_diagram": {"diagram", "system", "block", "框图", "系统框图", "控制框图", "ecu", "can"},
+    "wiring": {"wiring", "connector", "pin", "fuse", "relay", "电路", "端子图", "端子", "插头", "针脚"},
+    "system_diagram": {
+        "diagram",
+        "system",
+        "block",
+        "terminal",
+        "框图",
+        "系统框图",
+        "控制框图",
+        "端子图",
+        "端子表",
+        "ecu",
+        "can",
+    },
     "maintenance_schedule": {"maintenance", "schedule", "service", "interval", "保养", "周期"},
     "parts_catalog": {"part", "parts", "catalog", "零件", "配件"},
 }
@@ -120,21 +166,45 @@ class LocalRetriever:
 
 
 def _matches_filters(chunk: dict[str, Any], filters: dict[str, str | None]) -> bool:
+    searchable = ""
     for key, value in filters.items():
         if value is None or value == "":
             continue
-        if key == "year" and _matches_year_filter(chunk, str(value)):
-            continue
+        normalized_value = str(value).lower()
+        if key == "year":
+            if _matches_year_filter(chunk, str(value)):
+                continue
+            if not searchable:
+                searchable = _searchable_text(chunk).lower()
+            if normalized_value in searchable:
+                continue
+            if _is_unknown_year(chunk):
+                continue
+            return False
         if key == "dtc":
             if not _matches_dtc_filter(chunk, str(value)):
                 return False
             continue
         chunk_value = chunk.get(key)
-        if chunk_value is None:
-            return False
-        if str(chunk_value).lower() != str(value).lower():
-            return False
+        if chunk_value is not None and str(chunk_value).lower() == normalized_value:
+            continue
+        if not searchable:
+            searchable = _searchable_text(chunk).lower()
+        if (
+            (chunk_value is None or key in TEXT_FALLBACK_FILTERS)
+            and normalized_value in searchable
+        ):
+            continue
+        return False
     return True
+
+
+def _is_unknown_year(chunk: dict[str, Any]) -> bool:
+    return (
+        chunk.get("year") in {None, ""}
+        and chunk.get("year_start") in {None, ""}
+        and chunk.get("year_end") in {None, ""}
+    )
 
 
 def _matches_year_filter(chunk: dict[str, Any], year: str) -> bool:
@@ -169,6 +239,8 @@ def _searchable_text(chunk: dict[str, Any]) -> str:
         chunk.get("section_title"),
         chunk.get("chunk_type"),
         chunk.get("text"),
+        chunk.get("source_file"),
+        chunk.get("source_uri"),
         chunk.get("brand"),
         chunk.get("year"),
         chunk.get("year_start"),
@@ -192,11 +264,18 @@ def _searchable_text(chunk: dict[str, Any]) -> str:
 
 
 def _tokenize(text: str) -> set[str]:
-    return {token.lower() for token in TOKEN_PATTERN.findall(text)}
+    return set(_tokenize_in_order(text))
 
 
 def _tokenize_in_order(text: str) -> list[str]:
-    return [token.lower() for token in TOKEN_PATTERN.findall(text)]
+    tokens = [token.lower() for token in TOKEN_PATTERN.findall(text)]
+    lowered = text.lower()
+    for term in DOMAIN_TERMS:
+        if term.lower() in lowered:
+            tokens.append(term.lower())
+    for year in re.findall(r"(19\d{2}|20\d{2}|21\d{2})年?", text):
+        tokens.append(year.lower())
+    return tokens
 
 
 def _lexical_recall_score(
@@ -243,7 +322,9 @@ def _rerank_score(
         + _keyword_field_bonus(query_tokens, chunk)
         + _detected_value_bonus(query, chunk)
         + _whole_query_substring_bonus(query, text)
-        + _compact_chunk_bonus(query_terms, text_tokens),
+        + _compact_chunk_bonus(query_terms, text_tokens)
+        + _content_unit_bonus(query_tokens, chunk)
+        + _repair_phrase_bonus(query_tokens, text_tokens),
         4,
     )
 
@@ -277,16 +358,59 @@ def _keyword_field_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float
     if query_tokens & {"fault", "code", "dtc"}:
         if chunk.get("chunk_type") == "fault_code" or chunk.get("doc_type") == "fault_code":
             bonus += 1.0
-    if query_tokens & {"wiring", "connector", "pin", "fuse", "relay"}:
+    if query_tokens & {"wiring", "connector", "pin", "fuse", "relay", "电路", "端子图", "端子", "插头", "针脚"}:
         if chunk.get("chunk_type") == "wiring":
             bonus += 0.9
-    if query_tokens & {"diagram", "system", "block", "框图", "系统框图", "控制框图", "ecu", "can"}:
+    if query_tokens & {
+        "diagram",
+        "system",
+        "block",
+        "terminal",
+        "框图",
+        "系统框图",
+        "控制框图",
+        "端子图",
+        "端子表",
+        "ecu",
+        "can",
+    }:
         if chunk.get("chunk_type") == "system_diagram":
             bonus += 1.0
     if query_tokens & {"maintenance", "interval", "service"}:
         if chunk.get("doc_type") == "maintenance_schedule":
             bonus += 0.65
     return bonus
+
+
+def _repair_phrase_bonus(query_tokens: set[str], text_tokens: set[str]) -> float:
+    bonus = 0.0
+    phrase_groups = (
+        ({"行李箱盖调整", "行李箱盖", "调整"}, 2.8),
+        ({"拆卸", "安装"}, 1.1),
+        ({"更换"}, 1.1),
+    )
+    for terms, weight in phrase_groups:
+        if query_tokens & terms and text_tokens & terms:
+            bonus += weight
+    return bonus
+
+
+def _content_unit_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
+    metadata = chunk.get("metadata") or {}
+    content_unit = metadata.get("content_unit") or {}
+    unit_type = content_unit.get("unit_type")
+    terminal_intent = query_tokens & {
+        "ecu",
+        "terminal",
+        "端子",
+        "端子图",
+        "端子表",
+        "针脚",
+        "插头",
+    }
+    if unit_type == "ecu_terminal_reference" and terminal_intent:
+        return 3.75
+    return 0.0
 
 
 def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
