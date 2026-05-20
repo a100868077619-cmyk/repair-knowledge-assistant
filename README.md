@@ -23,6 +23,10 @@ OSS raw upload
 ## Repository Layout
 
 ```text
+AGENTS.md             # AI/Codex session operating manual
+PROJECT_HANDOFF.md    # durable verified project memory
+NEXT_STEPS.md         # immediate task queue
+
 apps/
   web-repair/        # 修理工查询网页端
   admin-console/     # 资料管理、任务状态、错误处理后台
@@ -45,12 +49,31 @@ infra/
   aliyun/            # OSS、FC、部署脚本和云端 smoke
 
 docs/
+  project-system/    # file-first project navigation
+  architecture/      # architecture index and system docs
+  catalog/           # vehicle/repair/material/query intent docs
+  retrieval/         # retrieval, rerank, trace, truth-policy docs
+  acceptance/        # real web-loop acceptance records and benchmark links
+  operations/        # WSL, Aliyun, runtime and deployment notes
   architecture.md
   chunking-rules.md
   data-schema.md
   mvp-roadmap.md
   codex-workflow.md
+
+src/
+  README.md          # source-code entry map; actual code lives in apps/services/packages
+
+tests/
+  README.md          # test entry map; actual tests live beside packages/services
+
+reports/
+  README.md          # durable run reports; large/raw outputs stay in OSS or data/
 ```
+
+For new AI sessions, start with `AGENTS.md`, `PROJECT_HANDOFF.md`,
+`NEXT_STEPS.md`, and `docs/project-system/README.md`. Treat those files as the
+project memory instead of relying on chat history.
 
 ## WSL Run
 

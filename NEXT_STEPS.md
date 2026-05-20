@@ -22,11 +22,12 @@ truth.
 
 Current architecture focus before API hookup:
 
-1. Keep AGENTS.md and docs/project-system/ as the project operating system.
-2. Benchmark/failure-case schema is now in place; keep adding real cases when web acceptance finds issues.
-3. Retrieval trace contract is now in place; next wire live traces to include query intent and material-unit ids.
-4. Material mapping generation contract is now in place; next decide where parser worker should persist generated mappings.
-5. Only after material mapping persistence is stable, connect query_intent to
+1. Keep AGENTS.md, README.md, and docs/project-system/ as the project operating system.
+2. Keep the left-sidebar project folders as navigation anchors; do not move source into src/ without a migration plan.
+3. Benchmark/failure-case schema is now in place; keep adding real cases when web acceptance finds issues.
+4. Retrieval trace contract is now in place; next wire live traces to include query intent and material-unit ids.
+5. Material mapping generation contract is now in place; next decide where parser worker should persist generated mappings.
+6. Only after material mapping persistence is stable, connect query_intent to
    services/api-query behind a low-risk internal field.
 
 ## Catalog Architecture Follow-Up

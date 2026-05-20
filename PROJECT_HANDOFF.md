@@ -366,3 +366,28 @@ Latest verified regression state:
     .venv/bin/python -m unittest packages/eval/tests/test_eval_cases.py packages/observability/tests/test_retrieval_trace.py packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
 
     72 tests OK
+
+## Latest File-First Project Structure State
+
+Verified as of 2026-05-20:
+
+- The repository now has a clearer left-sidebar/project-file navigation layer.
+- Root entry files:
+  - `AGENTS.md`: first AI/Codex session operating manual.
+  - `PROJECT_HANDOFF.md`: durable verified project memory.
+  - `NEXT_STEPS.md`: immediate task queue.
+  - `README.md`: human-facing project overview and repository map.
+- Documentation entry folders now exist:
+  - `docs/architecture/README.md`
+  - `docs/catalog/README.md`
+  - `docs/retrieval/README.md`
+  - `docs/acceptance/README.md`
+  - `docs/operations/README.md`
+- Navigation anchor folders now exist:
+  - `src/README.md`: explains that real source remains in `apps/`,
+    `services/`, `packages/`, and `infra/`.
+  - `tests/README.md`: points to package/service test locations and the
+    current regression command.
+  - `reports/README.md`: defines what durable reports belong in Git.
+- No source files were moved. This was intentionally an index/navigation
+  architecture change to avoid breaking imports or historical paths.

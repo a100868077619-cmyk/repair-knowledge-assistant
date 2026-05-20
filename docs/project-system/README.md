@@ -45,6 +45,11 @@ config/
 
 docs/
   project-system/    project operating system and navigation
+  architecture/      architecture entry points and system maps
+  catalog/           vehicle catalog, repair tree, material mapping, query intent
+  retrieval/         retrieval, rerank, verification, traces, truth policy
+  acceptance/        real web-loop acceptance records and benchmark links
+  operations/        WSL, Aliyun, local runtime and deployment notes
   architecture.md    high-level product architecture
   vehicle-catalog-architecture.md
   retrieval-truth-policy.md
@@ -58,6 +63,15 @@ scripts/
 
 infra/aliyun/
   Aliyun OSS/FC deployment and cloud loop tooling
+
+src/
+  README.md          source-code entry map; real code remains in apps/services/packages
+
+tests/
+  README.md          test entry map; real tests remain beside packages/services
+
+reports/
+  README.md          durable run reports and acceptance summaries
 ```
 
 ## Current Architectural Spine
@@ -96,8 +110,8 @@ follow these industry-proven retrieval patterns:
 
 Near-term architecture work should prioritize:
 
-1. connect `query_intent` to API query parsing behind a low-risk internal field
-2. generate `material_mapping` records during chunking/parser sync
+1. decide where parser/worker should persist generated `material_mapping` records
+2. connect `query_intent` to API query parsing behind a low-risk internal field
 3. add benchmark cases for known real web queries
 4. add retrieval trace fields for intent, filters, candidate chunks, rerank, and
    verifier outcome

@@ -24,7 +24,8 @@ For a new session, read these files first and treat them as durable memory:
 2. `NEXT_STEPS.md`
 3. `docs/project-system/README.md`
 4. `docs/codex-workflow.md`
-5. Source files directly related to the current task
+5. `docs/project-system/README.md`
+6. Source files directly related to the current task
 
 Do not rely on chat history. If chat and files disagree, trust committed files
 unless the user explicitly says the files are stale.
@@ -120,6 +121,8 @@ Store stable facts in files, not chat:
 - architecture rules: `docs/`
 - acceptance proof and failures: `reports/` or `data/failure-cases/`
 - operational scripts: `scripts/`
+- source entry map: `src/README.md`
+- test entry map: `tests/README.md`
 
 Do not store guesses, long transcripts, or dead-end command attempts as durable
 memory unless they affect future operation.
