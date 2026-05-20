@@ -25,8 +25,8 @@ Current architecture focus before API hookup:
 1. Keep AGENTS.md and docs/project-system/ as the project operating system.
 2. Benchmark/failure-case schema is now in place; keep adding real cases when web acceptance finds issues.
 3. Retrieval trace contract is now in place; next wire live traces to include query intent and material-unit ids.
-4. Define how parser/chunker output generates material_mapping records.
-5. Only after material mapping generation is stable, connect query_intent to
+4. Material mapping generation contract is now in place; next decide where parser worker should persist generated mappings.
+5. Only after material mapping persistence is stable, connect query_intent to
    services/api-query behind a low-risk internal field.
 
 ## Catalog Architecture Follow-Up
@@ -76,4 +76,4 @@ using garbled extraction samples as acceptance proof.
 
 Use this before committing catalog/retrieval architecture changes:
 
-    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
+    .venv/bin/python -m unittest packages/eval/tests/test_eval_cases.py packages/observability/tests/test_retrieval_trace.py packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py

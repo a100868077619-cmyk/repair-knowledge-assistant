@@ -338,3 +338,31 @@ Latest verified regression state:
     .venv/bin/python -m unittest packages/eval/tests/test_eval_cases.py packages/observability/tests/test_retrieval_trace.py packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
 
     68 tests OK
+
+## Latest Material Mapping Generation State
+
+Verified as of 2026-05-20:
+
+- Added conservative material mapping generator:
+  `packages/catalog/catalog/material_mapping_builder.py`.
+- The generator builds complete material-unit mappings from parser/chunker
+  chunks and validates each output against `material_mapping.py`.
+- It supports explicit query intent plus catalog-assisted chunk text inference:
+  vehicle refs come from the vehicle catalog, repair refs come from the repair
+  system tree, and chunk body text can fill a more specific subsystem.
+- Cross-page chunks with `metadata.content_unit.unit_type` are marked as
+  `completeness.page_grouping = cross_page_unit`.
+- `page_image_base_uri` creates one `page_image_uri` per source page so web
+  output can include complete text plus page images.
+- Covered regression examples:
+  - 2018年比亚迪秦防盗系统ECU端子图 -> pages 11-12 as one cross-page unit.
+  - 秦行李箱盖调整 -> page 15 as a single-page unit.
+  - 比亚迪秦窗控系统 -> catalog refs can be inferred from chunk text.
+- This layer is still architecture/contract work. It is not yet wired into
+  `services/api-query` or the web UI.
+
+Latest verified regression state:
+
+    .venv/bin/python -m unittest packages/eval/tests/test_eval_cases.py packages/observability/tests/test_retrieval_trace.py packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
+
+    72 tests OK

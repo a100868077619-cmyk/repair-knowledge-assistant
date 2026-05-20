@@ -44,6 +44,7 @@
 - `packages/catalog/catalog/vehicle_catalog.py`：目录校验与车型意图匹配工具。
 - `packages/catalog/catalog/repair_catalog.py`：维修系统和资料类型意图匹配工具。
 - `packages/catalog/catalog/material_mapping.py`：资料单元映射校验工具。
+- `packages/catalog/catalog/material_mapping_builder.py`：从 parser/chunker 输出生成资料单元映射的保守生成器。
 - `packages/catalog/catalog/query_intent.py`：组合车型意图、维修意图和剩余查询词的统一解析层。
 
 ## 来源策略
@@ -97,3 +98,16 @@
 - `provenance`：记录来源、解析器、置信度和审核状态。
 
 例如 `2018年比亚迪秦防盗系统ECU端子图` 应该落成一个跨页资料单元，而不是两个互不相干的单页 chunk。
+
+## 自动生成 material mapping
+
+parser/chunker 输出 chunk 后，目录层先生成 material mapping，再交给检索或前端使用。当前生成器遵循保守规则：
+
+- 以 chunk 的 `document_id/source_file/page_start/page_end/chunk_type/section_title` 生成稳定 `material_unit_id`。
+- 如果传入 `vehicle_intent` 和 `repair_intent`，优先采用用户问题解析结果。
+- 如果同时传入目录树，生成器会用 chunk 正文再次补全更细的子系统，例如从“防盗控制器”补到 `anti_theft_ecu`。
+- 如果没有明确目录命中，仍保留合法低置信映射，避免完整页组在管线中丢失。
+- 当 chunk metadata 已声明 `content_unit.unit_type` 且页码跨页时，标记为 `cross_page_unit`，前端必须整组展示。
+- `page_image_base_uri` 会为页码范围内每一页生成 `page_image_uri`，支撑“文字 + 原页图”完整输出。
+
+这层解决的是“命中资料单元”的工程合同，不直接改变 API 查询行为。下一阶段再把 query intent、material mapping 和 retrieval trace 接入 `services/api-query`。
