@@ -280,3 +280,41 @@ chunk_count after parse: 1
 chunk_count after sync: 17
 query trace verification: verified (0.9)
 ```
+
+## Latest Catalog Architecture State
+
+Verified as of 2026-05-20:
+
+- AGENTS.md is now the first AI-session operating manual.
+- docs/project-system/README.md is the durable project navigation layer.
+- docs/project-system/rag-architecture-principles.md records mature RAG and
+  vector retrieval principles for repair knowledge.
+- The catalog architecture has been added without changing the web/API behavior:
+  - config/catalog/vehicle_catalog.cn.nev.seed.json
+  - config/catalog/repair_system_tree.cn.json
+  - config/catalog/material_mapping.schema.json
+  - config/catalog/query_intent.schema.json
+  - packages/catalog/catalog/vehicle_catalog.py
+  - packages/catalog/catalog/repair_catalog.py
+  - packages/catalog/catalog/material_mapping.py
+  - packages/catalog/catalog/query_intent.py
+- The CN NEV seed catalog currently contains 48 groups, 67 brands, 179 series,
+  and 261 models.
+- Current catalog design separates vehicle identity, repair intent, complete
+  material-unit mapping, and unified query intent.
+- The current catalog layer is an architecture foundation. It is not yet wired
+  into services/api-query.
+
+Latest verified regression state:
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
+
+    66 tests OK
+
+Latest relevant commits:
+
+    65d3224 feat(catalog): add unified query intent contract
+    3b0cb4b feat(catalog): add repair intent and material mapping contracts
+    8224b2e feat(catalog): add cn nev vehicle directory foundation
+    0961ed8 fix(retrieval): prefer window system content over vehicle headers
+    cce27fe feat(retrieval): improve evidence completeness for repair queries

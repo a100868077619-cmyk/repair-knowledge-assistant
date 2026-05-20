@@ -1,0 +1,107 @@
+# Project System
+
+This folder is the navigation layer for the Repair Knowledge Assistant project.
+It exists because chat context is unreliable. New sessions should recover project
+state from files, not from memory.
+
+## Canonical Startup Path
+
+Read in this order:
+
+1. `AGENTS.md`
+2. `PROJECT_HANDOFF.md`
+3. `NEXT_STEPS.md`
+4. `docs/codex-workflow.md`
+5. This file
+6. Task-specific source files
+
+## Repository Map
+
+```text
+apps/
+  web-repair/        mechanic-facing web loop
+  admin-console/     future operations console
+
+services/
+  api-query/         query and evidence API
+  fc-oss-ingest/     Aliyun OSS trigger handler
+  worker-parser/     parser worker shell
+  worker-embedding/  future embedding worker
+
+packages/
+  catalog/           vehicle catalog, repair intent, query intent contracts
+  chunker/           repair-aware chunking
+  document-parser/   PDF/document extraction
+  retriever/         local retrieval and rerank
+  verification/      evidence verification
+  schema/            core document/chunk/task dataclasses
+  observability/     retrieval trace helpers
+  eval/              future evaluation harness
+  bailian-client/    future answer-generation client
+
+config/
+  catalog/           vehicle, repair, material, and query intent contracts
+  taxonomy/          current metadata inference taxonomy
+
+docs/
+  project-system/    project operating system and navigation
+  architecture.md    high-level product architecture
+  vehicle-catalog-architecture.md
+  retrieval-truth-policy.md
+  chunking-rules.md
+  data-schema.md
+  real-pdf-validation.md
+  codex-workflow.md
+
+scripts/
+  repeatable local/cloud workflow commands
+
+infra/aliyun/
+  Aliyun OSS/FC deployment and cloud loop tooling
+```
+
+## Current Architectural Spine
+
+The system should evolve around these contracts:
+
+- `query_intent`: what the user is asking
+- `vehicle_catalog`: which vehicle identity applies
+- `repair_system_tree`: which repair system/material type applies
+- `material_mapping`: which complete source pages/chunks answer the query
+- `retrieval_truth_policy`: whether evidence is strong enough to answer
+
+This spine is intentionally separate from the web UI and API implementation so
+that retrieval quality can improve without changing user-facing behavior first.
+
+## Mature RAG Lessons Applied Here
+
+Automotive repair retrieval is not generic document chat. The project should
+follow these industry-proven retrieval patterns:
+
+- Use deterministic metadata filters for brand, series, model, year, engine,
+  system, document type, and source priority before semantic ranking.
+- Use hybrid retrieval: exact terms for model codes, DTCs, connector IDs, torque
+  values, and page labels; vector retrieval for natural-language symptom and
+  procedure queries.
+- Use parent/child and material-unit grouping so complete procedures, tables,
+  wiring pages, and cross-page terminal references return together.
+- Store provenance at every stage: source URI, parser version, page range,
+  OCR/parser confidence, catalog confidence, and review status.
+- Treat failures as data. Every bad query should become a benchmark or failure
+  case with expected behavior.
+- Keep answer generation evidence-only. The answer layer should summarize
+  evidence, not invent repair facts.
+
+## What To Build Next
+
+Near-term architecture work should prioritize:
+
+1. connect `query_intent` to API query parsing behind a low-risk internal field
+2. generate `material_mapping` records during chunking/parser sync
+3. add benchmark cases for known real web queries
+4. add retrieval trace fields for intent, filters, candidate chunks, rerank, and
+   verifier outcome
+5. update `PROJECT_HANDOFF.md` after each verified milestone
+
+Do not jump to agent mesh or large-scale ingestion until these foundations are
+stable.
