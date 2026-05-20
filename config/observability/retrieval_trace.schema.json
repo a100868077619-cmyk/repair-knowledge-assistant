@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repair-knowledge.local/schemas/retrieval_trace.schema.json",
+  "title": "Repair Retrieval Trace",
+  "type": "object",
+  "required": [
+    "trace_id",
+    "question",
+    "query_intent",
+    "retrieval",
+    "verification"
+  ],
+  "properties": {
+    "trace_id": {
+      "type": "string"
+    },
+    "created_at_epoch": {
+      "type": "number"
+    },
+    "question": {
+      "type": "string"
+    },
+    "query_intent": {
+      "type": "object"
+    },
+    "filters": {
+      "type": "object"
+    },
+    "retrieval": {
+      "type": "object",
+      "required": [
+        "top_k",
+        "retrieved_count",
+        "candidate_counts",
+        "top_chunks"
+      ],
+      "properties": {
+        "top_k": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retrieved_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_counts": {
+          "type": "object",
+          "properties": {
+            "metadata_filtered": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sparse": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vector": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "material_unit": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reranked": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "top_chunks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/topChunk"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "verification": {
+      "type": "object"
+    },
+    "material_units": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "topChunk": {
+      "type": "object",
+      "properties": {
+        "chunk_id": {
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rerank_score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rerank_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "material_unit_id": {
+          "type": "string"
+        },
+        "source_uri": {
+          "type": "string"
+        },
+        "source_file": {
+          "type": "string"
+        },
+        "page_start": {
+          "type": "integer"
+        },
+        "page_end": {
+          "type": "integer"
+        },
+        "brand": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "system": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

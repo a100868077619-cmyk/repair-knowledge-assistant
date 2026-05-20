@@ -318,3 +318,23 @@ Latest relevant commits:
     8224b2e feat(catalog): add cn nev vehicle directory foundation
     0961ed8 fix(retrieval): prefer window system content over vehicle headers
     cce27fe feat(retrieval): improve evidence completeness for repair queries
+
+## Latest Evaluation And Trace Contract State
+
+Verified as of 2026-05-20:
+
+- Added benchmark/failure-case schema: config/eval/benchmark_case.schema.json.
+- Added web repair acceptance benchmark cases: data/benchmark/web_repair_acceptance_cases.jsonl.
+- Added benchmark case loader/validator: packages/eval/eval_case.py.
+- Added richer retrieval trace schema: config/observability/retrieval_trace.schema.json.
+- Updated retrieval traces to include query_intent, retrieval.candidate_counts, rerank reasons, material_unit_id, and material_units.
+- Current real-query regression cases include:
+  - 2018年比亚迪秦防盗系统ECU端子图
+  - 秦行李箱盖调整
+  - 比亚迪秦窗控系统
+
+Latest verified regression state:
+
+    .venv/bin/python -m unittest packages/eval/tests/test_eval_cases.py packages/observability/tests/test_retrieval_trace.py packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
+
+    68 tests OK

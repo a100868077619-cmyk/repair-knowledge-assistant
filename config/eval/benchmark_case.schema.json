@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repair-knowledge.local/schemas/benchmark_case.schema.json",
+  "title": "Repair Retrieval Benchmark Case",
+  "type": "object",
+  "required": [
+    "case_id",
+    "question",
+    "case_type",
+    "expected_behavior",
+    "risk_level",
+    "expected_intent",
+    "evidence_requirements"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]*$"
+    },
+    "question": {
+      "type": "string"
+    },
+    "case_type": {
+      "enum": [
+        "positive",
+        "negative",
+        "regression",
+        "failure"
+      ]
+    },
+    "expected_behavior": {
+      "enum": [
+        "verified_answer",
+        "evidence_only",
+        "insufficient_evidence",
+        "no_answer"
+      ]
+    },
+    "risk_level": {
+      "enum": [
+        "low",
+        "normal",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "expected_intent": {
+      "$ref": "#/$defs/expectedIntent"
+    },
+    "evidence_requirements": {
+      "$ref": "#/$defs/evidenceRequirements"
+    },
+    "known_failure": {
+      "$ref": "#/$defs/knownFailure"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "expectedIntent": {
+      "type": "object",
+      "properties": {
+        "vehicle": {
+          "type": "object",
+          "properties": {
+            "brand_name_cn": {
+              "type": "string"
+            },
+            "series_name_cn": {
+              "type": "string"
+            },
+            "model_name_cn": {
+              "type": "string"
+            },
+            "year": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "repair": {
+          "type": "object",
+          "properties": {
+            "system_id": {
+              "type": "string"
+            },
+            "subsystem_id": {
+              "type": "string"
+            },
+            "material_unit_type": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidenceRequirements": {
+      "type": "object",
+      "required": [
+        "min_evidence_count"
+      ],
+      "properties": {
+        "min_evidence_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "required_source_file_contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_page_ranges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "page_start",
+              "page_end"
+            ],
+            "properties": {
+              "page_start": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "page_end": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "must_include_page_images": {
+          "type": "boolean"
+        },
+        "must_be_complete_material_unit": {
+          "type": "boolean"
+        },
+        "expected_answer_contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "knownFailure": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "open",
+            "fixed",
+            "watch"
+          ]
+        },
+        "failure_mode": {
+          "type": "string"
+        },
+        "root_cause": {
+          "type": "string"
+        },
+        "fixed_by_commit": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

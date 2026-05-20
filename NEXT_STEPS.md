@@ -23,11 +23,10 @@ truth.
 Current architecture focus before API hookup:
 
 1. Keep AGENTS.md and docs/project-system/ as the project operating system.
-2. Add benchmark/failure-case schema for real web queries.
-3. Add retrieval trace contract for intent, filters, candidates, rerank reasons,
-   verifier outcome, and material-unit ids.
+2. Benchmark/failure-case schema is now in place; keep adding real cases when web acceptance finds issues.
+3. Retrieval trace contract is now in place; next wire live traces to include query intent and material-unit ids.
 4. Define how parser/chunker output generates material_mapping records.
-5. Only after those contracts are stable, connect query_intent to
+5. Only after material mapping generation is stable, connect query_intent to
    services/api-query behind a low-risk internal field.
 
 ## Catalog Architecture Follow-Up

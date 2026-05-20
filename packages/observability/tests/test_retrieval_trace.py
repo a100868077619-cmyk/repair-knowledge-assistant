@@ -18,12 +18,28 @@ class RetrievalTraceTest(unittest.TestCase):
             question="2020 BMW B48 oil capacity",
             filters={"brand": "BMW"},
             top_k=1,
+            query_intent={
+                "vehicle_intent": {"matched": True},
+                "repair_intent": {"matched": True},
+            },
+            candidate_counts={
+                "metadata_filtered": 5,
+                "sparse": 3,
+                "vector": 2,
+                "material_unit": 1,
+                "reranked": 2,
+            },
             evidence=[
                 {
                     "chunk_id": "chk_1",
+                    "document_id": "doc_1",
                     "score": 1.23,
+                    "rerank_score": 2.34,
+                    "rerank_reasons": ["metadata_match", "repair_intent_match"],
+                    "material_unit_id": "material_1",
                     "chunk_type": "fluid_spec",
                     "source_uri": "oss://bucket/raw/file.txt",
+                    "source_file": "file.txt",
                     "page_start": 1,
                     "page_end": 1,
                     "brand": "BMW",
@@ -31,6 +47,7 @@ class RetrievalTraceTest(unittest.TestCase):
                     "matched_terms": ["bmw", "b48"],
                 }
             ],
+            material_units=[{"material_unit_id": "material_1"}],
             verification={"status": "verified", "confidence": 0.9},
             duration_ms=12.3456,
         )
@@ -41,8 +58,12 @@ class RetrievalTraceTest(unittest.TestCase):
             payload = json.loads(path.read_text(encoding="utf-8").strip())
 
         self.assertEqual(payload["question"], "2020 BMW B48 oil capacity")
-        self.assertEqual(payload["retrieved_count"], 1)
-        self.assertEqual(payload["top_chunks"][0]["chunk_id"], "chk_1")
+        self.assertEqual(payload["retrieval"]["retrieved_count"], 1)
+        self.assertEqual(payload["retrieval"]["candidate_counts"]["sparse"], 3)
+        self.assertEqual(payload["retrieval"]["top_chunks"][0]["chunk_id"], "chk_1")
+        self.assertEqual(payload["retrieval"]["top_chunks"][0]["material_unit_id"], "material_1")
+        self.assertIn("repair_intent_match", payload["retrieval"]["top_chunks"][0]["rerank_reasons"])
+        self.assertEqual(payload["material_units"][0]["material_unit_id"], "material_1")
         self.assertEqual(payload["verification"]["status"], "verified")
 
 
