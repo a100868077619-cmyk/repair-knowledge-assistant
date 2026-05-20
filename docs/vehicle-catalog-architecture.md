@@ -38,10 +38,13 @@
 - `config/catalog/repair_system_tree.cn.json`：维修系统与资料类型目录。
 - `config/catalog/material_mapping.schema.json`：完整资料单元映射契约。
 - `config/catalog/material_mapping.example.json`：跨页 ECU 端子图资料单元示例。
+- `config/catalog/query_intent.schema.json`：统一查询意图契约。
+- `config/catalog/query_intent.example.json`：查询意图解析示例。
 - `scripts/build_vehicle_catalog_seed.py`：从参考 Excel/PDF 生成车型种子库。
 - `packages/catalog/catalog/vehicle_catalog.py`：目录校验与车型意图匹配工具。
 - `packages/catalog/catalog/repair_catalog.py`：维修系统和资料类型意图匹配工具。
 - `packages/catalog/catalog/material_mapping.py`：资料单元映射校验工具。
+- `packages/catalog/catalog/query_intent.py`：组合车型意图、维修意图和剩余查询词的统一解析层。
 
 ## 来源策略
 
@@ -69,6 +72,17 @@
 3. 检索先按车型候选缩小范围，资料 metadata 不完整时退回别名匹配。
 4. 排序阶段优先完整页组和明确资料单元，不再只看单页文本命中。
 5. 前端展示时输出完整资料单元的文本和原 PDF 页图。
+
+## 查询意图契约
+
+网页端或 API 收到原始问题后，不应该直接把整句丢给检索器硬猜。查询应先被解析成：
+
+- `vehicle_intent`：品牌、车系、车型候选。
+- `repair_intent`：维修系统、子系统、部件和资料类型候选。
+- `residual_query`：未被目录树消费的剩余词，例如年份、配置、特殊现象。
+- `confidence`：目录解析可信度。
+
+这个契约让 API、检索、排序、前端展示共享同一份判断，避免“前端看起来识别了车型，后端检索却把车型词当正文关键词”的错位。
 
 ## 完整资料单元
 

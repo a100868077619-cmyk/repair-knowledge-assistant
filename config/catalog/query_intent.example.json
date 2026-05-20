@@ -1,0 +1,34 @@
+{
+  "raw_query": "2018年比亚迪秦防盗系统ECU端子图",
+  "normalized_query": "2018年比亚迪秦防盗系统ECU端子图",
+  "vehicle_intent": {
+    "matched": true,
+    "best_level": "series",
+    "best": {
+      "group_id": "group.cn_aa3911e7",
+      "group_name_cn": "比亚迪集团",
+      "brand_id": "brand.byd",
+      "brand_name_cn": "比亚迪",
+      "series_id": "series.cn_aec241f9",
+      "series_name_cn": "秦",
+      "model_id": "model.plus_dm_i_3d26fd51",
+      "model_name_cn": "秦 PLUS DM-i",
+      "energy_type": "PHEV",
+      "vehicle_class": "passenger_car"
+    },
+    "hits": []
+  },
+  "repair_intent": {
+    "matched": true,
+    "system": {
+      "system_group_id": "body_electrical",
+      "system_group_name_cn": "车身电气",
+      "system_id": "anti_theft",
+      "system_name_cn": "防盗系统"
+    },
+    "material_unit_type": "ecu_terminal_reference",
+    "hits": []
+  },
+  "residual_query": "2018年",
+  "confidence": 0.9
+}

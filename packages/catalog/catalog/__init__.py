@@ -16,15 +16,21 @@ from .material_mapping import (
     MaterialMappingValidationError,
     validate_material_mapping,
 )
+from .query_intent import (
+    QueryIntent,
+    parse_query_intent,
+)
 
 __all__ = [
     "CatalogValidationError",
     "MaterialMappingValidationError",
+    "QueryIntent",
     "RepairCatalog",
     "VehicleCatalog",
     "build_alias_index",
     "load_catalog",
     "load_repair_catalog",
+    "parse_query_intent",
     "match_repair_intent",
     "match_vehicle_intent",
     "validate_catalog",
