@@ -43,6 +43,13 @@ Current architecture focus before API hookup:
     Bailian; explanation mode calls Bailian only with selected evidence;
     complex diagnosis can use multi-step retrieval plus Bailian as a higher-cost
     mode.
+13. Add the core-entity retrieval gate. The current failure case is
+    `起动型铁电池`, where weak matches such as only `电池`, `秦`, or
+    `混合动力` can return unrelated pages. Build a component/entity synonym
+    registry for battery terms first (`起动型铁电池`, `启动型铁电池`,
+    `磷酸铁锂起动电池`, `12V电池`, `低压蓄电池`, `辅助蓄电池`,
+    `高压蓄电池`, `动力电池`) and require a core-entity hit before showing
+    mechanic-facing evidence.
 
 ## Catalog Architecture Follow-Up
 
@@ -61,6 +68,7 @@ Real query cases that should become benchmarks/failure cases:
 - 比亚迪秦窗控系统
 - 窗控系统故障症状表
 - HAC-EPB 故障码 C113486
+- 起动型铁电池
 
 ## WSL PDF Runtime Command
 

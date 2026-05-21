@@ -101,6 +101,31 @@ For security-sensitive code:
   input-validation boundaries
 - keep tests or checks focused on the security-relevant behavior when feasible
 
+## Retrieval Entity Development Rule
+
+Do not fix repeated retrieval misses by only adding one-off keyword boosts. When
+a mechanic query contains a concrete repair entity, the retrieval workflow must
+make that entity explicit before returning evidence.
+
+For new retrieval behavior:
+
+1. identify the core entity in the failed query, such as a DTC, connector,
+   terminal, fuse, relay, ground point, ECU, component, battery type, fluid,
+   procedure name, or subsystem
+2. add or update the entity/synonym registry for the domain term instead of
+   relying only on loose full-text matching
+3. expand equivalent mechanic terms, for example `起动型铁电池`,
+   `启动型铁电池`, `磷酸铁锂起动电池`, `12V电池`, `低压蓄电池`,
+   and `辅助蓄电池`
+4. require a core-entity hit for queries that contain a specific entity; weak
+   matches such as only `电池`, `秦`, or `混合动力` must not be enough
+5. return an insufficient-evidence or clarification response when the core
+   entity is missing, rather than showing high-scoring but unrelated pages
+6. add the failed query as a regression case before or with the fix
+
+This rule protects mechanic-facing precision. The system should be willing to
+say "未找到精准资料" instead of confidently returning unrelated evidence.
+
 ## Context Recovery When Chat Is Full
 
 If the chat context becomes crowded, slow, or unreliable, do not keep working

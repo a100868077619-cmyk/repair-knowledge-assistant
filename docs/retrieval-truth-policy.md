@@ -61,6 +61,25 @@ fields:
 If a query specifies `BMW B48 2020`, evidence for another engine, generation, or
 year must be rejected unless the source explicitly states that it applies.
 
+## Core Entity Applicability
+
+Vehicle match alone is not enough. When a query names a concrete repair entity,
+the returned evidence must match that entity or a registered synonym.
+
+Concrete repair entities include:
+
+- fault codes and diagnostic trouble codes
+- connector, terminal, pin, fuse, relay, ground, wire color, and ECU/module IDs
+- component names such as `起动型铁电池`, `12V电池`, `低压蓄电池`,
+  `动力电池`, `高压蓄电池`, `电机控制器`, and `压缩机`
+- procedure names, symptom names, and subsystem names
+
+If the query asks for `起动型铁电池`, evidence that only mentions a broad term
+such as `电池`, `蓄电池`, `混合动力`, or the vehicle name is not sufficient by
+itself. The response should either return a page that matches the registered
+entity/synonym set or clearly report insufficient precise evidence and suggest
+nearby searchable terms.
+
 ## High-Risk Answer Types
 
 These answer types require stricter evidence and should expose uncertainty when
