@@ -1,0 +1,51 @@
+{
+  "version": "2026-05-21",
+  "entities": [
+    {
+      "entity_id": "component.low_voltage_starter_lfp_battery",
+      "entity_type": "component",
+      "canonical_name": "起动型铁电池",
+      "system_id": "traction_battery",
+      "synonyms": [
+        "起动型铁电池",
+        "启动型铁电池",
+        "起动铁电池",
+        "启动铁电池",
+        "铁电池",
+        "磷酸铁锂起动电池",
+        "磷酸铁锂启动电池",
+        "低压电池",
+        "低压蓄电池",
+        "12V电池",
+        "12V蓄电池",
+        "辅助蓄电池",
+        "辅助电池"
+      ],
+      "broad_terms": [
+        "电池",
+        "蓄电池",
+        "混合动力",
+        "起动",
+        "启动"
+      ]
+    },
+    {
+      "entity_id": "component.high_voltage_traction_battery",
+      "entity_type": "component",
+      "canonical_name": "动力电池",
+      "system_id": "traction_battery",
+      "synonyms": [
+        "动力电池",
+        "高压蓄电池",
+        "高压电池",
+        "动力蓄电池",
+        "电池包"
+      ],
+      "broad_terms": [
+        "电池",
+        "蓄电池",
+        "混合动力"
+      ]
+    }
+  ]
+}

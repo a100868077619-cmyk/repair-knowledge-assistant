@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+")
+DTC_CODE_PATTERN = re.compile(r"\b[PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?\b", re.IGNORECASE)
+DTC_FRAGMENT_PATTERN = re.compile(r"\b[A-Z0-9]{5,8}\b", re.IGNORECASE)
 TEXT_FALLBACK_FILTERS = {"model", "system", "subsystem"}
 
 DOMAIN_TERMS = (
@@ -383,6 +385,7 @@ def _rerank_score(
         + _content_unit_bonus(query_tokens, chunk)
         + _repair_phrase_bonus(query_tokens, text_tokens)
         + _body_phrase_bonus(query_tokens, chunk)
+        + _local_phrase_similarity_bonus(query, chunk, text)
         + _sparse_text_penalty(chunk),
         4,
     )
@@ -472,6 +475,48 @@ def _body_phrase_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
     return bonus
 
 
+def _local_phrase_similarity_bonus(query: str, chunk: dict[str, Any], text: str) -> float:
+    compact_query = _compact_match_text(query)
+    compact_text = _compact_match_text(text)
+    if not compact_query or not compact_text:
+        return 0.0
+
+    bonus = 0.0
+    phrases = _query_similarity_phrases(query)
+    matched_phrases = [phrase for phrase in phrases if phrase in compact_text]
+    if matched_phrases:
+        bonus += min(len(matched_phrases) * 0.8, 2.4)
+
+    section_text = _compact_match_text(str(chunk.get("section_title") or "") + " " + str(chunk.get("text") or "")[:80])
+    if matched_phrases and any(marker in section_text for marker in ("故障症状表", "可疑部位", "诊断流程")):
+        bonus += 2.2
+
+    query_has_network = any(term in compact_query for term in ("can通信", "can通讯", "can线", "can总线", "通信线", "通讯线"))
+    text_has_network = any(term in compact_text for term in ("can通信", "can通讯", "can线", "can总线", "通信线", "通讯线"))
+    if query_has_network and text_has_network:
+        bonus += 1.4
+
+    return bonus
+
+
+def _query_similarity_phrases(query: str) -> list[str]:
+    compact = _compact_match_text(query)
+    phrases: list[str] = []
+    for match in re.finditer(r"[a-z0-9]+[\u4e00-\u9fff]{2,}|[\u4e00-\u9fff]{2,}[a-z0-9]+|[\u4e00-\u9fff]{2,}", compact):
+        value = match.group(0)
+        if len(value) >= 2:
+            phrases.append(value)
+    for match in re.finditer(r"[a-z]{2,}[0-9a-z]*", compact):
+        value = match.group(0)
+        if value not in phrases:
+            phrases.append(value)
+    return sorted(set(phrases), key=len, reverse=True)
+
+
+def _compact_match_text(value: str) -> str:
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(value or "").casefold())
+
+
 def _sparse_text_penalty(chunk: dict[str, Any]) -> float:
     text = str(chunk.get("text") or "").strip()
     if not text:
@@ -508,6 +553,8 @@ def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
     entities = metadata.get("extracted_entities") or []
     query_lower = query.lower()
     bonus = 0.0
+    if _dtc_suffix_match(query, chunk):
+        bonus += 3.2
     for values, weight in (
         ("fault_codes", 0.9),
         ("fluid_values", 0.7),
@@ -515,14 +562,14 @@ def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
         ("wiring_refs", 0.7),
     ):
         for value in detected.get(values) or []:
-            if str(value).lower() in query_lower:
+            if _query_matches_detected_value(query, str(value)):
                 bonus += weight
     for entity in entities:
         if not isinstance(entity, dict):
             continue
         value = str(entity.get("normalized_value") or entity.get("value") or "")
         entity_type = str(entity.get("entity_type") or "")
-        if not value or value.lower() not in query_lower:
+        if not value or not _query_matches_detected_value(query, value):
             continue
         if entity_type == "dtc_code":
             bonus += 1.8
@@ -533,7 +580,22 @@ def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
     return bonus
 
 
+def _query_matches_detected_value(query: str, value: str) -> bool:
+    normalized_query = re.sub(r"[^A-Z0-9\u4e00-\u9fff]+", "", str(query or "").upper())
+    normalized_value = re.sub(r"[^A-Z0-9\u4e00-\u9fff]+", "", str(value or "").upper())
+    if not normalized_query or not normalized_value:
+        return False
+    if normalized_query == normalized_value:
+        return True
+    if len(normalized_value) < 3:
+        return False
+    return normalized_value in normalized_query
+
+
 def _whole_query_substring_bonus(query: str, text: str) -> float:
+    compact_query = re.sub(r"[^A-Za-z0-9]+", "", str(query or ""))
+    if compact_query and compact_query == str(query or "").strip() and len(compact_query) < 5:
+        return 0.0
     normalized_query = " ".join(_tokenize_in_order(query))
     normalized_text = " ".join(_tokenize_in_order(text))
     if normalized_query and normalized_query in normalized_text:
@@ -555,29 +617,85 @@ def _intent_bonus(query: str, chunk_type: str) -> float:
 
 
 def _exact_value_bonus(query: str, text: str) -> float:
-    query_codes = set(re.findall(r"\b[PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?\b", query, re.IGNORECASE))
-    if query_codes and query_codes & set(re.findall(r"\b[PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?\b", text, re.IGNORECASE)):
+    query_codes = set(DTC_CODE_PATTERN.findall(query))
+    if query_codes and {code.upper() for code in query_codes} & {code.upper() for code in DTC_CODE_PATTERN.findall(text)}:
         return 1.5
     return 0.0
 
 
 
 def _matches_dtc_filter(chunk: dict[str, Any], value: str) -> bool:
+    target = _normalize_dtc_fragment(value)
+    if not target:
+        return False
+    return any(_dtc_code_matches_fragment(code, target) for code in _chunk_dtc_codes(chunk))
+
+
+def _dtc_suffix_match(query: str, chunk: dict[str, Any]) -> bool:
+    fragments = _query_dtc_fragments(query)
+    if not fragments:
+        return False
+    codes = _chunk_dtc_codes(chunk)
+    return any(
+        _dtc_code_matches_fragment(code, fragment)
+        for fragment in fragments
+        for code in codes
+    )
+
+
+def _query_dtc_fragments(query: str) -> set[str]:
+    fragments: set[str] = set()
+    for value in DTC_FRAGMENT_PATTERN.findall(str(query or "").upper()):
+        normalized = _normalize_dtc_fragment(value)
+        if len(normalized) >= 5 and any(char.isdigit() for char in normalized):
+            fragments.add(normalized)
+    return fragments
+
+
+def _chunk_dtc_codes(chunk: dict[str, Any]) -> set[str]:
     metadata = chunk.get("metadata") or {}
     detected = metadata.get("detected_values") or {}
     entities = metadata.get("extracted_entities") or []
-    fault_codes = detected.get("fault_codes") or []
-    if any(str(code).lower() == value.lower() for code in fault_codes):
-        return True
+    codes: set[str] = set()
+    for value in detected.get("fault_codes") or []:
+        normalized = _normalize_dtc_code(str(value))
+        if normalized:
+            codes.add(normalized)
     for entity in entities:
         if not isinstance(entity, dict):
             continue
         if entity.get("entity_type") != "dtc_code":
             continue
-        entity_value = str(entity.get("normalized_value") or entity.get("value") or "")
-        if entity_value.lower() == value.lower():
-            return True
-    text = str(chunk.get("text") or "")
-    section_title = str(chunk.get("section_title") or "")
-    target = value.lower()
-    return target in text.lower() or target in section_title.lower()
+        normalized = _normalize_dtc_code(str(entity.get("normalized_value") or entity.get("value") or ""))
+        if normalized:
+            codes.add(normalized)
+    for field in ("text", "section_title"):
+        for value in DTC_FRAGMENT_PATTERN.findall(str(chunk.get(field) or "").upper()):
+            normalized = _normalize_dtc_code(value)
+            if normalized:
+                codes.add(normalized)
+    return codes
+
+
+def _dtc_code_matches_fragment(code: str, fragment: str) -> bool:
+    normalized_code = _normalize_dtc_code(code)
+    normalized_fragment = _normalize_dtc_fragment(fragment)
+    if not normalized_code or not normalized_fragment:
+        return False
+    if normalized_code == normalized_fragment:
+        return True
+    return len(normalized_fragment) >= 5 and normalized_code.endswith(normalized_fragment)
+
+
+def _normalize_dtc_code(value: str) -> str:
+    normalized = _normalize_dtc_fragment(value)
+    if not normalized or not DTC_CODE_PATTERN.fullmatch(normalized):
+        return ""
+    return normalized
+
+
+def _normalize_dtc_fragment(value: str) -> str:
+    normalized = re.sub(r"[^A-Z0-9]+", "", str(value or "").upper())
+    if len(normalized) > 8:
+        return ""
+    return normalized

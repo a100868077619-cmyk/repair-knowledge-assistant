@@ -232,6 +232,89 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].chunk["chunk_id"], "chk_hac_epb_c113486")
 
+    def test_retrieves_dtc_when_prefix_is_missing(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_byd_bms_b1fcd17",
+                "document_id": "doc_byd_bms",
+                "chunk_type": "fault_code",
+                "text": "故障码列表（BMS） B1FCD17 单节电压严重过高（电源电压过高故障）。",
+                "source_file": "hac-铁电池.pdf",
+                "source_uri": "oss://repair-knowledge/raw/hac-iron-battery.pdf",
+                "page_start": 5,
+                "page_end": 5,
+                "metadata": {
+                    "detected_values": {"fault_codes": ["B1FCD17"]},
+                    "extracted_entities": [
+                        {
+                            "entity_type": "dtc_code",
+                            "value": "B1FCD17",
+                            "normalized_value": "B1FCD17",
+                            "raw_text": "B1FCD17",
+                            "confidence": 0.98,
+                            "source": "regex",
+                        }
+                    ],
+                },
+            }
+        ])
+
+        for query in ("B1FCD17", "1FCD17", "FCD17"):
+            with self.subTest(query=query):
+                results = retriever.search(query)
+                self.assertEqual(len(results), 1)
+                self.assertEqual(results[0].chunk["chunk_id"], "chk_byd_bms_b1fcd17")
+
+    def test_dtc_suffix_match_rejects_too_short_fragment(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_byd_bms_b1fcd17",
+                "document_id": "doc_byd_bms",
+                "chunk_type": "fault_code",
+                "text": "故障码列表（BMS） B1FCD17 单节电压严重过高。",
+                "source_file": "hac-铁电池.pdf",
+                "source_uri": "oss://repair-knowledge/raw/hac-iron-battery.pdf",
+                "page_start": 5,
+                "page_end": 5,
+                "metadata": {"detected_values": {"fault_codes": ["B1FCD17"]}},
+            }
+        ])
+
+        results = retriever.search("D17")
+
+        self.assertEqual(results, [])
+
+    def test_short_dtc_fragment_does_not_match_single_pin_number(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_pin_one",
+                "document_id": "doc_wiring",
+                "chunk_type": "wiring",
+                "text": "ECU 端子 1 此图片为线束端。",
+                "source_file": "wiring.pdf",
+                "source_uri": "oss://repair-knowledge/raw/wiring.pdf",
+                "page_start": 11,
+                "page_end": 11,
+                "metadata": {
+                    "detected_values": {"wiring_refs": ["1"]},
+                    "extracted_entities": [
+                        {
+                            "entity_type": "pin_id",
+                            "value": "1",
+                            "normalized_value": "1",
+                            "raw_text": "1",
+                            "confidence": 0.9,
+                            "source": "regex",
+                        }
+                    ],
+                },
+            }
+        ])
+
+        results = retriever.search("D17")
+
+        self.assertEqual(results, [])
+
     def test_retrieves_wiring_entity_exact_match(self) -> None:
         retriever = LocalRetriever([
             {
@@ -411,6 +494,53 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertIn("ECU \u7aef\u5b50", top["text"])
         self.assertIn("G2R-28", top["text"])
         self.assertIn("T03-4", top["text"])
+
+    def test_local_phrase_similarity_prefers_symptom_table_for_can_communication(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_antitheft_terminal",
+                "document_id": "doc_byd_qin_antitheft",
+                "chunk_type": "system_diagram",
+                "text": (
+                    "秦乘用车维修手册 ECU 端子 "
+                    "G2R-9 V CAN_L 始终 约 2.5V "
+                    "G2R-8 P CAN_H 始终 约 2.5V"
+                ),
+                "source_file": "ha-16-防盗系统.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/qin/antitheft.pdf",
+                "page_start": 11,
+                "page_end": 12,
+                "section_title": "ECU 端子",
+                "brand": "比亚迪",
+                "model": "秦",
+                "system": "防盗系统",
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_antitheft_symptom_table",
+                "document_id": "doc_byd_qin_antitheft",
+                "chunk_type": "text",
+                "text": (
+                    "故障症状表 症状 可疑部位 参考页 "
+                    "无法进入防盗设定状态 BCM 电源 门锁信号 BCM CAN 通信线 "
+                    "防盗系统报警时，报警器不响 报警器 BCM MCU CAN 通信线 线束或连接器"
+                ),
+                "source_file": "ha-16-防盗系统.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/qin/antitheft.pdf",
+                "page_start": 10,
+                "page_end": 10,
+                "section_title": "故障症状表",
+                "brand": "比亚迪",
+                "model": "秦",
+                "system": "防盗系统",
+                "metadata": {"detected_values": {}},
+            },
+        ])
+
+        results = retriever.search("秦防盗CAN通信", top_k=2)
+
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_antitheft_symptom_table")
+        self.assertEqual(results[0].chunk["page_start"], 10)
 
 
     def test_hybrid_rerank_prefers_specific_torque_chunk_over_broader_procedure(self) -> None:
