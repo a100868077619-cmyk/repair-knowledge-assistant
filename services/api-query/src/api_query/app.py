@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -19,17 +21,30 @@ from retriever import LocalRetriever
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "packages" / "verification"))
 sys.path.insert(0, str(ROOT / "packages" / "observability"))
+sys.path.insert(0, str(ROOT / "packages" / "catalog"))
+
+from catalog import load_catalog, load_repair_catalog, parse_query_intent
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 SUPPORTED_UPLOAD_SUFFIXES = {".txt", ".pdf"}
 DEFAULT_UPLOAD_TIMEOUT_SECONDS = 180
+VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.nev.seed.json"
+REPAIR_CATALOG_PATH = ROOT / "config" / "catalog" / "repair_system_tree.cn.json"
+DOCUMENT_REGISTRY_PATH = ROOT / "data" / "registry" / "document_registry.jsonl"
+OSS_CATALOG_CACHE_DIR = ROOT / "data" / "catalog-cache"
 
 
 def create_handler(chunks_path: Path):
     from observability import build_query_trace, write_query_trace
     from verification import verify_evidence
 
-    retriever_holder = {"retriever": LocalRetriever.from_jsonl(chunks_path)}
+    material_mappings_path = _material_mappings_path_for_chunks(chunks_path)
+    document_registry = _load_document_registry(_document_registry_path())
+    retriever_holder = {
+        "retriever": _load_retriever_with_registry(chunks_path, document_registry),
+        "material_index": _load_material_mapping_index(material_mappings_path),
+        "document_registry": document_registry,
+    }
     root = chunks_path.resolve().parents[2] if "data" in chunks_path.parts else Path.cwd()
 
     class QueryHandler(BaseHTTPRequestHandler):
@@ -60,11 +75,45 @@ def create_handler(chunks_path: Path):
                     self._send_json(
                         HTTPStatus.INTERNAL_SERVER_ERROR,
                         {"error": f"List tasks failed: {exc}"},
+                )
+                return
+
+            if parsed.path == "/catalog/vehicles":
+                try:
+                    self._send_json(HTTPStatus.OK, _vehicle_catalog_summary())
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load vehicle catalog failed: {exc}"},
+                    )
+                return
+
+            if parsed.path == "/catalog/source-status":
+                try:
+                    self._send_json(HTTPStatus.OK, _catalog_source_status())
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load catalog source status failed: {exc}"},
+                    )
+                return
+
+            if parsed.path == "/catalog/upload-schema":
+                try:
+                    self._send_json(HTTPStatus.OK, _upload_schema())
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load upload schema failed: {exc}"},
                     )
                 return
 
             if parsed.path.startswith("/page-images/"):
                 self._serve_page_image(parsed.path, root)
+                return
+
+            if parsed.path.startswith("/manuals/"):
+                self._serve_manual(parsed.path, root)
                 return
 
             if parsed.path.startswith("/tasks/"):
@@ -100,6 +149,14 @@ def create_handler(chunks_path: Path):
                 self._handle_upload()
                 return
 
+            if parsed.path == "/upload/preview":
+                self._handle_upload_preview()
+                return
+
+            if parsed.path == "/catalog/vehicles/match":
+                self._handle_vehicle_match()
+                return
+
             if parsed.path != "/query":
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 return
@@ -115,12 +172,52 @@ def create_handler(chunks_path: Path):
                     )
                     return
 
+                expanded_question = _expand_query_terms(question)
+                query_intent = _parse_query_intent_for_api(expanded_question)
+                suggested_filters = _suggest_filters_from_query_intent(query_intent)
                 filters = _clean_filters(payload.get("filters", {}))
+                if bool(payload.get("auto_override_filters")):
+                    filters = _merge_filters_with_suggested(
+                        filters,
+                        suggested_filters,
+                        query_intent,
+                    )
                 top_k = int(payload.get("top_k", 5))
-                results = retriever_holder["retriever"].search(question, filters=filters, top_k=top_k)
+                results = retriever_holder["retriever"].search(expanded_question, filters=filters, top_k=top_k)
+                effective_filters = filters
+                relaxed_from_filters: dict[str, str] | None = None
+                if not results and filters and bool(payload.get("auto_relax_filters", True)):
+                    relaxed_filters = _relaxed_filters_for_empty_results(filters, query_intent)
+                    if relaxed_filters != filters:
+                        relaxed_results = retriever_holder["retriever"].search(
+                            expanded_question,
+                            filters=relaxed_filters,
+                            top_k=top_k,
+                        )
+                        if relaxed_results:
+                            results = relaxed_results
+                            effective_filters = relaxed_filters
+                            relaxed_from_filters = filters
+                if not results and bool(payload.get("auto_relax_filters", True)):
+                    fallback_results = retriever_holder["retriever"].search(question, filters={}, top_k=top_k)
+                    if fallback_results:
+                        results = fallback_results
+                        relaxed_from_filters = effective_filters
+                        effective_filters = {}
                 evidence = [
-                    _attach_page_images(result.to_dict(), root)
+                    _attach_material_mapping(
+                        _attach_document_registry(
+                            _attach_page_images(result.to_dict(), root),
+                            retriever_holder["document_registry"],
+                        ),
+                        retriever_holder["material_index"],
+                    )
                     for result in results
+                ]
+                material_units = _material_units_for_evidence(evidence, retriever_holder["material_index"])
+                material_units = [
+                    _attach_document_to_material_unit(unit, retriever_holder["document_registry"])
+                    for unit in material_units
                 ]
                 verification = verify_evidence(
                     evidence,
@@ -135,16 +232,23 @@ def create_handler(chunks_path: Path):
                     evidence=evidence,
                     verification=verification_payload,
                     duration_ms=(time.perf_counter() - started_at) * 1000,
+                    query_intent=query_intent,
+                    material_units=material_units,
                 )
                 _write_query_trace(trace, write_query_trace)
                 self._send_json(
                     HTTPStatus.OK,
                     {
                         "question": question,
-                        "filters": filters,
+                        "filters": effective_filters,
+                        "relaxed_from_filters": relaxed_from_filters,
+                        "query_intent": query_intent,
+                        "suggested_filters": suggested_filters,
+                        "query_clarification": _query_clarification_hint(query_intent, evidence),
                         "answer_mode": "evidence_only",
                         "trace_id": trace["trace_id"],
                         "verification": verification_payload,
+                        "material_units": material_units,
                         "evidence": evidence,
                     },
                 )
@@ -170,7 +274,8 @@ def create_handler(chunks_path: Path):
                     self.rfile.read(int(self.headers.get("Content-Length", "0"))),
                     content_type,
                 )
-                object_key = _build_upload_object_key(upload["filename"])
+                declared_metadata = _clean_upload_metadata(upload.get("fields", {}))
+                object_key = _build_upload_object_key(upload["filename"], declared_metadata)
                 temp_dir = _upload_temp_dir()
                 local_path = temp_dir / upload["filename"]
                 try:
@@ -188,6 +293,11 @@ def create_handler(chunks_path: Path):
                         "filename": upload["filename"],
                         "object_key": object_key,
                         "source_uri": f"oss://repair-knowledge-dev/{object_key}",
+                        "document_registry": _upsert_upload_registry_record(
+                            filename=upload["filename"],
+                            object_key=object_key,
+                            metadata=declared_metadata,
+                        ),
                         "next": "FC will create an ingest report under reports/ingest-tasks/.",
                     },
                 )
@@ -204,19 +314,73 @@ def create_handler(chunks_path: Path):
         def _handle_sync(self) -> None:
             try:
                 _sync_cloud_chunks(chunks_path)
-                retriever_holder["retriever"] = LocalRetriever.from_jsonl(chunks_path)
+                retriever_holder["document_registry"] = _load_document_registry(_document_registry_path())
+                retriever_holder["retriever"] = _load_retriever_with_registry(
+                    chunks_path,
+                    retriever_holder["document_registry"],
+                )
+                retriever_holder["material_index"] = _load_material_mapping_index(material_mappings_path)
                 self._send_json(
                     HTTPStatus.OK,
                     {
                         "status": "synced",
                         "chunks_path": str(chunks_path),
                         "chunk_count": len(retriever_holder["retriever"].chunks),
+                        "material_mappings_path": str(material_mappings_path),
+                        "material_unit_count": len(retriever_holder["material_index"]["by_unit_id"]),
                     },
                 )
             except Exception as exc:
                 self._send_json(
                     HTTPStatus.INTERNAL_SERVER_ERROR,
                     {"error": f"Sync failed: {exc}"},
+                )
+
+        def _handle_upload_preview(self) -> None:
+            try:
+                payload = self._read_json()
+                filename = str(payload.get("filename", "")).strip()
+                if not filename:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Field 'filename' is required."})
+                    return
+                metadata = _clean_upload_metadata(payload.get("metadata", {}))
+                safe_name = "".join(char if char.isalnum() or char in ".-_" else "-" for char in Path(filename).name)
+                prefix = _upload_prefix_for_metadata(metadata)
+                object_key = _build_upload_object_key(safe_name, metadata)
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "filename": safe_name,
+                        "prefix": prefix,
+                        "preview_object_key": f"{prefix.rstrip('/')}/{Path(object_key).name}",
+                        "object_key_pattern": object_key,
+                    },
+                )
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": f"Upload preview failed: {exc}"},
+                )
+
+        def _handle_vehicle_match(self) -> None:
+            try:
+                payload = self._read_json()
+                query = str(payload.get("query", "")).strip()
+                if not query:
+                    self._send_json(
+                        HTTPStatus.BAD_REQUEST,
+                        {"error": "Field 'query' is required."},
+                    )
+                    return
+                self._send_json(HTTPStatus.OK, _match_vehicle_catalog(query))
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": f"Vehicle catalog match failed: {exc}"},
                 )
 
         def _handle_parse_latest(self) -> None:
@@ -254,6 +418,21 @@ def create_handler(chunks_path: Path):
             body = image_path.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _serve_manual(self, request_path: str, root: Path) -> None:
+            source_file = unquote(request_path.removeprefix("/manuals/")).strip()
+            source_path = _find_local_source_pdf(root, source_file)
+            if source_path is None:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Manual PDF not found in local cache."})
+                return
+
+            body = source_path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/pdf")
             self.send_header("Content-Length", str(len(body)))
             self._send_cors_headers()
             self.end_headers()
@@ -297,11 +476,529 @@ def _write_query_trace(trace: dict[str, Any], writer) -> None:
         return
 
 
+def _material_mappings_path_for_chunks(chunks_path: Path) -> Path:
+    configured = os.environ.get("MATERIAL_MAPPINGS_PATH")
+    if configured:
+        return Path(configured)
+    return chunks_path.with_name("combined_material_mappings.jsonl")
+
+
+def _document_registry_path() -> Path:
+    configured = os.environ.get("DOCUMENT_REGISTRY_PATH")
+    if configured:
+        return Path(configured)
+    return DOCUMENT_REGISTRY_PATH
+
+
+def _load_material_mapping_index(path: Path) -> dict[str, dict[str, Any]]:
+    by_chunk_id: dict[str, dict[str, Any]] = {}
+    by_unit_id: dict[str, dict[str, Any]] = {}
+    if not path.exists():
+        return {"by_chunk_id": by_chunk_id, "by_unit_id": by_unit_id}
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        mapping = json.loads(line)
+        material_unit_id = str(mapping.get("material_unit_id") or "")
+        if not material_unit_id:
+            raise ValueError(f"Material mapping missing material_unit_id in {path}")
+        by_unit_id[material_unit_id] = mapping
+        for ref in mapping.get("content_refs", []):
+            chunk_id = str((ref or {}).get("chunk_id") or "")
+            if chunk_id:
+                by_chunk_id[chunk_id] = mapping
+    return {"by_chunk_id": by_chunk_id, "by_unit_id": by_unit_id}
+
+
+def _load_document_registry(path: Path) -> dict[str, dict[str, Any]]:
+    by_source_uri: dict[str, dict[str, Any]] = {}
+    by_document_id: dict[str, dict[str, Any]] = {}
+    if not path.exists():
+        return {"by_source_uri": by_source_uri, "by_document_id": by_document_id}
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        document_id = str(record.get("document_id") or "")
+        for key in ("source_uri", "original_source_uri", "canonical_source_uri", "manual_link"):
+            value = str(record.get(key) or "")
+            if value:
+                by_source_uri[value] = record
+        if document_id:
+            by_document_id[document_id] = record
+    return {"by_source_uri": by_source_uri, "by_document_id": by_document_id}
+
+
+def _load_retriever_with_registry(
+    chunks_path: Path,
+    registry: dict[str, dict[str, Any]],
+) -> LocalRetriever:
+    retriever = LocalRetriever.from_jsonl(chunks_path)
+    retriever.chunks = [
+        _apply_registry_to_chunk(chunk, registry)
+        for chunk in retriever.chunks
+    ]
+    return retriever
+
+
+def _apply_registry_to_chunk(
+    chunk: dict[str, Any],
+    registry: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    chunk = _apply_raw_path_metadata(chunk)
+    record = _find_document_registry_record(chunk, registry)
+    if not record:
+        return chunk
+    enriched = dict(chunk)
+    for field in ("brand", "model", "year", "system", "doc_type"):
+        value = record.get(field)
+        if value:
+            enriched[field] = value
+    metadata = dict(enriched.get("metadata") or {})
+    metadata["document_registry"] = {
+        "document_id": record.get("document_id"),
+        "review_status": record.get("review_status"),
+        "classification_source": record.get("classification_source"),
+    }
+    enriched["metadata"] = metadata
+    return enriched
+
+
+def _apply_raw_path_metadata(chunk: dict[str, Any]) -> dict[str, Any]:
+    metadata = _metadata_from_source_uri(str(chunk.get("source_uri") or ""))
+    if not metadata:
+        return chunk
+    enriched = dict(chunk)
+    for field in ("brand", "model", "system", "doc_type"):
+        value = metadata.get(field)
+        if value:
+            enriched[field] = value
+    chunk_metadata = dict(enriched.get("metadata") or {})
+    chunk_metadata["path_metadata"] = metadata
+    enriched["metadata"] = chunk_metadata
+    return enriched
+
+
+def _metadata_from_source_uri(source_uri: str) -> dict[str, str]:
+    parsed = urlparse(source_uri)
+    if parsed.scheme == "oss":
+        path = parsed.path.lstrip("/")
+    else:
+        path = source_uri
+    parts = [unquote(part) for part in path.split("/") if part]
+    if len(parts) < 5 or parts[0] != "raw" or parts[1] == "inbox":
+        return {}
+    metadata: dict[str, str] = {}
+    for field_name, value in zip(("brand", "model", "system", "doc_type"), parts[1:5]):
+        if value:
+            metadata[field_name] = value
+    return metadata
+
+
+def _attach_document_registry(
+    evidence: dict[str, Any],
+    registry: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    record = _find_document_registry_record(evidence, registry)
+    if not record:
+        return evidence
+    enriched = dict(evidence)
+    enriched["document"] = _document_registry_summary(record)
+    return enriched
+
+
+def _find_document_registry_record(
+    evidence: dict[str, Any],
+    registry: dict[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    source_index = registry.get("by_source_uri") or {}
+    document_index = registry.get("by_document_id") or {}
+    for key in ("source_uri",):
+        value = str(evidence.get(key) or "")
+        if value and value in source_index:
+            return source_index[value]
+    document_id = str(evidence.get("document_id") or "")
+    if document_id and document_id in document_index:
+        return document_index[document_id]
+    return None
+
+
+def _document_registry_summary(record: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "document_id": record.get("document_id"),
+        "title": record.get("title"),
+        "source_file": record.get("source_file"),
+        "brand": record.get("brand"),
+        "brand_slug": record.get("brand_slug"),
+        "model": record.get("model"),
+        "model_slug": record.get("model_slug"),
+        "year": record.get("year"),
+        "system": record.get("system"),
+        "system_label": record.get("system_label"),
+        "doc_type": record.get("doc_type"),
+        "doc_type_label": record.get("doc_type_label"),
+        "version": record.get("version"),
+        "review_status": record.get("review_status"),
+        "manual_link": record.get("manual_link") or record.get("canonical_source_uri") or record.get("source_uri"),
+        "canonical_source_uri": record.get("canonical_source_uri"),
+        "original_source_uri": record.get("original_source_uri"),
+    }
+
+
+def _attach_material_mapping(
+    evidence: dict[str, Any],
+    material_index: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    mapping = material_index["by_chunk_id"].get(str(evidence.get("chunk_id") or ""))
+    if not mapping:
+        return evidence
+    enriched = dict(evidence)
+    enriched["material_unit_id"] = mapping["material_unit_id"]
+    enriched["material_unit"] = _material_unit_summary(mapping)
+    return enriched
+
+
+def _material_units_for_evidence(
+    evidence: list[dict[str, Any]],
+    material_index: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    units: list[dict[str, Any]] = []
+    for item in evidence:
+        material_unit_id = item.get("material_unit_id")
+        if not material_unit_id or material_unit_id in seen:
+            continue
+        mapping = material_index["by_unit_id"].get(str(material_unit_id))
+        if not mapping:
+            continue
+        seen.add(str(material_unit_id))
+        units.append(_material_unit_summary(mapping))
+    return units
+
+
+def _material_unit_summary(mapping: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "material_unit_id": mapping.get("material_unit_id"),
+        "source_document_id": mapping.get("source_document_id"),
+        "source_file": mapping.get("source_file"),
+        "source_uri": mapping.get("source_uri"),
+        "document": _document_registry_summary(mapping["document"]) if isinstance(mapping.get("document"), dict) else None,
+        "page_start": mapping.get("page_start"),
+        "page_end": mapping.get("page_end"),
+        "section_title": mapping.get("section_title"),
+        "vehicle_refs": mapping.get("vehicle_refs", []),
+        "repair_refs": mapping.get("repair_refs", []),
+        "content_refs": mapping.get("content_refs", []),
+        "completeness": mapping.get("completeness", {}),
+        "provenance": mapping.get("provenance", {}),
+    }
+
+
+def _attach_document_to_material_unit(
+    unit: dict[str, Any],
+    registry: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    record = _find_document_registry_record(
+        {
+            "document_id": unit.get("source_document_id"),
+            "source_uri": unit.get("source_uri"),
+        },
+        registry,
+    )
+    if not record:
+        return unit
+    enriched = dict(unit)
+    enriched["document"] = _document_registry_summary(record)
+    return enriched
+
+
+def _load_vehicle_catalog():
+    return load_catalog(_catalog_path_from_oss_or_local("vehicle_catalog.cn.nev.seed.json", VEHICLE_CATALOG_PATH))
+
+
+def _load_repair_catalog():
+    return load_repair_catalog(_catalog_path_from_oss_or_local("repair_system_tree.cn.json", REPAIR_CATALOG_PATH))
+
+
+def _catalog_path_from_oss_or_local(filename: str, fallback_path: Path) -> Path:
+    bucket = os.environ.get("OSS_CATALOG_BUCKET", os.environ.get("OSS_BUCKET", "repair-knowledge-dev")).strip()
+    prefix = os.environ.get("OSS_CATALOG_PREFIX", "catalog").strip().strip("/")
+    region = os.environ.get("ALIYUN_REGION", "cn-beijing").strip() or "cn-beijing"
+    cli = _aliyun_cli_path()
+    if not bucket:
+        return fallback_path
+
+    cache_dir = Path(os.environ.get("OSS_CATALOG_CACHE_DIR") or OSS_CATALOG_CACHE_DIR)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    target = cache_dir / filename
+    source_uri = f"oss://{bucket}/{prefix}/{filename}" if prefix else f"oss://{bucket}/{filename}"
+    command = [
+        cli,
+        "oss",
+        "cp",
+        source_uri,
+        str(target),
+        "--region",
+        region,
+        "--force",
+    ]
+    try:
+        completed = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return fallback_path
+    if completed.returncode != 0 or not target.exists():
+        return fallback_path
+    return target
+
+
+def _catalog_source_status() -> dict[str, Any]:
+    vehicle_path = _catalog_path_from_oss_or_local("vehicle_catalog.cn.nev.seed.json", VEHICLE_CATALOG_PATH)
+    repair_path = _catalog_path_from_oss_or_local("repair_system_tree.cn.json", REPAIR_CATALOG_PATH)
+    return {
+        "vehicle_catalog": {
+            "source": "oss_cache" if vehicle_path != VEHICLE_CATALOG_PATH else "local_fallback",
+            "path": str(vehicle_path),
+        },
+        "repair_catalog": {
+            "source": "oss_cache" if repair_path != REPAIR_CATALOG_PATH else "local_fallback",
+            "path": str(repair_path),
+        },
+    }
+
+
+def _parse_query_intent_for_api(question: str) -> dict[str, Any]:
+    vehicle_catalog = _load_vehicle_catalog()
+    repair_catalog = _load_repair_catalog()
+    return parse_query_intent(
+        question,
+        vehicle_catalog=vehicle_catalog.data,
+        repair_catalog=repair_catalog.data,
+    ).to_dict()
+
+
+def _expand_query_terms(question: str) -> str:
+    text = str(question or "").strip()
+    if not text:
+        return text
+    aliases = {
+        "混合动力": "混合动力 PHEV DM-i 插电混动",
+        "插混": "插电混动 PHEV DM-i",
+        "多媒体": "多媒体 中控 信息娱乐 IVI 车机",
+        "中控": "中控 多媒体 信息娱乐 IVI 车机",
+    }
+    expanded = text
+    for key, value in aliases.items():
+        if key in expanded and value not in expanded:
+            expanded = f"{expanded} {value}"
+    return expanded
+
+
+def _suggest_filters_from_query_intent(query_intent: dict[str, Any]) -> dict[str, str]:
+    suggestions: dict[str, str] = {}
+    vehicle = query_intent.get("vehicle_intent") or {}
+    best_vehicle = vehicle.get("best") or {}
+    if vehicle.get("matched") and best_vehicle:
+        if best_vehicle.get("brand_name_cn"):
+            suggestions["brand"] = str(best_vehicle["brand_name_cn"])
+        if best_vehicle.get("series_name_cn"):
+            suggestions["model"] = str(best_vehicle["series_name_cn"])
+
+    repair = query_intent.get("repair_intent") or {}
+    system = repair.get("system") or {}
+    if system.get("system_id"):
+        suggestions["system"] = str(system["system_id"])
+
+    return suggestions
+
+
+def _merge_filters_with_suggested(
+    filters: dict[str, str],
+    suggested_filters: dict[str, str],
+    query_intent: dict[str, Any] | None = None,
+) -> dict[str, str]:
+    merged = dict(filters or {})
+    for key in ("brand", "system"):
+        current = str(merged.get(key) or "").strip()
+        suggested = str((suggested_filters or {}).get(key) or "").strip()
+        if current and suggested and current != suggested:
+            merged[key] = suggested
+
+    vehicle = (query_intent or {}).get("vehicle_intent") or {}
+    best = vehicle.get("best") or {}
+    if vehicle.get("matched"):
+        brand_name = str(best.get("brand_name_cn") or "").strip()
+        if brand_name and not str(merged.get("brand") or "").strip():
+            merged["brand"] = brand_name
+    return merged
+
+
+def _relaxed_filters_for_empty_results(
+    filters: dict[str, str],
+    query_intent: dict[str, Any] | None = None,
+) -> dict[str, str]:
+    relaxed = dict(filters or {})
+    vehicle = (query_intent or {}).get("vehicle_intent") or {}
+    if vehicle.get("matched") and relaxed.get("brand"):
+        return {"brand": relaxed["brand"]}
+    return {}
+
+
+def _vehicle_catalog_summary() -> dict[str, Any]:
+    catalog = _load_vehicle_catalog()
+    group_count = 0
+    brand_count = 0
+    series_count = 0
+    model_count = 0
+    for group in catalog.data.get("groups", []):
+        group_count += 1
+        for brand in group.get("brands", []):
+            brand_count += 1
+            for series in brand.get("series", []):
+                series_count += 1
+                model_count += len(series.get("models", []))
+
+    return {
+        "market": catalog.data.get("market"),
+        "scope": catalog.data.get("scope"),
+        "path": str(catalog.path),
+        "counts": {
+            "groups": group_count,
+            "brands": brand_count,
+            "series": series_count,
+            "models": model_count,
+        },
+        "energy_types": catalog.data.get("energy_types", []),
+    }
+
+
+def _upload_schema() -> dict[str, Any]:
+    vehicle_catalog = _load_vehicle_catalog().data
+    repair_catalog = _load_repair_catalog().data
+    brands: list[dict[str, Any]] = []
+    models: list[dict[str, Any]] = []
+    seen_models: set[tuple[str, str]] = set()
+
+    for group in vehicle_catalog.get("groups", []):
+        for brand in group.get("brands", []):
+            brand_name = str(brand.get("name_cn") or "").strip()
+            brand_id = str(brand.get("brand_id") or "").strip()
+            if not brand_name:
+                continue
+            brands.append(
+                {
+                    "label": brand_name,
+                    "value": brand_name,
+                    "slug": _slug(brand_id or brand_name),
+                }
+            )
+            for series in brand.get("series", []):
+                series_name = str(series.get("name_cn") or "").strip()
+                series_id = str(series.get("series_id") or "").strip()
+                if not series_name:
+                    continue
+                model_key = (brand_name, series_name)
+                if model_key in seen_models:
+                    continue
+                seen_models.add(model_key)
+                models.append(
+                    {
+                        "label": series_name,
+                        "value": series_name,
+                        "slug": _slug(series_id or series_name),
+                        "brand": brand_name,
+                        "brand_slug": _slug(brand_id or brand_name),
+                    }
+                )
+
+    systems: list[dict[str, Any]] = []
+    for group in repair_catalog.get("system_groups", []):
+        for system in group.get("systems", []):
+            system_id = str(system.get("system_id") or "").strip()
+            system_name = str(system.get("name_cn") or "").strip()
+            if not system_id:
+                continue
+            systems.append(
+                {
+                    "label": system_name or system_id,
+                    "value": system_id,
+                    "slug": _slug(system_id),
+                }
+            )
+
+    doc_types: list[dict[str, Any]] = []
+    for unit in repair_catalog.get("material_unit_types", []):
+        code = str(unit.get("code") or "").strip()
+        name_cn = str(unit.get("name_cn") or "").strip()
+        if not code:
+            continue
+        doc_types.append(
+            {
+                "label": name_cn or code,
+                "value": code,
+                "slug": _slug(code),
+            }
+        )
+
+    years = [str(year) for year in range(2026, 2009, -1)]
+    return {
+        "brands": sorted(brands, key=lambda item: item["label"]),
+        "models": sorted(models, key=lambda item: (item["brand"], item["label"])),
+        "years": years,
+        "systems": sorted(systems, key=lambda item: item["label"]),
+        "doc_types": sorted(doc_types, key=lambda item: item["label"]),
+        "defaults": {
+            "brand": "",
+            "model": "",
+            "year": "",
+            "system": "",
+            "doc_type": "",
+        },
+    }
+
+
+def _match_vehicle_catalog(query: str) -> dict[str, Any]:
+    catalog = _load_vehicle_catalog()
+    result = catalog.match(query)
+    best = result.get("best") or {}
+    filters = {}
+    if best:
+        filters = {
+            "brand": best.get("brand_name_cn", ""),
+            "model": best.get("series_name_cn", ""),
+        }
+    return {
+        "query": query,
+        "catalog": {
+            "market": catalog.data.get("market"),
+            "scope": catalog.data.get("scope"),
+            "path": str(catalog.path),
+        },
+        "vehicle_intent": result,
+        "suggested_filters": {key: value for key, value in filters.items() if value},
+    }
+
+
 def _attach_page_images(evidence: dict[str, Any], root: Path) -> dict[str, Any]:
     page_images = _page_images_for_evidence(evidence, root)
     if page_images:
         evidence = dict(evidence)
         evidence["page_images"] = page_images
+    else:
+        block_reason = _pdf_page_preview_block_reason(evidence, root)
+        if not block_reason:
+            return evidence
+        evidence = dict(evidence)
+        evidence["page_image_notice"] = block_reason
     return evidence
 
 
@@ -321,6 +1018,10 @@ def _page_images_for_evidence(evidence: dict[str, Any], root: Path) -> list[dict
     if source_path is None:
         return []
 
+    block_reason = _pdf_page_preview_block_reason(evidence, root, source_path)
+    if block_reason:
+        return []
+
     source_key = str(evidence.get("source_uri") or source_path.as_posix())
     cache_key = _page_image_cache_key(source_file, source_key)
     image_dir = root / "data" / "page-images" / cache_key
@@ -338,24 +1039,131 @@ def _page_images_for_evidence(evidence: dict[str, Any], root: Path) -> list[dict
     return images
 
 
+def _pdf_page_preview_block_reason(
+    evidence: dict[str, Any],
+    root: Path,
+    source_path: Path | None = None,
+) -> str:
+    source_file = str(evidence.get("source_file") or "")
+    if not source_file.lower().endswith(".pdf"):
+        return ""
+
+    page_start = _safe_int(evidence.get("page_start"))
+    if page_start is None:
+        return ""
+
+    if source_path is None:
+        source_path = _find_local_source_pdf(root, source_file)
+    if source_path is None:
+        return ""
+
+    if _pdf_page_has_cjk_text(source_path, page_start) and not _has_cjk_render_font():
+        return "当前 WSL 环境缺少中文 PDF 渲染字体，页图预览可能显示方框；请先打开整本手册查看原文。"
+    return ""
+
+
+def _pdf_page_has_cjk_text(source_path: Path, page_number: int) -> bool:
+    command = [
+        "pdftotext",
+        "-f",
+        str(page_number),
+        "-l",
+        str(page_number),
+        str(source_path),
+        "-",
+    ]
+    try:
+        completed = subprocess.run(command, check=False, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if completed.returncode != 0:
+        return False
+    return bool(re.search(r"[\u4e00-\u9fff]", completed.stdout))
+
+
+def _has_cjk_render_font() -> bool:
+    candidates = (
+        "Noto Sans CJK SC",
+        "Noto Serif CJK SC",
+        "WenQuanYi Micro Hei",
+        "Source Han Sans SC",
+        "SimSun",
+    )
+    for font_name in candidates:
+        try:
+            completed = subprocess.run(
+                ["fc-match", font_name],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if completed.returncode == 0:
+            output = completed.stdout.casefold()
+            if any(marker in output for marker in ("noto", "wenquanyi", "sourcehan", "simsun")):
+                return True
+    return False
+
+
 def _find_local_source_pdf(root: Path, source_file: str) -> Path | None:
     safe_name = Path(source_file).name
-    for directory in (
+    directories = (
         root / "data" / "web-parse-latest",
         root / "data" / "cloud-parse-worker",
         root / "data" / "pdf-smoke",
         root / "data" / "acceptance",
+    )
+    for directory in (
+        *directories,
     ):
         candidate = directory / safe_name
         if candidate.is_file():
             return candidate
+
+    fuzzy_match = _find_local_source_pdf_by_title(safe_name, directories)
+    if fuzzy_match:
+        return fuzzy_match
 
     data_dir = root / "data"
     if data_dir.is_dir():
         for candidate in data_dir.rglob(safe_name):
             if candidate.is_file() and candidate.suffix.lower() == ".pdf":
                 return candidate
+        fuzzy_match = _find_local_source_pdf_by_title(safe_name, (data_dir,))
+        if fuzzy_match:
+            return fuzzy_match
     return None
+
+
+def _find_local_source_pdf_by_title(source_file: str, directories: tuple[Path, ...]) -> Path | None:
+    requested = _manual_title_key(Path(source_file).stem)
+    if not requested:
+        return None
+    candidates: list[Path] = []
+    for directory in directories:
+        if not directory.is_dir():
+            continue
+        candidates.extend(path for path in directory.rglob("*.pdf") if path.is_file())
+
+    scored: list[tuple[int, Path]] = []
+    for candidate in candidates:
+        key = _manual_title_key(candidate.stem)
+        if not key:
+            continue
+        if requested in key or key in requested:
+            scored.append((abs(len(key) - len(requested)), candidate))
+    if not scored:
+        return None
+    return sorted(scored, key=lambda item: item[0])[0][1]
+
+
+def _manual_title_key(value: str) -> str:
+    text = re.sub(r"20\d{10,14}", "", str(value).casefold())
+    text = re.sub(r"[0-9a-f]{8}", "", text)
+    text = re.sub(r"最新|latest", "", text)
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", text)
 
 
 def _ensure_page_image(source_path: Path, image_path: Path, page_number: int) -> bool:
@@ -415,8 +1223,17 @@ def _parse_multipart_upload(body: bytes, content_type: str) -> dict[str, Any]:
     boundary = content_type.split(boundary_marker, 1)[1].strip().strip('"')
     delimiter = f"--{boundary}".encode("utf-8")
 
+    fields: dict[str, str] = {}
+    file_payload: dict[str, Any] | None = None
     for part in body.split(delimiter):
         if b'Content-Disposition:' not in part or b'name="file"' not in part:
+            if b'Content-Disposition:' in part and b"\r\n\r\n" in part:
+                headers, content = part.split(b"\r\n\r\n", 1)
+                content = content.rsplit(b"\r\n", 1)[0]
+                disposition = headers.decode("utf-8", errors="ignore")
+                field_name = _extract_field_name(disposition)
+                if field_name:
+                    fields[field_name] = content.decode("utf-8", errors="ignore").strip()
             continue
         headers, content = part.split(b"\r\n\r\n", 1)
         content = content.rsplit(b"\r\n", 1)[0]
@@ -434,7 +1251,11 @@ def _parse_multipart_upload(body: bytes, content_type: str) -> dict[str, Any]:
             raise ValueError("The selected .pdf file does not look like a valid PDF.")
         if len(content) > MAX_UPLOAD_BYTES:
             raise ValueError("File is too large for local upload MVP. Limit is 50MB.")
-        return {"filename": safe_name, "content": content}
+        file_payload = {"filename": safe_name, "content": content, "fields": fields}
+
+    if file_payload:
+        file_payload["fields"] = fields
+        return file_payload
 
     raise ValueError("No file field found in multipart body.")
 
@@ -447,6 +1268,18 @@ def _extract_filename(disposition: str) -> str | None:
     for item in disposition_line.split(";"):
         item = item.strip()
         if item.startswith("filename="):
+            return item.split("=", 1)[1].strip().strip('"')
+    return None
+
+
+def _extract_field_name(disposition: str) -> str | None:
+    disposition_line = next(
+        (line for line in disposition.splitlines() if line.lower().startswith("content-disposition:")),
+        "",
+    )
+    for item in disposition_line.split(";"):
+        item = item.strip()
+        if item.startswith("name="):
             return item.split("=", 1)[1].strip().strip('"')
     return None
 
@@ -474,29 +1307,151 @@ def _python_executable() -> str:
 def _aliyun_cli_path() -> str:
     configured = os.environ.get("ALIYUN_CLI")
     if configured:
-        if configured == "aliyun" or Path(configured).exists():
-            return configured
+        if configured == "aliyun":
+            resolved = shutil.which(configured)
+            return resolved or configured
         return configured
 
+    resolved = shutil.which("aliyun")
+    if resolved:
+        return resolved
+
     candidates = [
-        "aliyun",
         str(Path.home() / ".local" / "bin" / "aliyun"),
+        "/mnt/c/aliyun-cli/aliyun.exe",
     ]
     for candidate in candidates:
-        if candidate == "aliyun":
-            return candidate
-        if Path(candidate).exists():
+        if Path(candidate).is_file():
             return candidate
     return "aliyun"
 
 
-def _build_upload_object_key(filename: str) -> str:
+def _build_upload_object_key(filename: str, metadata: dict[str, str] | None = None) -> str:
     safe_name = "".join(char if char.isalnum() or char in ".-_" else "-" for char in filename)
     suffix = Path(safe_name).suffix.lower()
     stem = Path(safe_name).stem.lower()
     unique_suffix = f"{time.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
-    prefix = os.environ.get("UPLOAD_PREFIX", "raw/inbox")
+    prefix = _upload_prefix_for_metadata(metadata or {})
     return f"{prefix.strip('/')}/{stem}-{unique_suffix}{suffix}"
+
+
+def _upload_prefix_for_metadata(metadata: dict[str, str]) -> str:
+    configured = os.environ.get("UPLOAD_PREFIX")
+    if configured:
+        return configured
+    brand = _upload_path_part(metadata.get("brand"))
+    model = _upload_path_part(metadata.get("model"))
+    system = _upload_path_part(metadata.get("system"))
+    doc_type = _upload_path_part(metadata.get("doc_type"))
+    if brand and model and system:
+        parts = ["raw", brand, model, system]
+        if doc_type:
+            parts.append(doc_type)
+        return "/".join(parts)
+    return "raw/inbox"
+
+
+def _upload_path_part(value: str | None) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", text):
+        return text
+    return _slug(text)
+
+
+def _slug(value: str | None) -> str:
+    text = str(value or "").strip().lower()
+    if not text:
+        return ""
+    aliases = {
+        "比亚迪": "byd",
+        "秦": "qin",
+        "电子驻车": "epb",
+        "电子驻车系统": "epb",
+        "epb电子驻车": "epb",
+        "维修手册": "repair_manual",
+        "repair manual": "repair_manual",
+    }
+    text = aliases.get(text, text)
+    return "".join(char if char.isalnum() or char in "-_" else "-" for char in text).strip("-")
+
+
+def _clean_upload_metadata(fields: dict[str, str]) -> dict[str, str]:
+    allowed = (
+        "brand",
+        "brand_label",
+        "model",
+        "model_label",
+        "year",
+        "system",
+        "system_label",
+        "doc_type",
+        "doc_type_label",
+        "version",
+        "title",
+    )
+    return {
+        key: str(fields.get(key) or "").strip()
+        for key in allowed
+        if str(fields.get(key) or "").strip()
+    }
+
+
+def _upsert_upload_registry_record(
+    *,
+    filename: str,
+    object_key: str,
+    metadata: dict[str, str],
+) -> dict[str, Any]:
+    bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
+    source_uri = f"oss://{bucket}/{object_key}"
+    document_id = _document_id_from_object_key(object_key)
+    record = {
+        "document_id": document_id,
+        "title": metadata.get("title") or Path(filename).stem,
+        "source_file": filename,
+        "source_uri": source_uri,
+        "original_source_uri": source_uri,
+        "canonical_source_uri": source_uri,
+        "manual_link": source_uri,
+        "brand": metadata.get("brand_label") or metadata.get("brand"),
+        "brand_slug": metadata.get("brand"),
+        "model": metadata.get("model_label") or metadata.get("model"),
+        "model_slug": metadata.get("model"),
+        "year": metadata.get("year"),
+        "system": metadata.get("system"),
+        "system_label": metadata.get("system_label"),
+        "doc_type": metadata.get("doc_type"),
+        "doc_type_label": metadata.get("doc_type_label"),
+        "version": metadata.get("version"),
+        "review_status": "declared_pending_parse_check" if metadata else "uploaded_unclassified",
+        "classification_source": "manual_upload" if metadata else "none",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    path = _document_registry_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existing = []
+    if path.exists():
+        existing = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    records = [item for item in existing if item.get("document_id") != document_id]
+    records.append(record)
+    path.write_text(
+        "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in records),
+        encoding="utf-8",
+    )
+    return _document_registry_summary(record)
+
+
+def _document_id_from_object_key(object_key: str) -> str:
+    stem = Path(object_key).stem
+    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", stem).strip("_").lower()
+    digest = hashlib.sha1(object_key.encode("utf-8")).hexdigest()[:8]
+    return f"doc_{normalized}_{digest}"
 
 
 def _upload_timeout_seconds() -> int:
@@ -591,7 +1546,9 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
     region = os.environ.get("ALIYUN_REGION", "cn-beijing")
     bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
     chunks_dir = chunks_path.parent / "chunks"
+    material_mappings_dir = chunks_path.parent / "material-mappings"
     chunks_dir.mkdir(parents=True, exist_ok=True)
+    material_mappings_dir.mkdir(parents=True, exist_ok=True)
     command = [
         aliyun,
         "oss",
@@ -604,6 +1561,21 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
         "--force",
     ]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    if completed.returncode != 0:
+        raise RuntimeError(completed.stderr or completed.stdout)
+
+    mapping_command = [
+        aliyun,
+        "oss",
+        "cp",
+        f"oss://{bucket}/material-mappings/",
+        str(material_mappings_dir),
+        "--region",
+        region,
+        "--recursive",
+        "--force",
+    ]
+    completed = subprocess.run(mapping_command, check=False, capture_output=True, text=True)
     if completed.returncode != 0:
         raise RuntimeError(completed.stderr or completed.stdout)
 
@@ -631,6 +1603,13 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
     with chunks_path.open("w", encoding="utf-8") as handle:
         for line in merged_by_id.values():
             handle.write(line + "\n")
+
+    mapping_output = _material_mappings_path_for_chunks(chunks_path)
+    with mapping_output.open("w", encoding="utf-8") as handle:
+        for path in sorted(material_mappings_dir.glob("*.jsonl")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    handle.write(line + "\n")
 
 
 def _latest_ingest_report_uri() -> str:
@@ -798,3 +1777,28 @@ def _clean_filters(filters: Any) -> dict[str, str]:
         for key, value in filters.items()
         if key in allowed and value is not None and str(value).strip()
     }
+
+
+def _query_clarification_hint(
+    query_intent: dict[str, Any],
+    evidence: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    if evidence:
+        return None
+    vehicle = (query_intent or {}).get("vehicle_intent") or {}
+    repair = (query_intent or {}).get("repair_intent") or {}
+    has_vehicle = bool(vehicle.get("matched"))
+    has_system = bool((repair.get("system") or {}).get("system_id"))
+    if has_vehicle and not has_system:
+        best = vehicle.get("best") or {}
+        brand = best.get("brand_name_cn") or "当前品牌"
+        return {
+            "need_clarification": True,
+            "message": f"已识别到{brand}，但系统范围较泛。请选择要查的系统（如多媒体/电气/防盗）。",
+        }
+    if not has_vehicle:
+        return {
+            "need_clarification": True,
+            "message": "未识别到明确车型，请补充品牌或车系（例如：奥迪 A6L）。",
+        }
+    return None

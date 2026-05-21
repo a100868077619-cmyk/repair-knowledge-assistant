@@ -4,16 +4,22 @@ const form = document.querySelector("#query-form");
 const uploadForm = document.querySelector("#upload-form");
 const fileInput = document.querySelector("#material-file");
 const selectedFileEl = document.querySelector("#selected-file");
+const uploadDestinationPreviewEl = document.querySelector("#upload-destination-preview");
 const uploadButton = document.querySelector("#upload-button");
 const parseButton = document.querySelector("#parse-button");
 const syncButton = document.querySelector("#sync-button");
 const queryButton = document.querySelector("#query-button");
 const tasksButton = document.querySelector("#tasks-button");
+const vehicleMatchButton = document.querySelector("#vehicle-match-button");
+const applyIntentButton = document.querySelector("#apply-intent-button");
 const statusEl = document.querySelector("#status");
 const uploadStatusEl = document.querySelector("#upload-status");
 const taskSummaryEl = document.querySelector("#task-summary");
 const tasksListEl = document.querySelector("#tasks-list");
 const metadataHintEl = document.querySelector("#metadata-hint");
+const intentSuggestionTextEl = document.querySelector("#intent-suggestion-text");
+const vehicleCatalogStatusEl = document.querySelector("#vehicle-catalog-status");
+const vehicleMatchResultEl = document.querySelector("#vehicle-match-result");
 const taskContextEl = document.querySelector("#task-context");
 const taskContextBadgeEl = document.querySelector("#task-context-badge");
 const taskContextTitleEl = document.querySelector("#task-context-title");
@@ -28,20 +34,60 @@ const systemInput = form.querySelector('input[name="system"]');
 const docTypeInput = form.querySelector('input[name="doc_type"]');
 const dtcInput = form.querySelector('input[name="dtc"]');
 const questionInput = form.querySelector('#question');
+const uploadBrandInput = uploadForm.querySelector('[name="upload_brand"]');
+const uploadModelInput = uploadForm.querySelector('[name="upload_model"]');
+const uploadYearInput = uploadForm.querySelector('[name="upload_year"]');
+const uploadSystemInput = uploadForm.querySelector('[name="upload_system"]');
+const uploadDocTypeInput = uploadForm.querySelector('[name="upload_doc_type"]');
+const uploadVersionInput = uploadForm.querySelector('input[name="upload_version"]');
+const uploadTitleInput = uploadForm.querySelector('input[name="upload_title"]');
 
 const MAX_UPLOAD_SIZE_MB = 50;
 const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
+const UI_BUILD_ID = "20260521-page-first-results";
 
 let latestTaskId = "";
+let latestSuggestedFilters = {};
+let uploadSchema = null;
+let lastQueryPayload = null;
+let lastQueryWasRelaxed = false;
+
+initializeUiState();
 
 fileInput.addEventListener("change", () => {
   const file = fileInput.files[0];
   if (!file) {
     selectedFileEl.textContent = "尚未选择文件。";
+    updateUploadDestinationPreview({ verifyWithApi: true });
     return;
   }
   selectedFileEl.textContent = `${file.name} | ${formatFileSize(file.size)}`;
+  updateUploadDestinationPreview({ verifyWithApi: true });
 });
+
+function initializeUiState() {
+  if (questionInput) {
+    questionInput.value = "";
+  }
+  document.documentElement.dataset.buildId = UI_BUILD_ID;
+}
+
+[
+  uploadBrandInput,
+  uploadModelInput,
+  uploadSystemInput,
+  uploadDocTypeInput,
+].forEach((input) => {
+  if (input) {
+    input.addEventListener("input", handleUploadClassificationChange);
+    input.addEventListener("change", handleUploadClassificationChange);
+  }
+});
+
+function handleUploadClassificationChange() {
+  filterUploadModelOptions();
+  updateUploadDestinationPreview({ verifyWithApi: true });
+}
 
 uploadForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -64,25 +110,47 @@ uploadForm.addEventListener("submit", async (event) => {
   }
 
   setBusy(uploadButton, true, "上传中...");
-  uploadStatusEl.textContent = `正在上传 ${file.name} 到 OSS...`;
+  const directory = buildUploadDirectoryPreview();
+  uploadStatusEl.textContent = `正在上传 ${file.name} 到 OSS：${directory}/ ...`;
   const body = new FormData();
   body.append("file", file);
+  appendIfPresent(body, "brand", selectedSlug(uploadBrandInput));
+  appendIfPresent(body, "brand_label", fieldValue(uploadBrandInput));
+  appendIfPresent(body, "model", selectedSlug(uploadModelInput));
+  appendIfPresent(body, "model_label", fieldValue(uploadModelInput));
+  appendIfPresent(body, "year", fieldValue(uploadYearInput));
+  appendIfPresent(body, "system", selectedSlug(uploadSystemInput));
+  appendIfPresent(body, "system_label", fieldValue(uploadSystemInput));
+  appendIfPresent(body, "doc_type", selectedSlug(uploadDocTypeInput));
+  appendIfPresent(body, "doc_type_label", fieldValue(uploadDocTypeInput));
+  appendIfPresent(body, "version", fieldValue(uploadVersionInput));
+  appendIfPresent(body, "title", fieldValue(uploadTitleInput));
 
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 60000);
   try {
     const response = await fetch(`${API_BASE}/upload`, {
       method: "POST",
       body,
+      signal: controller.signal,
     });
     const data = await readJson(response);
     if (!response.ok) {
       throw new Error(data.error || "上传失败。");
     }
     latestTaskId = "";
-    uploadStatusEl.textContent = `上传成功：${data.source_uri}。现在可以点击“解析最新任务”。`;
+    const documentText = data.document_registry && data.document_registry.title
+      ? `已登记资料：${data.document_registry.title}。`
+      : "";
+    uploadStatusEl.textContent = `上传成功：${data.source_uri}。${documentText}现在可以点击“解析最新任务”。`;
     await refreshTasks({ quiet: true });
   } catch (error) {
-    uploadStatusEl.textContent = `上传失败：${cleanErrorMessage(error.message)}`;
+    const timeoutMessage = error && error.name === "AbortError"
+      ? "上传超过 60 秒未返回。请检查 OSS/阿里云 CLI 是否卡住，或刷新任务列表确认是否已实际上传。"
+      : cleanErrorMessage(error.message);
+    uploadStatusEl.textContent = `上传失败：${timeoutMessage}`;
   } finally {
+    window.clearTimeout(timeoutId);
     setBusy(uploadButton, false);
   }
 });
@@ -128,6 +196,175 @@ parseButton.addEventListener("click", async () => {
 
 tasksButton.addEventListener("click", () => refreshTasks());
 tasksListEl.addEventListener("click", handleTaskSelection);
+resultsEl.addEventListener("click", handleResultPanelClick);
+if (vehicleMatchButton) {
+  vehicleMatchButton.addEventListener("click", matchVehicleFromQuestion);
+}
+if (applyIntentButton) {
+  applyIntentButton.addEventListener("click", applyLatestSuggestedFilters);
+}
+
+async function loadVehicleCatalogStatus() {
+  if (!vehicleCatalogStatusEl) {
+    return;
+  }
+  try {
+    const [catalogResponse, sourceResponse] = await Promise.all([
+      fetch(`${API_BASE}/catalog/vehicles`),
+      fetch(`${API_BASE}/catalog/source-status`),
+    ]);
+    const data = await readJson(catalogResponse);
+    const sourceData = await readJson(sourceResponse);
+    if (!catalogResponse.ok) {
+      throw new Error(data.error || "读取车型目录失败。");
+    }
+    const counts = data.counts || {};
+    const vehicleSource = sourceData && sourceData.vehicle_catalog ? sourceData.vehicle_catalog.source : "unknown";
+    const repairSource = sourceData && sourceData.repair_catalog ? sourceData.repair_catalog.source : "unknown";
+    vehicleCatalogStatusEl.textContent = `CN 新能源目录：${counts.brands || 0} 个品牌，${counts.series || 0} 个车系，${counts.models || 0} 个车型。来源：vehicle=${vehicleSource} / repair=${repairSource}`;
+  } catch (error) {
+    vehicleCatalogStatusEl.textContent = `车型目录不可用：${cleanErrorMessage(error.message)}`;
+  }
+}
+
+async function loadUploadSchema() {
+  try {
+    const response = await fetch(`${API_BASE}/catalog/upload-schema`);
+    const data = await readJson(response);
+    if (!response.ok) {
+      throw new Error(data.error || "读取上传目录失败。");
+    }
+    uploadSchema = data;
+    applyUploadSchema(data);
+  } catch (error) {
+    uploadSchema = null;
+    uploadStatusEl.textContent = `上传目录加载失败：${cleanErrorMessage(error.message)}。将使用本地输入值。`;
+  } finally {
+    filterUploadModelOptions();
+    updateUploadDestinationPreview({ verifyWithApi: true });
+  }
+}
+
+function applyUploadSchema(schema) {
+  fillSelectOptions(uploadBrandInput, schema.brands || [], "请选择品牌");
+  fillSelectOptions(uploadModelInput, schema.models || [], "请选择车型/车系", (item, option) => {
+    if (item.brand) {
+      option.dataset.brand = item.brand;
+    }
+    if (item.brand_slug) {
+      option.dataset.brandSlug = item.brand_slug;
+    }
+  });
+  fillSelectOptions(uploadSystemInput, schema.systems || [], "请选择系统");
+  fillSelectOptions(uploadDocTypeInput, schema.doc_types || [], "请选择文档类型");
+  fillSelectOptions(uploadYearInput, (schema.years || []).map((year) => ({
+    label: String(year),
+    value: String(year),
+    slug: String(year),
+  })), "请选择年份");
+}
+
+function fillSelectOptions(select, items, placeholder, decorateOption) {
+  if (!select) {
+    return;
+  }
+  select.innerHTML = "";
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = placeholder;
+  select.appendChild(first);
+
+  for (const item of items) {
+    const option = document.createElement("option");
+    option.value = item.value || "";
+    option.textContent = item.label || option.value;
+    if (item.slug) {
+      option.dataset.slug = item.slug;
+    }
+    if (decorateOption) {
+      decorateOption(item, option);
+    }
+    select.appendChild(option);
+  }
+}
+
+async function matchVehicleFromQuestion() {
+  const query = questionInput ? questionInput.value.trim() : "";
+  if (!query) {
+    if (vehicleMatchResultEl) {
+      vehicleMatchResultEl.textContent = "请先输入包含车型的问题。";
+    }
+    return;
+  }
+
+  setBusy(vehicleMatchButton, true, "识别中...");
+  if (vehicleMatchResultEl) {
+    vehicleMatchResultEl.textContent = "正在根据问题匹配车型目录...";
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/catalog/vehicles/match`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    const data = await readJson(response);
+    if (!response.ok) {
+      throw new Error(data.error || "车型识别失败。");
+    }
+    applyVehicleMatch(data);
+  } catch (error) {
+    if (vehicleMatchResultEl) {
+      vehicleMatchResultEl.textContent = `车型识别失败：${cleanErrorMessage(error.message)}`;
+    }
+  } finally {
+    setBusy(vehicleMatchButton, false);
+  }
+}
+
+function applyVehicleMatch(data) {
+  const intent = data.vehicle_intent || {};
+  const best = intent.best || {};
+  const filters = data.suggested_filters || {};
+
+  if (!intent.matched) {
+    if (vehicleMatchResultEl) {
+      vehicleMatchResultEl.textContent = "未从问题中识别出新能源车型目录项。";
+    }
+    return;
+  }
+
+  if (filters.brand && brandInput) {
+    brandInput.value = filters.brand;
+  }
+  if (filters.model && modelInput) {
+    modelInput.value = filters.model;
+  }
+
+  const parts = [
+    best.group_name_cn,
+    best.brand_name_cn,
+    best.series_name_cn,
+    best.model_name_cn,
+    best.energy_type,
+  ].filter(Boolean);
+  if (vehicleMatchResultEl) {
+    vehicleMatchResultEl.textContent = `已识别：${parts.join(" / ")}。已回填品牌和车型查询条件。`;
+  }
+}
+
+function handleResultPanelClick(event) {
+  const manualLink = event.target.closest(".manual-link-card");
+  if (!manualLink) {
+    return;
+  }
+  const href = manualLink.getAttribute("href");
+  if (!href || href === "#") {
+    return;
+  }
+  event.preventDefault();
+  window.location.assign(href);
+}
 
 async function refreshTasks(options = {}) {
   setBusy(tasksButton, true, "刷新中...");
@@ -168,8 +405,11 @@ form.addEventListener("submit", async (event) => {
       doc_type: clean(formData.get("doc_type")),
       dtc: clean(formData.get("dtc")),
     },
+    auto_override_filters: true,
+    auto_relax_filters: true,
     top_k: 5,
   };
+  lastQueryPayload = payload;
 
   try {
     const response = await fetch(`${API_BASE}/query`, {
@@ -181,16 +421,90 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok) {
       throw new Error(data.error || "查询失败。");
     }
-    renderResults(data.evidence || [], data.verification || {}, data.trace_id);
-    statusEl.textContent = buildStatusText(data.verification || {}, data.trace_id);
+    lastQueryWasRelaxed = Boolean(data.relaxed_from_filters);
+    if (data.query_clarification && data.query_clarification.need_clarification && data.query_clarification.message) {
+      statusEl.textContent = data.query_clarification.message;
+    }
+    updateIntentSuggestions(data.query_intent || {}, data.suggested_filters || {});
+    renderResults(
+      data.evidence || [],
+      data.verification || {},
+      data.trace_id,
+      data.material_units || [],
+      data.query_clarification || null,
+    );
+    if (!(data.query_clarification && data.query_clarification.need_clarification)) {
+      statusEl.textContent = buildStatusText(data.verification || {}, data.trace_id);
+    }
   } catch (error) {
     statusEl.textContent = "API 未连接或查询失败";
     resultsEl.innerHTML = `<div class="empty">${escapeHtml(cleanErrorMessage(error.message))}</div>`;
-    countEl.textContent = "0 条证据";
+    countEl.textContent = "0 条资料";
   } finally {
     setBusy(queryButton, false);
   }
 });
+
+function updateIntentSuggestions(queryIntent, suggestedFilters) {
+  latestSuggestedFilters = suggestedFilters && typeof suggestedFilters === "object"
+    ? suggestedFilters
+    : {};
+  const labels = suggestedFilterLabels(latestSuggestedFilters);
+  const confidence = typeof queryIntent.confidence === "number"
+    ? queryIntent.confidence.toFixed(2)
+    : "n/a";
+
+  if (intentSuggestionTextEl) {
+    intentSuggestionTextEl.textContent = labels.length > 0
+      ? `建议：${labels.join("，")} | intent confidence ${confidence}`
+      : `暂无可应用建议 | intent confidence ${confidence}`;
+  }
+  if (applyIntentButton) {
+    applyIntentButton.disabled = labels.length === 0;
+  }
+}
+
+function applyLatestSuggestedFilters() {
+  const applied = applyFiltersToInputs(latestSuggestedFilters);
+  if (intentSuggestionTextEl) {
+    intentSuggestionTextEl.textContent = applied.length > 0
+      ? `已应用建议：${applied.join("，")}`
+      : "暂无可应用建议。";
+  }
+}
+
+function applyFiltersToInputs(filters) {
+  const fields = {
+    brand: brandInput,
+    model: modelInput,
+    system: systemInput,
+  };
+  const applied = [];
+  for (const [key, input] of Object.entries(fields)) {
+    const value = filters && filters[key];
+    if (!input || !value) {
+      continue;
+    }
+    input.value = value;
+    applied.push(filterLabel(key, value));
+  }
+  return applied;
+}
+
+function suggestedFilterLabels(filters) {
+  return Object.entries(filters || {})
+    .filter(([, value]) => value)
+    .map(([key, value]) => filterLabel(key, value));
+}
+
+function filterLabel(key, value) {
+  const names = {
+    brand: "品牌",
+    model: "车型",
+    system: "系统",
+  };
+  return `${names[key] || key} ${value}`;
+}
 
 function applyTaskMetadata(task) {
   const metadata = task && typeof task.metadata === "object" ? task.metadata : {};
@@ -286,35 +600,212 @@ function buildSuggestedQuestion(metadata) {
   return `${parts.join(" ")} 常见维修要点`;
 }
 
-function renderResults(evidence, verification = {}, traceId = "") {
-  countEl.textContent = `${evidence.length} 条证据`;
+function renderResults(evidence, verification = {}, traceId = "", materialUnits = [], clarification = null) {
+  countEl.textContent = evidence.length > 0 ? `${evidence.length} 条资料` : "暂无资料";
+  const clarificationCard = renderClarification(clarification);
   if (evidence.length === 0) {
-    resultsEl.innerHTML = `
-      <div class="empty">
-        <strong>没有找到可靠证据。</strong>
-        ${renderVerificationSummary(verification, traceId)}
-      </div>
-    `;
+    resultsEl.innerHTML = clarificationCard || `<div class="empty compact-empty">暂未找到相关资料。</div>`;
     return;
   }
 
-  const summary = renderVerificationSummary(verification, traceId);
   resultsEl.innerHTML = `
-    ${summary}
+    ${clarificationCard}
     ${evidence.map((item) => `
-    <article class="evidence">
-      <div class="evidence-top">
-        <span class="chunk-type">${escapeHtml(item.chunk_type)}</span>
-        <span>score ${Number(item.score).toFixed(3)}</span>
+    <article class="evidence page-result">
+      <div class="page-result-top">
+        <div>
+          <strong>${escapeHtml(resultTitle(item))}</strong>
+          <span>${escapeHtml(resultMeta(item))}</span>
+        </div>
+        <b>${escapeHtml(formatPageRange(item.page_start, item.page_end))}</b>
       </div>
-      <div class="evidence-text">${escapeHtml(item.text)}</div>
+      ${renderDocumentLink(item.document)}
       ${renderPageImages(item.page_images || [])}
-      <div class="source">
-        ${escapeHtml(item.source_file)} | ${formatPageRange(item.page_start, item.page_end)}
-        | ${escapeHtml([item.brand, item.year, item.model, item.engine].filter(Boolean).join(" / "))}
+      ${renderPageImageNotice(item.page_image_notice)}
+      ${renderEvidenceText(item.text)}
+      <div class="source source-clean">
+        ${escapeHtml(item.source_file || "未知来源")}
       </div>
     </article>
     `).join("")}
+  `;
+}
+
+function resultTitle(item) {
+  const documentTitle = item.document && item.document.title;
+  if (documentTitle) {
+    return documentTitle;
+  }
+  return item.source_file || "维修资料页面";
+}
+
+function resultMeta(item) {
+  const document = item.document || {};
+  const parts = [
+    document.brand || item.brand,
+    document.model || item.model,
+    document.year || item.year,
+    document.system || item.system,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" / ") : "资料归属待确认";
+}
+
+function renderEvidenceText(text) {
+  const summary = String(text || "").trim();
+  if (!summary) {
+    return "";
+  }
+  return `<details class="evidence-summary"><summary>查看识别到的文字摘要</summary><div>${escapeHtml(summary)}</div></details>`;
+}
+
+function renderClarification(clarification) {
+  if (!clarification || !clarification.need_clarification || !clarification.message) {
+    return "";
+  }
+  const chips = [
+    { label: "多媒体", value: "multimedia" },
+    { label: "车身电气", value: "electrical" },
+    { label: "防盗系统", value: "anti_theft" },
+  ];
+  return `
+    <section class="verification-card clarification-card">
+      <div class="verification-top">
+        <strong>建议补充条件</strong>
+      </div>
+      <div class="verification-issues">${escapeHtml(clarification.message)}</div>
+      <div class="clarification-chips">
+        ${chips.map((chip) => `
+          <button type="button" class="ghost-button small-button clarification-chip" data-system="${escapeHtml(chip.value)}">${escapeHtml(chip.label)}</button>
+        `).join("")}
+      </div>
+    </section>
+  `;
+}
+
+resultsEl.addEventListener("click", async (event) => {
+  const chip = event.target.closest(".clarification-chip");
+  if (!chip || !chip.dataset.system) {
+    return;
+  }
+  if (systemInput) {
+    systemInput.value = chip.dataset.system;
+  }
+  if (!lastQueryPayload) {
+    return;
+  }
+  form.requestSubmit();
+});
+
+function renderMaterialUnits(materialUnits) {
+  if (!Array.isArray(materialUnits) || materialUnits.length === 0) {
+    return "";
+  }
+  return `
+    <section class="material-units">
+      <div class="material-units-head">
+        <strong>完整材料单元</strong>
+        <span>${materialUnits.length} 个 unit</span>
+      </div>
+      ${materialUnits.map((unit) => `
+        <article class="material-unit">
+          <div class="material-unit-top">
+            <span class="material-unit-id">${escapeHtml(unit.material_unit_id || "unknown_unit")}</span>
+            <span>${formatPageRange(unit.page_start, unit.page_end)}</span>
+          </div>
+          <div class="material-unit-title">${escapeHtml(unit.section_title || unit.source_file || "未命名材料单元")}</div>
+          ${renderDocumentLink(unit.document)}
+          <div class="material-unit-meta">
+            ${renderMaterialRefs("车辆", unit.vehicle_refs || [])}
+            ${renderMaterialRefs("维修", unit.repair_refs || [])}
+            ${renderCompleteness(unit.completeness || {})}
+          </div>
+          ${renderContentRefs(unit.content_refs || [])}
+        </article>
+      `).join("")}
+    </section>
+  `;
+}
+
+function renderDocumentLink(document) {
+  if (!document || (!document.manual_link && !document.source_file)) {
+    return "";
+  }
+  const title = document.title || document.source_file || "整本维修手册";
+  const href = manualHref(document);
+  const meta = [
+    document.brand,
+    document.model,
+    document.year,
+    document.system,
+    document.doc_type,
+    document.review_status,
+  ].filter(Boolean).join(" / ");
+  return `
+    <a class="manual-link-card" href="${escapeHtml(href)}">
+      <div>
+        <strong>来源手册：${escapeHtml(title)}</strong>
+        <span>${escapeHtml(meta || "资料归属待确认")}</span>
+      </div>
+      <b>打开整本手册</b>
+    </a>
+  `;
+}
+
+function manualHref(document) {
+  const sourceFile = manualSourceFile(document);
+  if (sourceFile) {
+    return `${API_BASE}/manuals/${encodeURIComponent(sourceFile)}`;
+  }
+  return document.manual_link || "#";
+}
+
+function manualSourceFile(document) {
+  if (!document) {
+    return "";
+  }
+  if (document.source_file) {
+    return document.source_file;
+  }
+  if (document.manual_link && document.manual_link.startsWith("oss://")) {
+    return document.manual_link.split("/").pop();
+  }
+  return "";
+}
+
+function renderMaterialRefs(label, refs) {
+  if (!Array.isArray(refs) || refs.length === 0) {
+    return `<span>${escapeHtml(label)} 未匹配</span>`;
+  }
+  return refs.map((ref) => {
+    const parts = [
+      ref.brand_id,
+      ref.series_id,
+      ref.model_id,
+      ref.system_id,
+      ref.subsystem_id,
+      ref.material_unit_type,
+    ].filter(Boolean);
+    return `<span>${escapeHtml(label)} ${escapeHtml(parts.join(" / ") || "unknown")}</span>`;
+  }).join("");
+}
+
+function renderCompleteness(completeness) {
+  const grouping = completeness.page_grouping || "unknown";
+  const complete = completeness.is_complete_unit === true ? "complete" : "partial";
+  const pageCount = completeness.expected_page_count ? `pages ${completeness.expected_page_count}` : "";
+  return `<span>${escapeHtml(grouping)} / ${escapeHtml(complete)} ${escapeHtml(pageCount)}</span>`;
+}
+
+function renderContentRefs(refs) {
+  if (!Array.isArray(refs) || refs.length === 0) {
+    return "";
+  }
+  return `
+    <div class="material-content-refs">
+      ${refs.map((ref) => `
+        <span>${escapeHtml(ref.chunk_id || "chunk")} ${ref.page_image_uri ? `| ${escapeHtml(ref.page_image_uri)}` : ""}</span>
+      `).join("")}
+    </div>
   `;
 }
 
@@ -337,6 +828,17 @@ function renderPageImages(images) {
   `;
 }
 
+function renderPageImageNotice(notice) {
+  if (!notice) {
+    return "";
+  }
+  return `
+    <div class="page-image-notice">
+      ${escapeHtml(notice)}
+    </div>
+  `;
+}
+
 function renderTasks(tasks) {
   if (tasks.length === 0) {
     taskSummaryEl.textContent = "当前没有任务。";
@@ -350,7 +852,9 @@ function renderTasks(tasks) {
   if (!latestTaskId && newestTask) {
     latestTaskId = newestTask.task_id;
   }
-  taskSummaryEl.textContent = `共 ${tasks.length} 个任务，已解析 ${parsedCount}，待解析 ${pendingCount}。最近任务：${newestTask.task_id}`;
+  const focusedTask = tasks.find((task) => task.task_id === latestTaskId) || newestTask;
+  const focusedStatus = focusedTask && focusedTask.parsed ? "当前关注任务已解析" : "当前关注任务待解析";
+  taskSummaryEl.textContent = `最近 ${tasks.length} 个历史任务：已解析 ${parsedCount}，历史待解析 ${pendingCount}。${focusedStatus}。最近任务：${newestTask.task_id}`;
 
   tasksListEl.innerHTML = tasks.map((task) => `
     <button
@@ -439,14 +943,150 @@ function clean(value) {
   return text || undefined;
 }
 
+function appendIfPresent(body, key, value) {
+  const text = String(value || "").trim();
+  if (text) {
+    body.append(key, text);
+  }
+}
+
+function fieldValue(input) {
+  return input ? input.value : "";
+}
+
+async function updateUploadDestinationPreview(options = {}) {
+  if (!uploadDestinationPreviewEl) {
+    return;
+  }
+  const file = fileInput.files[0];
+  const directory = buildUploadDirectoryPreview();
+  const filename = file ? sanitizeUploadFilename(file.name) : "<待选择文件>";
+  const complete = directory !== "raw/inbox";
+  uploadDestinationPreviewEl.innerHTML = `
+    <strong>预计上传目录</strong>
+    <code>${escapeHtml(directory)}/</code>
+    <span>${escapeHtml(filename)}</span>
+    <em>${complete ? "将按人工声明归入规范目录" : "未填写完整品牌/车型/系统，将进入临时收件箱"}</em>
+  `;
+  if (!options.verifyWithApi || !file) {
+    return;
+  }
+  await verifyUploadPreviewWithApi(file.name, directory, filename);
+}
+
+async function verifyUploadPreviewWithApi(filename, localDirectory, safeFilename) {
+  try {
+    const response = await fetch(`${API_BASE}/upload/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filename,
+        metadata: uploadMetadata(),
+      }),
+    });
+    const data = await readJson(response);
+    if (!response.ok) {
+      throw new Error(data.error || "上传预览校验失败。");
+    }
+    const serverPrefix = data.prefix || "";
+    const matched = serverPrefix === localDirectory;
+    const note = matched
+      ? "前后端目录校验：一致"
+      : `前后端目录校验：不一致（前端 ${localDirectory} / 后端 ${serverPrefix}）`;
+    uploadDestinationPreviewEl.innerHTML = `
+      <strong>预计上传目录</strong>
+      <code>${escapeHtml(localDirectory)}/</code>
+      <span>${escapeHtml(safeFilename)}</span>
+      <em>${escapeHtml(note)}</em>
+    `;
+  } catch {
+    return;
+  }
+}
+
+function uploadMetadata() {
+  return {
+    brand: selectedSlug(uploadBrandInput),
+    brand_label: fieldValue(uploadBrandInput),
+    model: selectedSlug(uploadModelInput),
+    model_label: fieldValue(uploadModelInput),
+    year: fieldValue(uploadYearInput),
+    system: selectedSlug(uploadSystemInput),
+    system_label: fieldValue(uploadSystemInput),
+    doc_type: selectedSlug(uploadDocTypeInput),
+    doc_type_label: fieldValue(uploadDocTypeInput),
+    version: fieldValue(uploadVersionInput),
+    title: fieldValue(uploadTitleInput),
+  };
+}
+
+function buildUploadDirectoryPreview() {
+  const brand = selectedSlug(uploadBrandInput);
+  const model = selectedSlug(uploadModelInput);
+  const system = selectedSlug(uploadSystemInput);
+  const docType = selectedSlug(uploadDocTypeInput);
+  if (!brand || !model || !system) {
+    return "raw/inbox";
+  }
+  return ["raw", brand, model, system, docType].filter(Boolean).join("/");
+}
+
+function sanitizeUploadFilename(filename) {
+  return String(filename || "")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[^A-Za-z0-9\u4e00-\u9fff._-]/g, "-")
+    .toLowerCase();
+}
+
+function slugForUpload(value) {
+  const text = String(value || "").trim().toLowerCase();
+  const aliases = {
+    "比亚迪": "byd",
+    "秦": "qin",
+    "电子驻车": "epb",
+    "电子驻车系统": "epb",
+    "epb电子驻车": "epb",
+    "维修手册": "repair_manual",
+    "repair manual": "repair_manual",
+  };
+  const aliased = aliases[text] || text;
+  return aliased.replace(/[^A-Za-z0-9\u4e00-\u9fff_-]/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function selectedSlug(input) {
+  if (!input) {
+    return "";
+  }
+  const option = input.selectedOptions && input.selectedOptions[0];
+  return option && option.dataset.slug ? option.dataset.slug : slugForUpload(input.value);
+}
+
+function filterUploadModelOptions() {
+  if (!uploadBrandInput || !uploadModelInput) {
+    return;
+  }
+  const selectedBrand = uploadBrandInput.value;
+  for (const option of uploadModelInput.options) {
+    const optionBrand = option.dataset.brand || "";
+    option.hidden = Boolean(optionBrand && selectedBrand && optionBrand !== selectedBrand);
+  }
+  const current = uploadModelInput.selectedOptions[0];
+  if (current && current.hidden) {
+    uploadModelInput.value = "";
+  }
+}
+
 function cleanErrorMessage(message) {
   const text = String(message || "未知错误").trim();
   return text.replace(/^Upload failed:\s*/i, "").replace(/^上传失败：\s*/, "");
 }
 
 function buildStatusText(verification, traceId) {
-  const status = verification.status ? `校验 ${verification.status}` : "检索完成";
-  return traceId ? `${status} | trace ${traceId}` : status;
+  if (lastQueryWasRelaxed) {
+    return "已自动放宽条件，显示相关资料";
+  }
+  return verification && verification.evidence_count > 0 ? "检索完成" : "未找到相关资料";
 }
 
 function renderVerificationSummary(verification, traceId) {
@@ -509,3 +1149,7 @@ function escapeHtml(value) {
 }
 
 refreshTasks({ quiet: true });
+loadVehicleCatalogStatus();
+loadUploadSchema();
+filterUploadModelOptions();
+updateUploadDestinationPreview({ verifyWithApi: true });

@@ -15,10 +15,56 @@
           <p class="lede">上传小型 TXT/PDF 到 OSS，解析最新任务，同步 chunks 后检索证据。</p>
         </div>
 
-        <form id="upload-form" class="upload-form">
+        <form id="upload-form" class="upload-form" autocomplete="off">
           <label class="question-label" for="material-file">上传资料</label>
           <input id="material-file" name="file" type="file" accept=".txt,.pdf,application/pdf,text/plain" />
           <div id="selected-file" class="file-meta">尚未选择文件。</div>
+          <details class="advanced-filters upload-classification">
+            <summary>资料归属声明</summary>
+            <div class="filters">
+              <label>
+                品牌
+                <select name="upload_brand">
+                  <option value="">请选择品牌</option>
+                </select>
+              </label>
+              <label>
+                车型
+                <select name="upload_model">
+                  <option value="">请选择车型/车系</option>
+                </select>
+              </label>
+              <label>
+                年份
+                <select name="upload_year">
+                  <option value="">请选择年份</option>
+                </select>
+              </label>
+              <label>
+                系统
+                <select name="upload_system">
+                  <option value="">请选择系统</option>
+                </select>
+              </label>
+              <label>
+                文档类型
+                <select name="upload_doc_type">
+                  <option value="">请选择文档类型</option>
+                </select>
+              </label>
+              <label>
+                版本
+                <input name="upload_version" placeholder="例如：latest / 2026版" />
+              </label>
+              <label class="wide-field">
+                手册标题
+                <input name="upload_title" placeholder="例如：HAC-EPB维修手册（最新）" />
+              </label>
+            </div>
+          </details>
+          <div id="upload-destination-preview" class="upload-destination-preview">
+            预计上传目录：raw/inbox
+          </div>
           <div class="actions compact-actions">
             <button type="submit" id="upload-button" class="secondary-button">上传到 OSS</button>
             <button type="button" id="parse-button" class="ghost-button">解析最新任务</button>
@@ -37,6 +83,21 @@
         </section>
 
         <div id="metadata-hint" class="metadata-hint">最新解析任务的车型 metadata 会自动回填到下方查询区。</div>
+        <section id="intent-suggestions" class="intent-panel" aria-live="polite">
+          <div class="task-head">
+            <strong>意图建议</strong>
+            <button type="button" id="apply-intent-button" class="ghost-button small-button">应用建议</button>
+          </div>
+          <div id="intent-suggestion-text" class="task-summary">查询后会显示可手动应用的车型和系统建议。</div>
+        </section>
+        <section class="catalog-panel">
+          <div class="task-head">
+            <strong>新能源车型目录</strong>
+            <button type="button" id="vehicle-match-button" class="ghost-button small-button">识别车型</button>
+          </div>
+          <div id="vehicle-catalog-status" class="task-summary">正在读取车型目录状态...</div>
+          <div id="vehicle-match-result" class="metadata-hint">可根据问题文本识别品牌和车系，并回填到查询条件。</div>
+        </section>
         <section id="task-context" class="task-context" aria-live="polite">
           <div class="task-context-top">
             <strong>当前任务上下文</strong>
@@ -46,40 +107,49 @@
           <div id="task-context-fields" class="task-context-fields">等待任务 metadata。</div>
         </section>
 
-        <form id="query-form" class="query-form">
+        <form id="query-form" class="query-form" autocomplete="off">
           <label class="question-label" for="question">问题</label>
-          <textarea id="question" name="question" rows="4">2020 BMW B48 oil capacity</textarea>
+          <textarea
+            id="question"
+            name="question"
+            rows="4"
+            autocomplete="off"
+            placeholder="请输入维修问题，例如：2018年比亚迪秦防盗系统ECU端子图"
+          ></textarea>
 
-          <div class="filters">
-            <label>
-              品牌
-              <input name="brand" value="BMW" />
-            </label>
-            <label>
-              年份
-              <input name="year" value="2020" />
-            </label>
-            <label>
-              车型
-              <input name="model" placeholder="X5" />
-            </label>
-            <label>
-              发动机
-              <input name="engine" value="B48" />
-            </label>
-            <label>
-              系统
-              <input name="system" placeholder="engine / electrical" />
-            </label>
-            <label>
-              文档类型
-              <input name="doc_type" placeholder="repair_manual / fault_code" />
-            </label>
-            <label>
-              故障码
-              <input name="dtc" placeholder="P0171" />
-            </label>
-          </div>
+          <details class="advanced-filters">
+            <summary>高级筛选</summary>
+            <div class="filters">
+              <label>
+                品牌
+                <input name="brand" placeholder="例如：比亚迪 / BMW" />
+              </label>
+              <label>
+                年份
+                <input name="year" placeholder="例如：2018" />
+              </label>
+              <label>
+                车型
+                <input name="model" placeholder="例如：秦 / Model Y / X5" />
+              </label>
+              <label>
+                发动机
+                <input name="engine" placeholder="例如：B48" />
+              </label>
+              <label>
+                系统
+                <input name="system" placeholder="例如：engine / electrical / anti_theft" />
+              </label>
+              <label>
+                文档类型
+                <input name="doc_type" placeholder="例如：repair_manual / wiring_diagram" />
+              </label>
+              <label>
+                故障码
+                <input name="dtc" placeholder="例如：P0171" />
+              </label>
+            </div>
+          </details>
 
           <div class="actions">
             <button type="submit" id="query-button">检索资料</button>
@@ -90,13 +160,13 @@
 
       <section class="result-panel">
         <div class="result-head">
-          <h2>检索证据</h2>
+          <h2>查询结果</h2>
           <span id="result-count">等待查询</span>
         </div>
         <div id="results" class="results"></div>
       </section>
     </main>
 
-    <script src="./app.js"></script>
+    <script src="./app.js?v=20260521-page-first-results"></script>
   </body>
 </html>
