@@ -1,5 +1,9 @@
 Read PROJECT_HANDOFF.md first, then continue the Repair Knowledge Assistant project.
 Treat PROJECT_HANDOFF.md as the source of truth, not the previous chat.
+If chat context is crowded or incomplete, reread AGENTS.md, NEXT_STEPS.md,
+docs/project-system/README.md, and docs/codex-workflow.md before changing code.
+Read only the source files directly related to the active task, then continue
+with the smallest safe scope.
 
 Current focus:
 Verify and finish the web small loop:
@@ -13,6 +17,7 @@ Important:
 - Do not request or expose secrets.
 - Use the configured Aliyun CLI in WSL when cloud verification is needed.
 - Keep PROJECT_HANDOFF.md updated after meaningful progress.
+- Keep NEXT_STEPS.md updated when immediate task order changes.
 - Start by running the API tests, then start ./scripts/start_cloud_web.sh.
 - Verify http://127.0.0.1:8080/health and http://127.0.0.1:8080/tasks.
 - Do not start 100GB ingestion yet; keep working on the small real cloud loop.

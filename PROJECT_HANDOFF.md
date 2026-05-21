@@ -166,6 +166,27 @@ Important current limitation:
   dataset state.
 - The NEV taxonomy is a stable scaffold and seed catalog, not yet a complete
   MIIT catalog import.
+- Automotive exact-entity extraction has started in the chunker. New chunks can
+  record `metadata.extracted_entities` for DTCs, terminal IDs, pin IDs,
+  connector IDs, fuse IDs, relay IDs, ground points, splice IDs, wire colors,
+  wire sizes, ECU IDs, and page codes. The local retriever includes these entity
+  values in searchable text and exact-match scoring. Existing cloud chunks must
+  be re-parsed or re-synced before they contain this new metadata.
+- A lightweight document registry foundation now exists for the precision
+  material lookup loop. Uploads can include manual classification fields
+  (`brand`, `model`, `year`, `system`, `doc_type`, `version`, `title`), the API
+  writes `data/registry/document_registry.jsonl`, classified uploads use a
+  canonical raw path when enough fields are present, and query evidence/material
+  units can include a `document` summary with an entire-manual link.
+- The product direction is retrieval-first and token-conscious. Ordinary
+  mechanic lookup should return original source pages, page numbers, and
+  whole-manual links without calling Bailian. Bailian should be used only for
+  explanation or complex diagnosis after retrieval has selected a small set of
+  high-quality evidence pages/chunks.
+- WSL Chinese PDF page rendering has been fixed by installing `fonts-noto-cjk`.
+  `scripts/check_pdf_runtime.py` now reports a usable CJK render font:
+  `Noto Sans CJK SC`. Cached page images under `data/page-images/` were cleared
+  so page previews can be regenerated with the correct font.
 
 ## Current Implementation State
 
@@ -289,7 +310,7 @@ Verified as of 2026-05-20:
 - docs/project-system/README.md is the durable project navigation layer.
 - docs/project-system/rag-architecture-principles.md records mature RAG and
   vector retrieval principles for repair knowledge.
-- The catalog architecture has been added without changing the web/API behavior:
+- The catalog architecture was added as a stable foundation:
   - config/catalog/vehicle_catalog.cn.nev.seed.json
   - config/catalog/repair_system_tree.cn.json
   - config/catalog/material_mapping.schema.json
@@ -302,8 +323,10 @@ Verified as of 2026-05-20:
   and 261 models.
 - Current catalog design separates vehicle identity, repair intent, complete
   material-unit mapping, and unified query intent.
-- The current catalog layer is an architecture foundation. It is not yet wired
-  into services/api-query.
+- The vehicle catalog layer is now lightly wired into services/api-query and the
+  web UI for catalog status and question-to-vehicle matching.
+- Repair intent, material mapping persistence, and query_intent are not yet fully
+  wired into live query behavior.
 
 Latest verified regression state:
 
@@ -318,6 +341,57 @@ Latest relevant commits:
     8224b2e feat(catalog): add cn nev vehicle directory foundation
     0961ed8 fix(retrieval): prefer window system content over vehicle headers
     cce27fe feat(retrieval): improve evidence completeness for repair queries
+
+## Latest Vehicle Catalog API And Web Hookup State
+
+Verified as of 2026-05-20:
+
+- `services/api-query` now exposes:
+  - `GET /catalog/vehicles`
+  - `POST /catalog/vehicles/match`
+- `GET /catalog/vehicles` returns CN NEV catalog scope and counts:
+  48 groups, 67 brands, 179 series, and 261 models.
+- `POST /catalog/vehicles/match` matches query text against the vehicle catalog
+  and returns `vehicle_intent` plus `suggested_filters`.
+- `apps/web-repair` now shows a "新能源车型目录" panel and a "识别车型"
+  button that can call the match endpoint and backfill brand/model fields.
+- This is a low-risk web-test hook only. It does not yet change retrieval ranking,
+  material mapping persistence, or query_intent behavior.
+
+Latest verified regression state:
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py services/api-query/tests/test_api_query.py
+
+    23 tests OK
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/retriever/tests/test_local_retriever.py services/api-query/tests/test_api_query.py
+
+    46 tests OK
+
+## Latest Query Intent API Trace State
+
+Verified as of 2026-05-20:
+
+- `services/api-query` now parses `query_intent` during `POST /query`.
+- Query responses include `query_intent` with vehicle intent, repair intent,
+  residual query, and confidence.
+- Retrieval traces now receive the same parsed `query_intent` instead of an
+  empty object.
+- Query responses now include `suggested_filters` derived from parsed intent.
+- The web UI shows intent suggestions after query and lets the user apply them
+  manually to brand/model/system fields.
+- This is intentionally user-controlled. Parsed intent suggestions do not
+  silently rewrite filters or change retrieval ranking.
+
+Latest verified regression state:
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_query_intent.py packages/observability/tests/test_retrieval_trace.py services/api-query/tests/test_api_query.py
+
+    25 tests OK
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/observability/tests/test_retrieval_trace.py packages/retriever/tests/test_local_retriever.py services/api-query/tests/test_api_query.py
+
+    50 tests OK
 
 ## Latest Evaluation And Trace Contract State
 
@@ -358,14 +432,32 @@ Verified as of 2026-05-20:
   - 2018年比亚迪秦防盗系统ECU端子图 -> pages 11-12 as one cross-page unit.
   - 秦行李箱盖调整 -> page 15 as a single-page unit.
   - 比亚迪秦窗控系统 -> catalog refs can be inferred from chunk text.
-- This layer is still architecture/contract work. It is not yet wired into
-  `services/api-query` or the web UI.
+- Parser worker persistence is now wired:
+  - local file: `{document_id}.material-mappings.jsonl`
+  - OSS URI: `oss://<bucket>/material-mappings/{document_id}.jsonl`
+  - parse status field: `material_mappings_uri`
+  - parse status count: `material_mapping_count`
+- Cloud search sync now downloads `oss://<bucket>/material-mappings/` into
+  `data/cloud-search/material-mappings/` and writes
+  `data/cloud-search/combined_material_mappings.jsonl`.
+- `services/api-query` loads `combined_material_mappings.jsonl`, attaches
+  `material_unit_id` and `material_unit` summaries to matching evidence by
+  `chunk_id`, and includes `material_units` in query responses and traces.
+- The web UI now renders `material_units` as complete material-unit cards above
+  individual evidence chunks, including page range, repair refs, vehicle refs,
+  completeness, and content refs.
 
 Latest verified regression state:
 
     .venv/bin/python -m unittest packages/eval/tests/test_eval_cases.py packages/observability/tests/test_retrieval_trace.py packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/chunker/tests/test_repair_chunker.py packages/retriever/tests/test_local_retriever.py packages/verification/tests/test_evidence_verifier.py infra/aliyun/tests/test_cloud_parse_worker.py services/api-query/tests/test_api_query.py services/fc-oss-ingest/tests/test_handler.py
 
-    72 tests OK
+    83 tests OK
+
+Latest web check:
+
+    node --check apps/web-repair/app.js
+
+    OK
 
 ## Latest File-First Project Structure State
 

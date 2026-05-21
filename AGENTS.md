@@ -47,6 +47,35 @@ cd /home/hj/projects/repair-knowledge-assistant
 .venv/bin/python -m unittest ...
 ```
 
+## AI Safety And Scope Rules
+
+Treat AI-generated code as untrusted until it is read, scoped, and tested.
+
+- Do not hardcode API keys, passwords, tokens, database URLs, cloud credentials,
+  or other secrets. Use environment variables, local config templates, or
+  sanitized sample values.
+- Do not paste real secrets into prompts, logs, tests, fixtures, reports, or
+  durable memory files.
+- For database or query code, use parameterized APIs or structured query
+  builders. Do not build SQL or command strings from user input with string
+  concatenation.
+- Do not introduce weak or obsolete cryptography for security-sensitive data.
+  Passwords must not be stored with MD5, SHA1, plain SHA256, or reversible
+  encoding.
+- Do not add third-party dependencies casually. First check whether the
+  repository already has an appropriate dependency or helper.
+- Before adding a new dependency, verify the exact package name, official source,
+  maintenance status, and typo-squatting risk. Do not install invented or
+  unverified packages.
+- Implement only the requested behavior. Do not add unrelated features,
+  configuration panels, broad abstractions, formatting churn, or opportunistic
+  refactors.
+- Keep changes inside the task boundary. If a wider change appears necessary,
+  explain the reason before expanding scope.
+- Do not add fallback logic to hide uncertainty, missing context, failed parsing,
+  unavailable services, or unresolved design questions. If the correct behavior
+  is unclear, stop and ask the user instead of masking the problem.
+
 ## Current Architecture Direction
 
 The project is moving from keyword-only retrieval toward a stable repair

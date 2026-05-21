@@ -16,6 +16,8 @@ This folder is the entry point for runtime, WSL, Aliyun, and local operations.
 - Do not use Windows fallback paths for project runtime.
 - Check PDF readiness with `.venv/bin/python scripts/check_pdf_runtime.py`.
 - Poppler commands required for PDF page/text work: `pdfinfo`, `pdftotext`, `pdftoppm`.
+- Use `docs/operations/troubleshooting.md` for common WSL, PDF, VS Code, and
+  local loop failures.
 
 ## Aliyun
 
@@ -26,4 +28,3 @@ This folder is the entry point for runtime, WSL, Aliyun, and local operations.
 
 Do not paste secrets into docs or commits. Confirm remote/GitHub network access
 before running remote Git operations.
-

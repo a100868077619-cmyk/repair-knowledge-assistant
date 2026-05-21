@@ -25,10 +25,24 @@ Current architecture focus before API hookup:
 1. Keep AGENTS.md, README.md, and docs/project-system/ as the project operating system.
 2. Keep the left-sidebar project folders as navigation anchors; do not move source into src/ without a migration plan.
 3. Benchmark/failure-case schema is now in place; keep adding real cases when web acceptance finds issues.
-4. Retrieval trace contract is now in place; next wire live traces to include query intent and material-unit ids.
-5. Material mapping generation contract is now in place; next decide where parser worker should persist generated mappings.
-6. Only after material mapping persistence is stable, connect query_intent to
-   services/api-query behind a low-risk internal field.
+4. Material mappings now sync into the local search dataset and API/web query results include material-unit ids and summaries.
+5. Web results should be page-first for mechanics: original page preview,
+   source/manual title, page number, and whole-manual link first; internal
+   material-unit ids and OSS page-image paths should remain hidden or folded
+   away from normal users.
+6. Query intent now suggests filters in API/web without silently changing user filters; next browser proof should cover vehicle suggestions plus material-unit evidence.
+7. Troubleshooting quick-reference now exists at docs/operations/troubleshooting.md; keep adding real WSL/PDF/editor failures as they are verified.
+8. Security and AI code-review guardrails now exist at docs/security/README.md; keep dependency, secret, injection, and fallback checks there.
+9. Add a simple Mermaid data-flow diagram under docs/project-system/ that shows the current small loop from PDF upload to ingest, parse, chunk, sync/search, and evidence query.
+10. Continue the exact-entity retrieval foundation. The first extractor now records automotive identifiers such as DTCs, terminal IDs, connector IDs, fuse IDs, relay IDs, ground points, wire colors, wire sizes, ECU IDs, and page codes in chunk metadata; next build a persisted entity index and add real failure cases from web testing.
+11. Continue the precision material lookup loop: validate the new upload
+    classification + document registry browser flow with the HAC-EPB manual,
+    then parse/sync and confirm that querying `C113486` returns the specific
+    evidence page plus the entire manual link.
+12. Keep the Bailian/token policy explicit: ordinary lookup does not call
+    Bailian; explanation mode calls Bailian only with selected evidence;
+    complex diagnosis can use multi-step retrieval plus Bailian as a higher-cost
+    mode.
 
 ## Catalog Architecture Follow-Up
 
@@ -46,6 +60,7 @@ Real query cases that should become benchmarks/failure cases:
 - 秦行李箱盖调整
 - 比亚迪秦窗控系统
 - 窗控系统故障症状表
+- HAC-EPB 故障码 C113486
 
 ## WSL PDF Runtime Command
 
@@ -56,8 +71,23 @@ Before accepting the next real PDF, run:
 If it reports missing dependencies, install the WSL PDF runtime with:
 
     sudo apt-get update
-    sudo apt-get install -y poppler-utils
+    sudo apt-get install -y poppler-utils fonts-noto-cjk
     .venv/bin/python -m pip install pypdf reportlab
+    fc-cache -fv
+
+Near-term documentation follow-up:
+
+- keep docs/operations/troubleshooting.md current for common WSL/PDF failures:
+  missing poppler tools, missing Python PDF packages, garbled extraction, path
+  confusion between Windows and WSL, editor opening the wrong file, and
+  encoding/font issues
+- keep fixes short and command-first so a new operator can recover quickly
+
+Optional but useful onboarding improvement:
+
+- add a Mermaid architecture/data-flow diagram showing:
+  web upload -> OSS ingest task -> parser worker -> normalized output ->
+  chunk JSONL -> local/cloud search sync -> query/evidence response
 
 ## Closed-Loop Target
 

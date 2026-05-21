@@ -50,6 +50,7 @@ docs/
   retrieval/         retrieval, rerank, verification, traces, truth policy
   acceptance/        real web-loop acceptance records and benchmark links
   operations/        WSL, Aliyun, local runtime and deployment notes
+  security/          AI-generated code safety, dependency, and secret checks
   architecture.md    high-level product architecture
   vehicle-catalog-architecture.md
   retrieval-truth-policy.md
@@ -106,6 +107,25 @@ follow these industry-proven retrieval patterns:
 - Keep answer generation evidence-only. The answer layer should summarize
   evidence, not invent repair facts.
 
+## Bailian And Token Cost Policy
+
+The product is retrieval-first, not chat-first. Normal mechanic lookup should
+return original source pages, page numbers, and whole-manual links without
+calling Bailian or any other large language model.
+
+Use three cost tiers:
+
+1. Ordinary lookup: do not call Bailian. Use catalogs, rules, lexical/entity
+   search, metadata filters, and rerank to return original pages quickly.
+2. Explanation: call Bailian only after retrieval has found a small set of
+   high-quality evidence pages. Bailian receives the selected evidence, not the
+   whole PDF.
+3. Complex diagnosis: allow multi-step retrieval plus Bailian reasoning only as
+   an explicit higher-cost mode.
+
+Bailian is an explanation layer, not the source of truth and not the primary
+retriever. It must not answer repair facts without retrieved evidence.
+
 ## What To Build Next
 
 Near-term architecture work should prioritize:
@@ -119,3 +139,11 @@ Near-term architecture work should prioritize:
 
 Do not jump to agent mesh or large-scale ingestion until these foundations are
 stable.
+
+## Operational Guardrails
+
+- Runtime and WSL recovery notes live in `docs/operations/`.
+- Common WSL, PDF, VS Code, and local loop failures live in
+  `docs/operations/troubleshooting.md`.
+- AI code safety, dependency review, secret handling, and fallback rules live in
+  `docs/security/README.md`.

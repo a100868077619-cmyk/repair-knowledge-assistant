@@ -96,6 +96,28 @@ The answer must not:
 - treat OCR-damaged text as authoritative without confidence flags
 - use old or weak evidence when stronger OEM evidence is available
 
+## Model Invocation Policy
+
+Large language models, including Aliyun Bailian, are optional explanation tools.
+They must not be used as the default retrieval path.
+
+For ordinary queries, return source-backed results directly:
+
+- original manual page preview when available
+- page number or page range
+- source file/manual title
+- whole-manual link
+- short source text snippet only when useful
+
+Call a model only when the user asks for explanation, summary, or complex
+diagnosis. Even then, the model input must be limited to the strongest retrieved
+evidence pages or chunks. Do not send whole PDFs to the model for normal query
+answering.
+
+The model must produce evidence-only explanations. If retrieval does not find
+enough evidence, the answer should remain `insufficient_evidence` instead of
+asking the model to guess.
+
 ## Minimum Verification Checks
 
 Before an answer is considered trustworthy, verification should check:
