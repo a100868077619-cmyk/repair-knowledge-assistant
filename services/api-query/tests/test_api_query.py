@@ -23,9 +23,13 @@ from api_query.app import (
     _aliyun_cli_path,
     _build_upload_object_key,
     _clean_upload_metadata,
+    _dedupe_evidence_results,
     _document_id_from_object_key,
+    _find_upload_duplicate_candidates,
+    _filter_evidence_by_core_entities,
     _load_material_mapping_index,
     _load_document_registry,
+    _match_core_repair_entities,
     _load_retriever_with_registry,
     _metadata_from_source_uri,
     _pdf_page_preview_block_reason,
@@ -40,6 +44,7 @@ from api_query.app import (
     _parse_multipart_upload,
     _run_upload,
     _suggest_filters_from_query_intent,
+    _sync_cloud_chunks,
     _upsert_upload_registry_record,
     _vehicle_catalog_summary,
     _upload_timeout_seconds,
@@ -146,6 +151,127 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(payload["suggested_filters"]["brand"], "比亚迪")
         self.assertEqual(payload["suggested_filters"]["model"], "秦")
         self.assertEqual(payload["suggested_filters"]["system"], "anti_theft")
+
+    def test_core_entity_filter_blocks_weak_battery_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "component.low_voltage_starter_lfp_battery",
+                    "entity_type": "component",
+                    "canonical_name": "起动型铁电池",
+                    "synonyms": ["起动型铁电池", "铁电池", "低压电池"],
+                    "broad_terms": ["电池", "起动"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("起动型铁电池", registry)
+        evidence = [
+            {
+                "text": "Audi Q5 hybrid quattro 混合动力 起动 高压蓄电池 电机",
+                "source_file": "ssp489_q5混合动力_cn.pdf",
+                "page_start": 23,
+                "page_end": 23,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_battery_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "component.low_voltage_starter_lfp_battery",
+                    "entity_type": "component",
+                    "canonical_name": "起动型铁电池",
+                    "synonyms": ["起动型铁电池", "铁电池", "低压电池"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("起动型铁电池", registry)
+        evidence = [
+            {
+                "text": "秦乘用车维修手册\n铁电池是起动型铁电池及电池管理器（BMS）的简称。",
+                "source_file": "hac-铁电池.pdf",
+                "page_start": 3,
+                "page_end": 3,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
+    def test_query_blocks_weak_match_when_core_entity_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks_path.write_text(
+                json.dumps(
+                    {
+                        "chunk_id": "chk_audi_battery",
+                        "document_id": "doc_audi",
+                        "chunk_type": "system_overview",
+                        "text": "Audi Q5 hybrid quattro 混合动力 起动 高压蓄电池 电机",
+                        "source_file": "ssp489_q5混合动力_cn.pdf",
+                        "source_uri": "oss://repair-knowledge-dev/raw/audi/q5/electric_drive/system_overview/ssp489_q5.pdf",
+                        "page_start": 23,
+                        "page_end": 23,
+                        "brand": "奥迪",
+                        "model": "Q5",
+                        "system": "electric_drive",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "component.low_voltage_starter_lfp_battery",
+                                "entity_type": "component",
+                                "canonical_name": "起动型铁电池",
+                                "synonyms": ["起动型铁电池", "铁电池", "低压电池"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "起动型铁电池", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["answer_mode"], "insufficient_evidence")
+        self.assertEqual(payload["evidence"], [])
+        self.assertEqual(payload["query_clarification"]["reason"], "core_entity_not_found")
 
     def test_suggest_filters_from_query_intent_does_not_fabricate_vehicle(self) -> None:
         suggestions = _suggest_filters_from_query_intent(
@@ -537,6 +663,7 @@ class ApiQueryTest(unittest.TestCase):
                 record = _upsert_upload_registry_record(
                     filename="HAC-EPB维修手册（最新）.pdf",
                     object_key="raw/byd/qin/epb/repair_manual/hac-epb.pdf",
+                    file_size_bytes=123456,
                     metadata=_clean_upload_metadata(
                         {
                             "brand": "byd",
@@ -569,7 +696,132 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(enriched["document"]["model"], "秦")
         self.assertEqual(record["brand_slug"], "byd")
         self.assertEqual(record["model_slug"], "qin")
+        self.assertEqual(record["file_size_bytes"], 123456)
         self.assertEqual(enriched["document"]["manual_link"], record["manual_link"])
+
+    def test_document_registry_falls_back_to_evidence_manual_summary(self) -> None:
+        evidence = {
+            "source_file": "SSP489_Q5混合动力_CN.pdf",
+            "source_uri": "oss://repair-knowledge-dev/raw/brand-audi/q5/electric_drive/system_overview/SSP489_Q5混合动力_CN.pdf",
+            "page_start": 44,
+            "page_end": 44,
+            "brand": "奥迪",
+            "model": "Q5",
+            "system": "混合动力",
+            "doc_type": "系统说明",
+        }
+
+        enriched = _attach_document_registry(evidence, {"by_source_uri": {}, "by_document_id": {}})
+
+        self.assertEqual(enriched["document"]["source_file"], "SSP489_Q5混合动力_CN.pdf")
+        self.assertEqual(enriched["document"]["title"], "SSP489_Q5混合动力_CN")
+        self.assertEqual(enriched["document"]["manual_link"], evidence["source_uri"])
+
+    def test_dedupe_evidence_results_collapses_same_manual_page_uploads(self) -> None:
+        evidence = [
+            {
+                "chunk_id": "a",
+                "source_file": "SSP489_Q5混合动力_CN.pdf",
+                "source_uri": "oss://bucket/raw/a/SSP489_Q5混合动力_CN.pdf",
+                "page_start": 44,
+                "page_end": 44,
+                "score": 10,
+            },
+            {
+                "chunk_id": "b",
+                "source_file": "ssp489_q5混合动力_cn--20260521120000-74c885fb.pdf",
+                "source_uri": "oss://bucket/raw/b/ssp489_q5混合动力_cn--20260521120000-74c885fb.pdf",
+                "page_start": 44,
+                "page_end": 44,
+                "score": 9,
+            },
+            {
+                "chunk_id": "c",
+                "source_file": "SSP489_Q5混合动力_CN.pdf",
+                "source_uri": "oss://bucket/raw/a/SSP489_Q5混合动力_CN.pdf",
+                "page_start": 45,
+                "page_end": 45,
+                "score": 8,
+            },
+        ]
+
+        deduped = _dedupe_evidence_results(evidence)
+
+        self.assertEqual([item["chunk_id"] for item in deduped], ["a", "c"])
+
+    def test_find_upload_duplicate_candidates_by_name_and_size(self) -> None:
+        registry = {
+            "records": [
+                {
+                    "document_id": "doc_hac_epb",
+                    "title": "HAC-EPB维修手册（最新）",
+                    "source_file": "HAC-EPB维修手册（最新）.pdf",
+                    "file_size_bytes": 123456,
+                    "manual_link": "oss://repair-knowledge-dev/raw/byd/qin/epb/manual.pdf",
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system_label": "电子驻车",
+                    "doc_type_label": "维修手册",
+                    "review_status": "declared_pending_parse_check",
+                }
+            ]
+        }
+
+        matches = _find_upload_duplicate_candidates(
+            filename="HAC-EPB维修手册（最新）.pdf",
+            size=123456,
+            registry=registry,
+        )
+
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0]["document_id"], "doc_hac_epb")
+        self.assertIn("文件名完全相同", matches[0]["match_reasons"])
+        self.assertIn("文件大小相同", matches[0]["match_reasons"])
+
+    def test_upload_duplicates_endpoint_returns_registry_matches(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            registry_path = Path(temp_dir) / "document_registry.jsonl"
+            registry_path.write_text(
+                json.dumps(
+                    {
+                        "document_id": "doc_existing",
+                        "title": "HAC-EPB维修手册（最新）",
+                        "source_file": "HAC-EPB维修手册（最新）.pdf",
+                        "file_size_bytes": 123456,
+                        "manual_link": "oss://repair-knowledge-dev/raw/byd/qin/epb/manual.pdf",
+                        "brand": "比亚迪",
+                        "model": "秦",
+                        "system_label": "电子驻车",
+                        "doc_type_label": "维修手册",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            previous = os.environ.get("DOCUMENT_REGISTRY_PATH")
+            os.environ["DOCUMENT_REGISTRY_PATH"] = str(registry_path)
+            try:
+                conn = HTTPConnection(self.host, self.port)
+                body = json.dumps(
+                    {
+                        "filename": "HAC-EPB维修手册（最新）.pdf",
+                        "size": 123456,
+                    },
+                    ensure_ascii=False,
+                )
+                conn.request("POST", "/upload/duplicates", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                response = conn.getresponse()
+                payload = json.loads(response.read().decode("utf-8"))
+            finally:
+                if previous is None:
+                    os.environ.pop("DOCUMENT_REGISTRY_PATH", None)
+                else:
+                    os.environ["DOCUMENT_REGISTRY_PATH"] = previous
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["duplicate_count"], 1)
+        self.assertEqual(payload["duplicates"][0]["document_id"], "doc_existing")
 
     def test_document_registry_overrides_chunk_classification_for_search(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -689,6 +941,61 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertIn(response.status, {200, 500})
         self.assertTrue("status" in payload or "error" in payload)
+
+    def test_sync_cloud_chunks_merges_local_parsed_chunks(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            chunks_path = temp_root / "data" / "cloud-search" / "combined_chunks.jsonl"
+            cloud_chunks_dir = chunks_path.parent / "chunks"
+            local_parse_dir = temp_root / "data" / "web-parse-latest"
+            cloud_chunks_dir.mkdir(parents=True)
+            local_parse_dir.mkdir(parents=True)
+            (cloud_chunks_dir / "cloud.chunks.jsonl").write_text(
+                json.dumps(
+                    {
+                        "chunk_id": "chk_cloud",
+                        "chunk_type": "text",
+                        "text": "云端旧资料",
+                        "source_file": "cloud.pdf",
+                        "source_uri": "oss://bucket/chunks/cloud.pdf",
+                        "page_start": 1,
+                        "page_end": 1,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (local_parse_dir / "doc_hac_铁电池.chunks.jsonl").write_text(
+                json.dumps(
+                    {
+                        "chunk_id": "chk_local_battery",
+                        "chunk_type": "text",
+                        "text": "秦乘用车维修手册 起动型铁电池",
+                        "source_file": "hac-铁电池.pdf",
+                        "source_uri": "oss://bucket/raw/hac-铁电池.pdf",
+                        "page_start": 1,
+                        "page_end": 1,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            with (
+                patch("api_query.app.ROOT", temp_root),
+                patch("api_query.app.subprocess.run") as run_mock,
+            ):
+                run_mock.return_value.returncode = 0
+                run_mock.return_value.stdout = ""
+                run_mock.return_value.stderr = ""
+                _sync_cloud_chunks(chunks_path)
+
+            merged = chunks_path.read_text(encoding="utf-8")
+
+        self.assertIn("云端旧资料", merged)
+        self.assertIn("起动型铁电池", merged)
 
     def test_parse_latest_endpoint_exists(self) -> None:
         conn = HTTPConnection(self.host, self.port)

@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from retriever import LocalRetriever
 
@@ -30,6 +30,7 @@ SUPPORTED_UPLOAD_SUFFIXES = {".txt", ".pdf"}
 DEFAULT_UPLOAD_TIMEOUT_SECONDS = 180
 VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.nev.seed.json"
 REPAIR_CATALOG_PATH = ROOT / "config" / "catalog" / "repair_system_tree.cn.json"
+REPAIR_ENTITY_SYNONYMS_PATH = ROOT / "config" / "catalog" / "repair_entity_synonyms.cn.json"
 DOCUMENT_REGISTRY_PATH = ROOT / "data" / "registry" / "document_registry.jsonl"
 OSS_CATALOG_CACHE_DIR = ROOT / "data" / "catalog-cache"
 
@@ -40,10 +41,12 @@ def create_handler(chunks_path: Path):
 
     material_mappings_path = _material_mappings_path_for_chunks(chunks_path)
     document_registry = _load_document_registry(_document_registry_path())
+    repair_entity_registry = _load_repair_entity_registry(_repair_entity_synonyms_path())
     retriever_holder = {
         "retriever": _load_retriever_with_registry(chunks_path, document_registry),
         "material_index": _load_material_mapping_index(material_mappings_path),
         "document_registry": document_registry,
+        "repair_entity_registry": repair_entity_registry,
     }
     root = chunks_path.resolve().parents[2] if "data" in chunks_path.parts else Path.cwd()
 
@@ -112,6 +115,10 @@ def create_handler(chunks_path: Path):
                 self._serve_page_image(parsed.path, root)
                 return
 
+            if parsed.path.startswith("/manual-viewer/"):
+                self._serve_manual_viewer(parsed.path, root)
+                return
+
             if parsed.path.startswith("/manuals/"):
                 self._serve_manual(parsed.path, root)
                 return
@@ -153,6 +160,10 @@ def create_handler(chunks_path: Path):
                 self._handle_upload_preview()
                 return
 
+            if parsed.path == "/upload/duplicates":
+                self._handle_upload_duplicates()
+                return
+
             if parsed.path == "/catalog/vehicles/match":
                 self._handle_vehicle_match()
                 return
@@ -173,6 +184,10 @@ def create_handler(chunks_path: Path):
                     return
 
                 expanded_question = _expand_query_terms(question)
+                core_entities = _match_core_repair_entities(
+                    expanded_question,
+                    retriever_holder["repair_entity_registry"],
+                )
                 query_intent = _parse_query_intent_for_api(expanded_question)
                 suggested_filters = _suggest_filters_from_query_intent(query_intent)
                 filters = _clean_filters(payload.get("filters", {}))
@@ -214,6 +229,8 @@ def create_handler(chunks_path: Path):
                     )
                     for result in results
                 ]
+                evidence = _dedupe_evidence_results(evidence, limit=top_k)
+                evidence = _filter_evidence_by_core_entities(evidence, core_entities)
                 material_units = _material_units_for_evidence(evidence, retriever_holder["material_index"])
                 material_units = [
                     _attach_document_to_material_unit(unit, retriever_holder["document_registry"])
@@ -243,9 +260,10 @@ def create_handler(chunks_path: Path):
                         "filters": effective_filters,
                         "relaxed_from_filters": relaxed_from_filters,
                         "query_intent": query_intent,
+                        "core_entities": core_entities,
                         "suggested_filters": suggested_filters,
-                        "query_clarification": _query_clarification_hint(query_intent, evidence),
-                        "answer_mode": "evidence_only",
+                        "query_clarification": _query_clarification_hint(query_intent, evidence, core_entities),
+                        "answer_mode": "evidence_only" if evidence else "insufficient_evidence",
                         "trace_id": trace["trace_id"],
                         "verification": verification_payload,
                         "material_units": material_units,
@@ -297,6 +315,7 @@ def create_handler(chunks_path: Path):
                             filename=upload["filename"],
                             object_key=object_key,
                             metadata=declared_metadata,
+                            file_size_bytes=len(upload["content"]),
                         ),
                         "next": "FC will create an ingest report under reports/ingest-tasks/.",
                     },
@@ -364,6 +383,36 @@ def create_handler(chunks_path: Path):
                     {"error": f"Upload preview failed: {exc}"},
                 )
 
+        def _handle_upload_duplicates(self) -> None:
+            try:
+                payload = self._read_json()
+                filename = str(payload.get("filename", "")).strip()
+                size = _safe_int(payload.get("size"))
+                if not filename:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Field 'filename' is required."})
+                    return
+                matches = _find_upload_duplicate_candidates(
+                    filename=filename,
+                    size=size,
+                    registry=_load_document_registry(_document_registry_path()),
+                )
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "filename": filename,
+                        "size": size,
+                        "duplicate_count": len(matches),
+                        "duplicates": matches,
+                    },
+                )
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": f"Upload duplicate check failed: {exc}"},
+                )
+
         def _handle_vehicle_match(self) -> None:
             try:
                 payload = self._read_json()
@@ -423,6 +472,63 @@ def create_handler(chunks_path: Path):
             self.end_headers()
             self.wfile.write(body)
 
+        def _serve_manual_viewer(self, request_path: str, root: Path) -> None:
+            source_file = unquote(request_path.removeprefix("/manual-viewer/")).strip()
+            source_path = _find_local_source_pdf(root, source_file)
+            if source_path is None:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Manual PDF not found in local cache."})
+                return
+
+            cache_key = _page_image_cache_key(source_path.name, str(source_path))
+            image_path = root / "data" / "page-images" / cache_key / "page-0001.png"
+            _ensure_page_image(source_path, image_path, 1)
+            image_url = f"/page-images/{cache_key}/page-0001.png" if image_path.is_file() else ""
+            pdf_url = f"/manuals/{quote(source_path.name)}"
+            title = source_path.stem
+            image_html = (
+                f'<img src="{image_url}" alt="第一页预览" />'
+                if image_url
+                else '<p class="notice">第一页预览生成失败，可使用下面的 PDF 直链。</p>'
+            )
+            html = f"""<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{_html_escape(title)}</title>
+    <style>
+      body {{ margin: 0; background: #f4f1ea; color: #1c2b2a; font-family: sans-serif; }}
+      header {{ position: sticky; top: 0; display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 22px; background: rgba(255,255,255,.94); border-bottom: 1px solid #d7ded8; }}
+      h1 {{ margin: 0; font-size: 18px; }}
+      a {{ color: #00695f; font-weight: 700; text-decoration: none; }}
+      main {{ max-width: 980px; margin: 24px auto; padding: 0 18px 40px; }}
+      .page {{ background: white; border: 1px solid #d7ded8; border-radius: 14px; padding: 18px; box-shadow: 0 12px 40px rgba(33,45,43,.12); }}
+      img {{ display: block; width: 100%; height: auto; }}
+      .notice {{ padding: 18px; background: #fff8db; border-radius: 10px; }}
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>{_html_escape(title)}</h1>
+      <nav>
+        <a href="{pdf_url}">打开 PDF 原文件</a>
+      </nav>
+    </header>
+    <main>
+      <section class="page">
+        {image_html}
+      </section>
+    </main>
+  </body>
+</html>"""
+            body = html.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
         def _serve_manual(self, request_path: str, root: Path) -> None:
             source_file = unquote(request_path.removeprefix("/manuals/")).strip()
             source_path = _find_local_source_pdf(root, source_file)
@@ -433,6 +539,11 @@ def create_handler(chunks_path: Path):
             body = source_path.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/pdf")
+            self.send_header(
+                "Content-Disposition",
+                f"inline; filename=\"manual.pdf\"; filename*=UTF-8''{quote(source_path.name)}",
+            )
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self._send_cors_headers()
             self.end_headers()
@@ -490,6 +601,19 @@ def _document_registry_path() -> Path:
     return DOCUMENT_REGISTRY_PATH
 
 
+def _repair_entity_synonyms_path() -> Path:
+    configured = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+    if configured:
+        return Path(configured)
+    return REPAIR_ENTITY_SYNONYMS_PATH
+
+
+def _load_repair_entity_registry(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"entities": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _load_material_mapping_index(path: Path) -> dict[str, dict[str, Any]]:
     by_chunk_id: dict[str, dict[str, Any]] = {}
     by_unit_id: dict[str, dict[str, Any]] = {}
@@ -514,13 +638,15 @@ def _load_material_mapping_index(path: Path) -> dict[str, dict[str, Any]]:
 def _load_document_registry(path: Path) -> dict[str, dict[str, Any]]:
     by_source_uri: dict[str, dict[str, Any]] = {}
     by_document_id: dict[str, dict[str, Any]] = {}
+    records: list[dict[str, Any]] = []
     if not path.exists():
-        return {"by_source_uri": by_source_uri, "by_document_id": by_document_id}
+        return {"by_source_uri": by_source_uri, "by_document_id": by_document_id, "records": records}
 
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         record = json.loads(line)
+        records.append(record)
         document_id = str(record.get("document_id") or "")
         for key in ("source_uri", "original_source_uri", "canonical_source_uri", "manual_link"):
             value = str(record.get(key) or "")
@@ -528,7 +654,7 @@ def _load_document_registry(path: Path) -> dict[str, dict[str, Any]]:
                 by_source_uri[value] = record
         if document_id:
             by_document_id[document_id] = record
-    return {"by_source_uri": by_source_uri, "by_document_id": by_document_id}
+    return {"by_source_uri": by_source_uri, "by_document_id": by_document_id, "records": records}
 
 
 def _load_retriever_with_registry(
@@ -602,9 +728,12 @@ def _attach_document_registry(
     registry: dict[str, dict[str, Any]],
 ) -> dict[str, Any]:
     record = _find_document_registry_record(evidence, registry)
-    if not record:
-        return evidence
     enriched = dict(evidence)
+    if not record:
+        document = _document_summary_from_evidence(evidence)
+        if document:
+            enriched["document"] = document
+        return enriched
     enriched["document"] = _document_registry_summary(record)
     return enriched
 
@@ -630,6 +759,7 @@ def _document_registry_summary(record: dict[str, Any]) -> dict[str, Any]:
         "document_id": record.get("document_id"),
         "title": record.get("title"),
         "source_file": record.get("source_file"),
+        "file_size_bytes": record.get("file_size_bytes"),
         "brand": record.get("brand"),
         "brand_slug": record.get("brand_slug"),
         "model": record.get("model"),
@@ -645,6 +775,239 @@ def _document_registry_summary(record: dict[str, Any]) -> dict[str, Any]:
         "canonical_source_uri": record.get("canonical_source_uri"),
         "original_source_uri": record.get("original_source_uri"),
     }
+
+
+def _document_summary_from_evidence(evidence: dict[str, Any]) -> dict[str, Any] | None:
+    source_file = str(evidence.get("source_file") or "").strip()
+    source_uri = str(evidence.get("source_uri") or "").strip()
+    if not source_file and not source_uri:
+        return None
+
+    filename = source_file or unquote(source_uri.rstrip("/").split("/")[-1])
+    if not filename:
+        return None
+
+    metadata = _metadata_from_source_uri(source_uri)
+    return {
+        "document_id": evidence.get("document_id"),
+        "title": Path(filename).stem,
+        "source_file": filename,
+        "brand": evidence.get("brand") or metadata.get("brand"),
+        "model": evidence.get("model") or metadata.get("model"),
+        "year": evidence.get("year"),
+        "system": evidence.get("system") or metadata.get("system"),
+        "doc_type": evidence.get("doc_type") or metadata.get("doc_type"),
+        "manual_link": source_uri,
+        "canonical_source_uri": source_uri,
+        "original_source_uri": source_uri,
+    }
+
+
+def _dedupe_evidence_results(evidence: list[dict[str, Any]], limit: int | None = None) -> list[dict[str, Any]]:
+    deduped: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+    for item in evidence:
+        key = _evidence_dedupe_key(item)
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(item)
+        if limit is not None and len(deduped) >= limit:
+            break
+    return deduped
+
+
+def _match_core_repair_entities(
+    query: str,
+    registry: dict[str, Any],
+) -> list[dict[str, Any]]:
+    normalized_query = _normalize_repair_entity_text(query)
+    matches: list[dict[str, Any]] = []
+    for entity in registry.get("entities", []):
+        if not isinstance(entity, dict):
+            continue
+        synonyms = [
+            str(value)
+            for value in entity.get("synonyms", [])
+            if str(value or "").strip()
+        ]
+        matched_terms = [
+            term
+            for term in synonyms
+            if _normalize_repair_entity_text(term) in normalized_query
+        ]
+        if not matched_terms:
+            continue
+        matches.append(
+            {
+                "entity_id": entity.get("entity_id"),
+                "entity_type": entity.get("entity_type"),
+                "canonical_name": entity.get("canonical_name"),
+                "system_id": entity.get("system_id"),
+                "matched_terms": matched_terms,
+                "synonyms": synonyms,
+                "broad_terms": entity.get("broad_terms") or [],
+            }
+        )
+    return matches
+
+
+def _filter_evidence_by_core_entities(
+    evidence: list[dict[str, Any]],
+    core_entities: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if not core_entities:
+        return evidence
+    filtered = [
+        item
+        for item in evidence
+        if _evidence_matches_any_core_entity(item, core_entities)
+    ]
+    return filtered
+
+
+def _evidence_matches_any_core_entity(
+    evidence: dict[str, Any],
+    core_entities: list[dict[str, Any]],
+) -> bool:
+    searchable = _normalize_repair_entity_text(_evidence_search_text(evidence))
+    for entity in core_entities:
+        for synonym in entity.get("synonyms", []):
+            normalized = _normalize_repair_entity_text(str(synonym or ""))
+            if normalized and normalized in searchable:
+                return True
+    return False
+
+
+def _evidence_search_text(evidence: dict[str, Any]) -> str:
+    document = evidence.get("document") if isinstance(evidence.get("document"), dict) else {}
+    metadata = evidence.get("metadata") if isinstance(evidence.get("metadata"), dict) else {}
+    entities = metadata.get("extracted_entities") if isinstance(metadata.get("extracted_entities"), list) else []
+    entity_values = [
+        str(entity.get("normalized_value") or entity.get("value") or "")
+        for entity in entities
+        if isinstance(entity, dict)
+    ]
+    parts = [
+        evidence.get("text"),
+        evidence.get("section_title"),
+        evidence.get("source_file"),
+        evidence.get("source_uri"),
+        evidence.get("system"),
+        evidence.get("subsystem"),
+        evidence.get("doc_type"),
+        document.get("title"),
+        document.get("source_file"),
+        document.get("system"),
+        " ".join(entity_values),
+    ]
+    return " ".join(str(part) for part in parts if part)
+
+
+def _normalize_repair_entity_text(value: str) -> str:
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(value or "").casefold())
+
+
+def _evidence_dedupe_key(evidence: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        _evidence_document_family_key(evidence),
+        _safe_int(evidence.get("page_start")),
+        _safe_int(evidence.get("page_end")),
+    )
+
+
+def _evidence_document_family_key(evidence: dict[str, Any]) -> str:
+    document = evidence.get("document") if isinstance(evidence.get("document"), dict) else {}
+    for value in (
+        document.get("source_file"),
+        evidence.get("source_file"),
+        document.get("title"),
+        evidence.get("source_uri"),
+        evidence.get("section_title"),
+    ):
+        key = _source_file_family_key(str(value or ""))
+        if key:
+            return key
+    return str(evidence.get("chunk_id") or "")
+
+
+def _source_file_family_key(value: str) -> str:
+    if not value:
+        return ""
+    name = unquote(value.rstrip("/").split("/")[-1])
+    stem = Path(name).stem.casefold()
+    stem = re.sub(r"20\d{10,14}", "", stem)
+    stem = re.sub(r"[0-9a-f]{8}(?:-[0-9a-f]{4})*", "", stem)
+    stem = re.sub(r"最新|latest|副本|copy", "", stem)
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", stem)
+
+
+def _find_upload_duplicate_candidates(
+    *,
+    filename: str,
+    size: int | None,
+    registry: dict[str, Any],
+) -> list[dict[str, Any]]:
+    target_name = Path(filename).name
+    target_key = _filename_match_key(target_name)
+    matches: list[tuple[int, dict[str, Any]]] = []
+    for record in registry.get("records", []):
+        if not isinstance(record, dict):
+            continue
+        score = 0
+        reasons: list[str] = []
+        source_file = str(record.get("source_file") or "")
+        record_key = _filename_match_key(source_file)
+        if source_file and source_file == target_name:
+            score += 100
+            reasons.append("文件名完全相同")
+        elif record_key and record_key == target_key:
+            score += 80
+            reasons.append("规范化文件名相同")
+
+        record_size = _safe_int(record.get("file_size_bytes"))
+        if size is not None and record_size is not None and size == record_size:
+            score += 45
+            reasons.append("文件大小相同")
+
+        if score <= 0:
+            continue
+        matches.append((score, _duplicate_candidate_summary(record, score, reasons)))
+
+    matches.sort(key=lambda item: (-item[0], str(item[1].get("source_file") or "")))
+    return [item for _, item in matches[:8]]
+
+
+def _duplicate_candidate_summary(
+    record: dict[str, Any],
+    score: int,
+    reasons: list[str],
+) -> dict[str, Any]:
+    return {
+        "document_id": record.get("document_id"),
+        "title": record.get("title"),
+        "source_file": record.get("source_file"),
+        "file_size_bytes": record.get("file_size_bytes"),
+        "manual_link": record.get("manual_link") or record.get("source_uri"),
+        "brand": record.get("brand"),
+        "model": record.get("model"),
+        "year": record.get("year"),
+        "system": record.get("system_label") or record.get("system"),
+        "doc_type": record.get("doc_type_label") or record.get("doc_type"),
+        "review_status": record.get("review_status"),
+        "created_at": record.get("created_at"),
+        "match_score": score,
+        "match_reasons": reasons,
+    }
+
+
+def _filename_match_key(filename: str) -> str:
+    stem = Path(filename).stem.casefold()
+    stem = re.sub(r"20\d{10,14}", "", stem)
+    stem = re.sub(r"[0-9a-f]{8}", "", stem)
+    stem = re.sub(r"最新|latest|副本|copy", "", stem)
+    stem = re.sub(r"维修手册|手册|manual|repair", "", stem)
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", stem)
 
 
 def _attach_material_mapping(
@@ -886,9 +1249,22 @@ def _upload_schema() -> dict[str, Any]:
     repair_catalog = _load_repair_catalog().data
     brands: list[dict[str, Any]] = []
     models: list[dict[str, Any]] = []
+    vehicle_classes_by_code = {
+        str(item.get("code") or ""): str(item.get("name_cn") or item.get("code") or "")
+        for item in vehicle_catalog.get("vehicle_classes", [])
+    }
     seen_models: set[tuple[str, str]] = set()
 
     for group in vehicle_catalog.get("groups", []):
+        ownership = str(group.get("ownership") or "").strip()
+        brand_origin = _brand_origin_for_ownership(ownership)
+        group_vehicle_classes: set[str] = set()
+        for brand in group.get("brands", []):
+            for series in brand.get("series", []):
+                for model in series.get("models", []):
+                    vehicle_class = str(model.get("vehicle_class") or "").strip()
+                    if vehicle_class:
+                        group_vehicle_classes.add(vehicle_class)
         for brand in group.get("brands", []):
             brand_name = str(brand.get("name_cn") or "").strip()
             brand_id = str(brand.get("brand_id") or "").strip()
@@ -899,11 +1275,22 @@ def _upload_schema() -> dict[str, Any]:
                     "label": brand_name,
                     "value": brand_name,
                     "slug": _slug(brand_id or brand_name),
+                    "origin": brand_origin["value"],
+                    "origin_label": brand_origin["label"],
+                    "ownership": ownership,
+                    "vehicle_classes": sorted(group_vehicle_classes),
                 }
             )
             for series in brand.get("series", []):
                 series_name = str(series.get("name_cn") or "").strip()
                 series_id = str(series.get("series_id") or "").strip()
+                series_vehicle_classes = sorted(
+                    {
+                        str(model.get("vehicle_class") or "").strip()
+                        for model in series.get("models", [])
+                        if str(model.get("vehicle_class") or "").strip()
+                    }
+                )
                 if not series_name:
                     continue
                 model_key = (brand_name, series_name)
@@ -917,6 +1304,8 @@ def _upload_schema() -> dict[str, Any]:
                         "slug": _slug(series_id or series_name),
                         "brand": brand_name,
                         "brand_slug": _slug(brand_id or brand_name),
+                        "origin": brand_origin["value"],
+                        "vehicle_classes": series_vehicle_classes,
                     }
                 )
 
@@ -951,6 +1340,8 @@ def _upload_schema() -> dict[str, Any]:
 
     years = [str(year) for year in range(2026, 2009, -1)]
     return {
+        "vehicle_classes": _upload_vehicle_class_options(vehicle_classes_by_code),
+        "brand_origins": _upload_brand_origin_options(),
         "brands": sorted(brands, key=lambda item: item["label"]),
         "models": sorted(models, key=lambda item: (item["brand"], item["label"])),
         "years": years,
@@ -964,6 +1355,51 @@ def _upload_schema() -> dict[str, Any]:
             "doc_type": "",
         },
     }
+
+
+def _brand_origin_for_ownership(ownership: str) -> dict[str, str]:
+    mapping = {
+        "domestic_passenger": ("domestic", "国产品牌"),
+        "joint_venture": ("joint_venture", "合资品牌"),
+        "import": ("import", "进口品牌"),
+        "commercial": ("commercial", "商用车品牌"),
+    }
+    value, label = mapping.get(ownership, ("other", "其他品牌"))
+    return {"value": value, "label": label}
+
+
+def _upload_brand_origin_options() -> list[dict[str, str]]:
+    return [
+        {"label": "国产品牌", "value": "domestic", "slug": "domestic"},
+        {"label": "合资品牌", "value": "joint_venture", "slug": "joint_venture"},
+        {"label": "进口品牌", "value": "import", "slug": "import"},
+        {"label": "商用车品牌", "value": "commercial", "slug": "commercial"},
+        {"label": "其他品牌", "value": "other", "slug": "other"},
+    ]
+
+
+def _upload_vehicle_class_options(vehicle_classes_by_code: dict[str, str]) -> list[dict[str, str]]:
+    preferred = [
+        ("passenger_car", "乘用车"),
+        ("suv", "SUV"),
+        ("mpv", "MPV"),
+        ("pickup", "皮卡"),
+        ("light_commercial_vehicle", "轻型商用车"),
+        ("truck", "中重型商用车"),
+        ("logistics_vehicle", "物流车"),
+        ("bus", "客车"),
+        ("special_vehicle", "专用车"),
+    ]
+    seen: set[str] = set()
+    options: list[dict[str, str]] = []
+    for value, fallback_label in preferred:
+        label = vehicle_classes_by_code.get(value) or fallback_label
+        options.append({"label": label, "value": value, "slug": value})
+        seen.add(value)
+    for value, label in sorted(vehicle_classes_by_code.items(), key=lambda item: item[1]):
+        if value and value not in seen:
+            options.append({"label": label or value, "value": value, "slug": value})
+    return options
 
 
 def _match_vehicle_catalog(query: str) -> dict[str, Any]:
@@ -1206,6 +1642,17 @@ def _safe_int(value: Any) -> int | None:
         return None
 
 
+def _html_escape(value: str) -> str:
+    return (
+        str(value or "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#039;")
+    )
+
+
 def _min_source_priority(payload: dict[str, Any]) -> int | None:
     value = payload.get("min_source_priority")
     if value in (None, ""):
@@ -1379,6 +1826,8 @@ def _slug(value: str | None) -> str:
 
 def _clean_upload_metadata(fields: dict[str, str]) -> dict[str, str]:
     allowed = (
+        "vehicle_class",
+        "brand_origin",
         "brand",
         "brand_label",
         "model",
@@ -1403,6 +1852,7 @@ def _upsert_upload_registry_record(
     filename: str,
     object_key: str,
     metadata: dict[str, str],
+    file_size_bytes: int | None = None,
 ) -> dict[str, Any]:
     bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
     source_uri = f"oss://{bucket}/{object_key}"
@@ -1411,6 +1861,7 @@ def _upsert_upload_registry_record(
         "document_id": document_id,
         "title": metadata.get("title") or Path(filename).stem,
         "source_file": filename,
+        "file_size_bytes": file_size_bytes,
         "source_uri": source_uri,
         "original_source_uri": source_uri,
         "canonical_source_uri": source_uri,
@@ -1590,6 +2041,9 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
                 merged_by_id[str(chunk_id)] = json.dumps(record, ensure_ascii=False)
 
     files = sorted(chunks_dir.glob("*.jsonl"))
+    local_parse_dir = ROOT / "data" / "web-parse-latest"
+    if local_parse_dir.exists():
+        files.extend(sorted(local_parse_dir.glob("*.chunks.jsonl")))
     chunks_path.parent.mkdir(parents=True, exist_ok=True)
     for path in files:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -1610,6 +2064,11 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     handle.write(line + "\n")
+        if local_parse_dir.exists():
+            for path in sorted(local_parse_dir.glob("*.material-mappings.jsonl")):
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        handle.write(line + "\n")
 
 
 def _latest_ingest_report_uri() -> str:
@@ -1782,9 +2241,24 @@ def _clean_filters(filters: Any) -> dict[str, str]:
 def _query_clarification_hint(
     query_intent: dict[str, Any],
     evidence: list[dict[str, Any]],
+    core_entities: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     if evidence:
         return None
+    if core_entities:
+        entity = core_entities[0]
+        canonical = entity.get("canonical_name") or "核心部件"
+        synonyms = [
+            str(term)
+            for term in entity.get("synonyms", [])
+            if str(term or "").strip()
+        ][:5]
+        suffix = f"可尝试：{' / '.join(synonyms)}。" if synonyms else ""
+        return {
+            "need_clarification": True,
+            "reason": "core_entity_not_found",
+            "message": f"未找到“{canonical}”的精准资料；已拦截只命中弱词的结果。{suffix}",
+        }
     vehicle = (query_intent or {}).get("vehicle_intent") or {}
     repair = (query_intent or {}).get("repair_intent") or {}
     has_vehicle = bool(vehicle.get("matched"))

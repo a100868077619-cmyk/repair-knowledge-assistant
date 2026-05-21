@@ -246,6 +246,58 @@ button:disabled {
   font-style: normal;
 }
 
+.duplicate-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #dfc98a;
+  border-radius: 8px;
+  background: #fff8dc;
+  color: #6d5411;
+}
+
+.duplicate-panel[hidden] {
+  display: none;
+}
+
+.duplicate-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.duplicate-head strong {
+  color: #5f4708;
+}
+
+.duplicate-head span,
+.duplicate-detail span {
+  color: #7a641c;
+  font-size: 12px;
+}
+
+.duplicate-detail {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid rgba(122, 100, 28, 0.24);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.duplicate-detail strong,
+.duplicate-detail span {
+  overflow-wrap: anywhere;
+}
+
+.duplicate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .task-panel,
 .catalog-panel,
 .intent-panel {

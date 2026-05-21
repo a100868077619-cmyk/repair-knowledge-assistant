@@ -23,6 +23,18 @@
             <summary>资料归属声明</summary>
             <div class="filters">
               <label>
+                车辆大类
+                <select name="upload_vehicle_class">
+                  <option value="">全部车辆大类</option>
+                </select>
+              </label>
+              <label>
+                品牌来源
+                <select name="upload_brand_origin">
+                  <option value="">全部品牌来源</option>
+                </select>
+              </label>
+              <label>
                 品牌
                 <select name="upload_brand">
                   <option value="">请选择品牌</option>
@@ -65,6 +77,19 @@
           <div id="upload-destination-preview" class="upload-destination-preview">
             预计上传目录：raw/inbox
           </div>
+          <section id="duplicate-panel" class="duplicate-panel" hidden>
+            <div class="duplicate-head">
+              <strong>发现可能重复资料</strong>
+              <span id="duplicate-count">0 条</span>
+            </div>
+            <select id="duplicate-select" aria-label="可能重复的历史资料"></select>
+            <div id="duplicate-detail" class="duplicate-detail"></div>
+            <div class="duplicate-actions">
+              <button type="button" id="duplicate-continue-button" class="ghost-button small-button">继续上传新版本</button>
+              <button type="button" id="duplicate-reuse-button" class="secondary-button small-button">复用已有资料</button>
+              <button type="button" id="duplicate-cancel-button" class="ghost-button small-button">取消</button>
+            </div>
+          </section>
           <div class="actions compact-actions">
             <button type="submit" id="upload-button" class="secondary-button">上传到 OSS</button>
             <button type="button" id="parse-button" class="ghost-button">解析最新任务</button>
@@ -72,40 +97,6 @@
           </div>
           <p id="upload-status" class="status">支持小型 .txt / .pdf 文件。当前 MVP 上传限制：50MB。</p>
         </form>
-
-        <section class="task-panel">
-          <div class="task-head">
-            <strong>任务状态</strong>
-            <button type="button" id="tasks-button" class="ghost-button small-button">刷新</button>
-          </div>
-          <div id="task-summary" class="task-summary">尚未加载任务状态。</div>
-          <div id="tasks-list" class="tasks-list">尚未加载任务状态。</div>
-        </section>
-
-        <div id="metadata-hint" class="metadata-hint">最新解析任务的车型 metadata 会自动回填到下方查询区。</div>
-        <section id="intent-suggestions" class="intent-panel" aria-live="polite">
-          <div class="task-head">
-            <strong>意图建议</strong>
-            <button type="button" id="apply-intent-button" class="ghost-button small-button">应用建议</button>
-          </div>
-          <div id="intent-suggestion-text" class="task-summary">查询后会显示可手动应用的车型和系统建议。</div>
-        </section>
-        <section class="catalog-panel">
-          <div class="task-head">
-            <strong>新能源车型目录</strong>
-            <button type="button" id="vehicle-match-button" class="ghost-button small-button">识别车型</button>
-          </div>
-          <div id="vehicle-catalog-status" class="task-summary">正在读取车型目录状态...</div>
-          <div id="vehicle-match-result" class="metadata-hint">可根据问题文本识别品牌和车系，并回填到查询条件。</div>
-        </section>
-        <section id="task-context" class="task-context" aria-live="polite">
-          <div class="task-context-top">
-            <strong>当前任务上下文</strong>
-            <span id="task-context-badge" class="task-context-badge">未选中</span>
-          </div>
-          <div id="task-context-title" class="task-context-title">尚未切换任务。</div>
-          <div id="task-context-fields" class="task-context-fields">等待任务 metadata。</div>
-        </section>
 
         <form id="query-form" class="query-form" autocomplete="off">
           <label class="question-label" for="question">问题</label>
@@ -156,6 +147,40 @@
             <span id="status" class="status">API: http://127.0.0.1:8080</span>
           </div>
         </form>
+
+        <section class="task-panel">
+          <div class="task-head">
+            <strong>任务状态</strong>
+            <button type="button" id="tasks-button" class="ghost-button small-button">刷新</button>
+          </div>
+          <div id="task-summary" class="task-summary">尚未加载任务状态。</div>
+          <div id="tasks-list" class="tasks-list">尚未加载任务状态。</div>
+        </section>
+
+        <div id="metadata-hint" class="metadata-hint">最新解析任务的车型 metadata 会自动回填到上方查询区。</div>
+        <section id="intent-suggestions" class="intent-panel" aria-live="polite">
+          <div class="task-head">
+            <strong>意图建议</strong>
+            <button type="button" id="apply-intent-button" class="ghost-button small-button">应用建议</button>
+          </div>
+          <div id="intent-suggestion-text" class="task-summary">查询后会显示可手动应用的车型和系统建议。</div>
+        </section>
+        <section class="catalog-panel">
+          <div class="task-head">
+            <strong>新能源车型目录</strong>
+            <button type="button" id="vehicle-match-button" class="ghost-button small-button">识别车型</button>
+          </div>
+          <div id="vehicle-catalog-status" class="task-summary">正在读取车型目录状态...</div>
+          <div id="vehicle-match-result" class="metadata-hint">可根据问题文本识别品牌和车系，并回填到查询条件。</div>
+        </section>
+        <section id="task-context" class="task-context" aria-live="polite">
+          <div class="task-context-top">
+            <strong>当前任务上下文</strong>
+            <span id="task-context-badge" class="task-context-badge">未选中</span>
+          </div>
+          <div id="task-context-title" class="task-context-title">尚未切换任务。</div>
+          <div id="task-context-fields" class="task-context-fields">等待任务 metadata。</div>
+        </section>
       </section>
 
       <section class="result-panel">
@@ -167,6 +192,6 @@
       </section>
     </main>
 
-    <script src="./app.js?v=20260521-page-first-results"></script>
+    <script src="./app.js?v=20260521-duplicate-upload-check"></script>
   </body>
 </html>

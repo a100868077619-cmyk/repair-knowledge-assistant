@@ -5,6 +5,13 @@ const uploadForm = document.querySelector("#upload-form");
 const fileInput = document.querySelector("#material-file");
 const selectedFileEl = document.querySelector("#selected-file");
 const uploadDestinationPreviewEl = document.querySelector("#upload-destination-preview");
+const duplicatePanelEl = document.querySelector("#duplicate-panel");
+const duplicateCountEl = document.querySelector("#duplicate-count");
+const duplicateSelectEl = document.querySelector("#duplicate-select");
+const duplicateDetailEl = document.querySelector("#duplicate-detail");
+const duplicateContinueButton = document.querySelector("#duplicate-continue-button");
+const duplicateReuseButton = document.querySelector("#duplicate-reuse-button");
+const duplicateCancelButton = document.querySelector("#duplicate-cancel-button");
 const uploadButton = document.querySelector("#upload-button");
 const parseButton = document.querySelector("#parse-button");
 const syncButton = document.querySelector("#sync-button");
@@ -34,6 +41,8 @@ const systemInput = form.querySelector('input[name="system"]');
 const docTypeInput = form.querySelector('input[name="doc_type"]');
 const dtcInput = form.querySelector('input[name="dtc"]');
 const questionInput = form.querySelector('#question');
+const uploadVehicleClassInput = uploadForm.querySelector('[name="upload_vehicle_class"]');
+const uploadBrandOriginInput = uploadForm.querySelector('[name="upload_brand_origin"]');
 const uploadBrandInput = uploadForm.querySelector('[name="upload_brand"]');
 const uploadModelInput = uploadForm.querySelector('[name="upload_model"]');
 const uploadYearInput = uploadForm.querySelector('[name="upload_year"]');
@@ -44,18 +53,21 @@ const uploadTitleInput = uploadForm.querySelector('input[name="upload_title"]');
 
 const MAX_UPLOAD_SIZE_MB = 50;
 const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-const UI_BUILD_ID = "20260521-page-first-results";
+const UI_BUILD_ID = "20260521-duplicate-upload-check";
 
 let latestTaskId = "";
 let latestSuggestedFilters = {};
 let uploadSchema = null;
 let lastQueryPayload = null;
 let lastQueryWasRelaxed = false;
+let duplicateCandidates = [];
+let duplicateDecision = "none";
 
 initializeUiState();
 
-fileInput.addEventListener("change", () => {
+fileInput.addEventListener("change", async () => {
   const file = fileInput.files[0];
+  resetDuplicatePanel();
   if (!file) {
     selectedFileEl.textContent = "尚未选择文件。";
     updateUploadDestinationPreview({ verifyWithApi: true });
@@ -63,6 +75,7 @@ fileInput.addEventListener("change", () => {
   }
   selectedFileEl.textContent = `${file.name} | ${formatFileSize(file.size)}`;
   updateUploadDestinationPreview({ verifyWithApi: true });
+  await checkUploadDuplicates(file);
 });
 
 function initializeUiState() {
@@ -73,6 +86,8 @@ function initializeUiState() {
 }
 
 [
+  uploadVehicleClassInput,
+  uploadBrandOriginInput,
   uploadBrandInput,
   uploadModelInput,
   uploadSystemInput,
@@ -85,6 +100,7 @@ function initializeUiState() {
 });
 
 function handleUploadClassificationChange() {
+  filterUploadBrandOptions();
   filterUploadModelOptions();
   updateUploadDestinationPreview({ verifyWithApi: true });
 }
@@ -106,6 +122,24 @@ uploadForm.addEventListener("submit", async (event) => {
 
   if (file.size > MAX_UPLOAD_SIZE_BYTES) {
     uploadStatusEl.textContent = `文件太大。当前 MVP 限制为 ${MAX_UPLOAD_SIZE_MB}MB。`;
+    return;
+  }
+
+  if (duplicateDecision === "cancel") {
+    uploadStatusEl.textContent = "本次上传已取消。";
+    return;
+  }
+  if (duplicateDecision === "reuse") {
+    const selected = selectedDuplicateCandidate();
+    if (!selected) {
+      uploadStatusEl.textContent = "请先在可能重复资料中选择一条可复用记录。";
+      return;
+    }
+    uploadStatusEl.textContent = `已复用已有资料：${selected.title || selected.source_file || selected.document_id}。没有重复上传 OSS。`;
+    return;
+  }
+  if (duplicateCandidates.length > 0 && duplicateDecision !== "continue") {
+    uploadStatusEl.textContent = "发现可能重复资料。请选择“继续上传新版本”“复用已有资料”或“取消”。";
     return;
   }
 
@@ -196,12 +230,41 @@ parseButton.addEventListener("click", async () => {
 
 tasksButton.addEventListener("click", () => refreshTasks());
 tasksListEl.addEventListener("click", handleTaskSelection);
-resultsEl.addEventListener("click", handleResultPanelClick);
 if (vehicleMatchButton) {
   vehicleMatchButton.addEventListener("click", matchVehicleFromQuestion);
 }
 if (applyIntentButton) {
   applyIntentButton.addEventListener("click", applyLatestSuggestedFilters);
+}
+if (duplicateSelectEl) {
+  duplicateSelectEl.addEventListener("change", renderSelectedDuplicate);
+}
+if (duplicateContinueButton) {
+  duplicateContinueButton.addEventListener("click", () => {
+    duplicateDecision = "continue";
+    uploadStatusEl.textContent = "已选择继续上传新版本。";
+  });
+}
+if (duplicateReuseButton) {
+  duplicateReuseButton.addEventListener("click", () => {
+    duplicateDecision = "reuse";
+    const selected = selectedDuplicateCandidate();
+    if (selected) {
+      uploadStatusEl.textContent = `已选择复用已有资料：${selected.title || selected.source_file || selected.document_id}。不会重复上传 OSS。`;
+    }
+  });
+}
+if (duplicateCancelButton) {
+  duplicateCancelButton.addEventListener("click", () => {
+    duplicateDecision = "cancel";
+    if (fileInput) {
+      fileInput.value = "";
+    }
+    selectedFileEl.textContent = "尚未选择文件。";
+    uploadStatusEl.textContent = "已取消本次上传。";
+    resetDuplicatePanel();
+    updateUploadDestinationPreview({ verifyWithApi: true });
+  });
 }
 
 async function loadVehicleCatalogStatus() {
@@ -245,14 +308,138 @@ async function loadUploadSchema() {
   }
 }
 
+async function checkUploadDuplicates(file) {
+  if (!file || !duplicatePanelEl) {
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE}/upload/duplicates`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filename: file.name,
+        size: file.size,
+      }),
+    });
+    const data = await readJson(response);
+    if (!response.ok) {
+      throw new Error(data.error || "重复资料检查失败。");
+    }
+    duplicateCandidates = Array.isArray(data.duplicates) ? data.duplicates : [];
+    renderDuplicatePanel();
+  } catch (error) {
+    duplicateCandidates = [];
+    duplicateDecision = "none";
+    if (duplicatePanelEl) {
+      duplicatePanelEl.hidden = true;
+    }
+    uploadStatusEl.textContent = `重复资料检查失败：${cleanErrorMessage(error.message)}。仍可继续上传。`;
+  }
+}
+
+function renderDuplicatePanel() {
+  if (!duplicatePanelEl || !duplicateSelectEl) {
+    return;
+  }
+  if (duplicateCandidates.length === 0) {
+    duplicatePanelEl.hidden = true;
+    duplicateDecision = "none";
+    uploadStatusEl.textContent = "未发现同名或同大小的历史资料，可以正常上传。";
+    return;
+  }
+  duplicateDecision = "none";
+  duplicatePanelEl.hidden = false;
+  if (duplicateCountEl) {
+    duplicateCountEl.textContent = `${duplicateCandidates.length} 条`;
+  }
+  duplicateSelectEl.innerHTML = duplicateCandidates.map((item, index) => `
+    <option value="${index}">
+      ${escapeHtml(duplicateOptionLabel(item))}
+    </option>
+  `).join("");
+  renderSelectedDuplicate();
+  uploadStatusEl.textContent = "发现可能重复资料，请选择继续上传新版本、复用已有资料或取消。";
+}
+
+function renderSelectedDuplicate() {
+  if (!duplicateDetailEl) {
+    return;
+  }
+  const item = selectedDuplicateCandidate();
+  if (!item) {
+    duplicateDetailEl.textContent = "";
+    return;
+  }
+  const meta = [
+    item.brand,
+    item.model,
+    item.year,
+    item.system,
+    item.doc_type,
+    item.review_status,
+  ].filter(Boolean).join(" / ");
+  duplicateDetailEl.innerHTML = `
+    <strong>${escapeHtml(item.title || item.source_file || item.document_id || "历史资料")}</strong>
+    <span>${escapeHtml(meta || "资料归属待确认")}</span>
+    <span>${escapeHtml(formatFileSize(item.file_size_bytes))} | ${escapeHtml((item.match_reasons || []).join("，"))}</span>
+  `;
+}
+
+function selectedDuplicateCandidate() {
+  if (!duplicateSelectEl || duplicateCandidates.length === 0) {
+    return null;
+  }
+  const index = Number(duplicateSelectEl.value || 0);
+  return duplicateCandidates[index] || duplicateCandidates[0] || null;
+}
+
+function duplicateOptionLabel(item) {
+  const title = item.title || item.source_file || item.document_id || "历史资料";
+  const size = formatFileSize(Number(item.file_size_bytes));
+  const reasons = Array.isArray(item.match_reasons) ? item.match_reasons.join("，") : "";
+  return `${title} | ${size}${reasons ? ` | ${reasons}` : ""}`;
+}
+
+function resetDuplicatePanel() {
+  duplicateCandidates = [];
+  duplicateDecision = "none";
+  if (duplicatePanelEl) {
+    duplicatePanelEl.hidden = true;
+  }
+  if (duplicateSelectEl) {
+    duplicateSelectEl.innerHTML = "";
+  }
+  if (duplicateDetailEl) {
+    duplicateDetailEl.textContent = "";
+  }
+  if (duplicateCountEl) {
+    duplicateCountEl.textContent = "0 条";
+  }
+}
+
 function applyUploadSchema(schema) {
-  fillSelectOptions(uploadBrandInput, schema.brands || [], "请选择品牌");
+  fillSelectOptions(uploadVehicleClassInput, schema.vehicle_classes || [], "全部车辆大类");
+  fillSelectOptions(uploadBrandOriginInput, schema.brand_origins || [], "全部品牌来源");
+  fillSelectOptions(uploadBrandInput, schema.brands || [], "请选择品牌", (item, option) => {
+    if (item.origin) {
+      option.dataset.origin = item.origin;
+    }
+    if (Array.isArray(item.vehicle_classes)) {
+      option.dataset.vehicleClasses = item.vehicle_classes.join(",");
+    }
+  });
   fillSelectOptions(uploadModelInput, schema.models || [], "请选择车型/车系", (item, option) => {
     if (item.brand) {
       option.dataset.brand = item.brand;
     }
     if (item.brand_slug) {
       option.dataset.brandSlug = item.brand_slug;
+    }
+    if (item.origin) {
+      option.dataset.origin = item.origin;
+    }
+    if (Array.isArray(item.vehicle_classes)) {
+      option.dataset.vehicleClasses = item.vehicle_classes.join(",");
     }
   });
   fillSelectOptions(uploadSystemInput, schema.systems || [], "请选择系统");
@@ -351,19 +538,6 @@ function applyVehicleMatch(data) {
   if (vehicleMatchResultEl) {
     vehicleMatchResultEl.textContent = `已识别：${parts.join(" / ")}。已回填品牌和车型查询条件。`;
   }
-}
-
-function handleResultPanelClick(event) {
-  const manualLink = event.target.closest(".manual-link-card");
-  if (!manualLink) {
-    return;
-  }
-  const href = manualLink.getAttribute("href");
-  if (!href || href === "#") {
-    return;
-  }
-  event.preventDefault();
-  window.location.assign(href);
 }
 
 async function refreshTasks(options = {}) {
@@ -619,7 +793,7 @@ function renderResults(evidence, verification = {}, traceId = "", materialUnits 
         </div>
         <b>${escapeHtml(formatPageRange(item.page_start, item.page_end))}</b>
       </div>
-      ${renderDocumentLink(item.document)}
+      ${renderDocumentLink(item.document || documentFromEvidence(item))}
       ${renderPageImages(item.page_images || [])}
       ${renderPageImageNotice(item.page_image_notice)}
       ${renderEvidenceText(item.text)}
@@ -741,7 +915,7 @@ function renderDocumentLink(document) {
     document.review_status,
   ].filter(Boolean).join(" / ");
   return `
-    <a class="manual-link-card" href="${escapeHtml(href)}">
+    <a class="manual-link-card" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">
       <div>
         <strong>来源手册：${escapeHtml(title)}</strong>
         <span>${escapeHtml(meta || "资料归属待确认")}</span>
@@ -751,10 +925,30 @@ function renderDocumentLink(document) {
   `;
 }
 
+function documentFromEvidence(item) {
+  if (!item || (!item.source_file && !item.source_uri)) {
+    return null;
+  }
+  const sourceFile = item.source_file || sourceFileFromUri(item.source_uri);
+  if (!sourceFile) {
+    return null;
+  }
+  return {
+    title: sourceFile.replace(/\.pdf$/i, ""),
+    source_file: sourceFile,
+    manual_link: item.source_uri || "",
+    brand: item.brand,
+    model: item.model,
+    year: item.year,
+    system: item.system,
+    doc_type: item.doc_type,
+  };
+}
+
 function manualHref(document) {
   const sourceFile = manualSourceFile(document);
   if (sourceFile) {
-    return `${API_BASE}/manuals/${encodeURIComponent(sourceFile)}`;
+    return `${API_BASE}/manual-viewer/${encodeURIComponent(sourceFile)}`;
   }
   return document.manual_link || "#";
 }
@@ -770,6 +964,19 @@ function manualSourceFile(document) {
     return document.manual_link.split("/").pop();
   }
   return "";
+}
+
+function sourceFileFromUri(uri) {
+  const value = String(uri || "");
+  if (!value) {
+    return "";
+  }
+  const filename = value.split("/").filter(Boolean).pop() || "";
+  try {
+    return decodeURIComponent(filename);
+  } catch (_) {
+    return filename;
+  }
 }
 
 function renderMaterialRefs(label, refs) {
@@ -1006,6 +1213,8 @@ async function verifyUploadPreviewWithApi(filename, localDirectory, safeFilename
 
 function uploadMetadata() {
   return {
+    vehicle_class: fieldValue(uploadVehicleClassInput),
+    brand_origin: fieldValue(uploadBrandOriginInput),
     brand: selectedSlug(uploadBrandInput),
     brand_label: fieldValue(uploadBrandInput),
     model: selectedSlug(uploadModelInput),
@@ -1062,14 +1271,48 @@ function selectedSlug(input) {
   return option && option.dataset.slug ? option.dataset.slug : slugForUpload(input.value);
 }
 
+function filterUploadBrandOptions() {
+  if (!uploadBrandInput) {
+    return;
+  }
+  const selectedOrigin = uploadBrandOriginInput ? uploadBrandOriginInput.value : "";
+  const selectedVehicleClass = uploadVehicleClassInput ? uploadVehicleClassInput.value : "";
+  for (const option of uploadBrandInput.options) {
+    if (!option.value) {
+      option.hidden = false;
+      continue;
+    }
+    const origin = option.dataset.origin || "";
+    const vehicleClasses = (option.dataset.vehicleClasses || "").split(",").filter(Boolean);
+    const originMatches = !selectedOrigin || !origin || origin === selectedOrigin;
+    const classMatches = !selectedVehicleClass || vehicleClasses.length === 0 || vehicleClasses.includes(selectedVehicleClass);
+    option.hidden = !(originMatches && classMatches);
+  }
+  const current = uploadBrandInput.selectedOptions[0];
+  if (current && current.hidden) {
+    uploadBrandInput.value = "";
+  }
+}
+
 function filterUploadModelOptions() {
   if (!uploadBrandInput || !uploadModelInput) {
     return;
   }
   const selectedBrand = uploadBrandInput.value;
+  const selectedOrigin = uploadBrandOriginInput ? uploadBrandOriginInput.value : "";
+  const selectedVehicleClass = uploadVehicleClassInput ? uploadVehicleClassInput.value : "";
   for (const option of uploadModelInput.options) {
+    if (!option.value) {
+      option.hidden = false;
+      continue;
+    }
     const optionBrand = option.dataset.brand || "";
-    option.hidden = Boolean(optionBrand && selectedBrand && optionBrand !== selectedBrand);
+    const origin = option.dataset.origin || "";
+    const vehicleClasses = (option.dataset.vehicleClasses || "").split(",").filter(Boolean);
+    const brandMatches = !selectedBrand || !optionBrand || optionBrand === selectedBrand;
+    const originMatches = !selectedOrigin || !origin || origin === selectedOrigin;
+    const classMatches = !selectedVehicleClass || vehicleClasses.length === 0 || vehicleClasses.includes(selectedVehicleClass);
+    option.hidden = !(brandMatches && originMatches && classMatches);
   }
   const current = uploadModelInput.selectedOptions[0];
   if (current && current.hidden) {
@@ -1151,5 +1394,6 @@ function escapeHtml(value) {
 refreshTasks({ quiet: true });
 loadVehicleCatalogStatus();
 loadUploadSchema();
+filterUploadBrandOptions();
 filterUploadModelOptions();
 updateUploadDestinationPreview({ verifyWithApi: true });
