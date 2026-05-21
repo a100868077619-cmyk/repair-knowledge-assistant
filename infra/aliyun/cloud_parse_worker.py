@@ -11,9 +11,15 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "packages" / "schema"))
 sys.path.insert(0, str(ROOT / "packages" / "document-parser"))
 sys.path.insert(0, str(ROOT / "packages" / "chunker"))
+sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 
 from chunker import chunk_document
+from catalog import build_material_mappings, load_catalog, load_repair_catalog
 from document_parser import parse_document
+
+
+VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.nev.seed.json"
+REPAIR_CATALOG_PATH = ROOT / "config" / "catalog" / "repair_system_tree.cn.json"
 
 
 def _load_vehicle_taxonomy() -> dict:
@@ -179,9 +185,11 @@ def parse_report_task(
     document = parse_document(source_path, source_uri=source_uri)
     document = _with_metadata(document, _infer_metadata(object_key, document))
     chunks = chunk_document(document)
+    material_mappings = _build_material_mappings(chunks, bucket=bucket)
 
     normalized_path = work_dir / f"{document.document_id}.normalized.json"
     chunks_path = work_dir / f"{document.document_id}.chunks.jsonl"
+    material_mappings_path = work_dir / f"{document.document_id}.material-mappings.jsonl"
     normalized_path.write_text(
         json.dumps(document.to_dict(), ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -190,19 +198,27 @@ def parse_report_task(
         "".join(json.dumps(chunk.to_dict(), ensure_ascii=False) + "\n" for chunk in chunks),
         encoding="utf-8",
     )
+    material_mappings_path.write_text(
+        "".join(json.dumps(mapping, ensure_ascii=False) + "\n" for mapping in material_mappings),
+        encoding="utf-8",
+    )
 
     normalized_uri = f"oss://{bucket}/normalized/{document.document_id}.json"
     chunks_uri = f"oss://{bucket}/chunks/{document.document_id}.jsonl"
+    material_mappings_uri = f"oss://{bucket}/material-mappings/{document.document_id}.jsonl"
     oss_cp(aliyun, region, normalized_path, normalized_uri)
     oss_cp(aliyun, region, chunks_path, chunks_uri)
+    oss_cp(aliyun, region, material_mappings_path, material_mappings_uri)
 
     status = {
         "task_id": task["task_id"],
         "source_uri": source_uri,
         "normalized_uri": normalized_uri,
         "chunks_uri": chunks_uri,
+        "material_mappings_uri": material_mappings_uri,
         "page_count": len(document.pages),
         "chunk_count": len(chunks),
+        "material_mapping_count": len(material_mappings),
         "status": "PARSED",
     }
     status_path = work_dir / f"{task['task_id']}.parse-status.json"
@@ -210,6 +226,22 @@ def parse_report_task(
     status_uri = f"oss://{bucket}/reports/parse-status/{task['task_id']}.json"
     oss_cp(aliyun, region, status_path, status_uri)
     return status
+
+
+def _build_material_mappings(chunks: list, *, bucket: str) -> list[dict]:
+    vehicle_catalog = load_catalog(VEHICLE_CATALOG_PATH).data
+    repair_catalog = load_repair_catalog(REPAIR_CATALOG_PATH).data
+    return build_material_mappings(
+        chunks,
+        vehicle_catalog=vehicle_catalog,
+        repair_catalog=repair_catalog,
+        page_image_base_uri=f"oss://{bucket}/page-images",
+        provenance={
+            "source_type": "parser_chunker",
+            "parser": "cloud_parse_worker",
+            "review_status": "auto",
+        },
+    )
 
 
 def _infer_metadata(object_key: str, document) -> dict[str, str]:
@@ -223,6 +255,7 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
     metadata: dict[str, str] = {}
 
     metadata.update(_taxonomy_metadata(object_key, text_body))
+    metadata.update(_metadata_from_raw_path(object_key))
 
     for part in parts:
         if part.isdigit() and len(part) == 4:
@@ -302,6 +335,18 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
     else:
         metadata.setdefault("doc_type", "repair_manual")
 
+    return metadata
+
+
+def _metadata_from_raw_path(object_key: str) -> dict[str, str]:
+    parts = [part for part in object_key.split("/") if part]
+    if len(parts) < 5 or parts[0] != "raw" or parts[1] == "inbox":
+        return {}
+    metadata: dict[str, str] = {}
+    field_names = ("brand", "model", "system", "doc_type")
+    for field_name, value in zip(field_names, parts[1:5]):
+        if value:
+            metadata[field_name] = value
     return metadata
 
 

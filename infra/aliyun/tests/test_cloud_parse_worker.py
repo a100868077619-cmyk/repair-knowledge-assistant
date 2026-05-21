@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "infra" / "aliyun"))
@@ -205,6 +208,82 @@ class CloudParseWorkerImportTest(unittest.TestCase):
         self.assertEqual(metadata["energy_type"], "BEV")
         self.assertEqual(metadata["classification_status"], "metadata_conflict")
         self.assertIn("path_brand_id=byd", metadata["classification_note"])
+
+    def test_parse_report_persists_material_mappings(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            work_dir = Path(temp_dir) / "worker"
+            upload_source = Path(temp_dir) / "source.txt"
+            upload_source.write_text(
+                "比亚迪 秦 防盗系统 ECU端子图\n"
+                "防盗控制器 电源 搭铁 CAN线\n\n"
+                "端子号 线色 端子描述 正常值\n"
+                "1 R 电源 12V\n",
+                encoding="utf-8",
+            )
+            report_source = Path(temp_dir) / "report.json"
+            report_source.write_text(
+                json.dumps(
+                    {
+                        "task": {
+                            "task_id": "tsk_material_mapping",
+                            "bucket": "repair-knowledge-dev",
+                            "object_key": "raw/inbox/byd-qin-anti-theft.txt",
+                        }
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            copied_to_oss: dict[str, str] = {}
+
+            def fake_oss_cp(_aliyun: Path, _region: str, source: str | Path, destination: str | Path) -> None:
+                source_text = str(source)
+                destination_text = str(destination)
+                destination_path = Path(destination)
+                if source_text.endswith("/reports/ingest-tasks/task.json"):
+                    destination_path.parent.mkdir(parents=True, exist_ok=True)
+                    destination_path.write_text(report_source.read_text(encoding="utf-8"), encoding="utf-8")
+                    return
+                if source_text.endswith("/raw/inbox/byd-qin-anti-theft.txt"):
+                    destination_path.parent.mkdir(parents=True, exist_ok=True)
+                    destination_path.write_text(upload_source.read_text(encoding="utf-8"), encoding="utf-8")
+                    return
+                if destination_text.startswith("oss://"):
+                    copied_to_oss[destination_text] = Path(source).read_text(encoding="utf-8")
+                    return
+                raise AssertionError(f"unexpected oss_cp call: {source} -> {destination}")
+
+            with patch("cloud_parse_worker.oss_cp", side_effect=fake_oss_cp):
+                status = parse_report_task(
+                    aliyun=Path("aliyun"),
+                    region="cn-beijing",
+                    report_uri="oss://repair-knowledge-dev/reports/ingest-tasks/task.json",
+                    work_dir=work_dir,
+                )
+
+            self.assertEqual(status["status"], "PARSED")
+            self.assertGreaterEqual(status["material_mapping_count"], 1)
+            self.assertEqual(
+                status["material_mappings_uri"],
+                "oss://repair-knowledge-dev/material-mappings/doc_byd_qin_anti_theft.jsonl",
+            )
+            self.assertIn(status["material_mappings_uri"], copied_to_oss)
+            mappings = [
+                json.loads(line)
+                for line in copied_to_oss[status["material_mappings_uri"]].splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(mappings), status["material_mapping_count"])
+            self.assertEqual(mappings[0]["source_document_id"], "doc_byd_qin_anti_theft")
+            self.assertEqual(mappings[0]["repair_refs"][0]["system_id"], "anti_theft")
+            self.assertEqual(
+                mappings[0]["content_refs"][0]["page_image_uri"],
+                "oss://repair-knowledge-dev/page-images/doc_byd_qin_anti_theft/page-0001.png",
+            )
+            self.assertIn(
+                "material_mappings_uri",
+                json.loads(copied_to_oss["oss://repair-knowledge-dev/reports/parse-status/tsk_material_mapping.json"]),
+            )
 
 
 if __name__ == "__main__":

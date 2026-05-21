@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .automotive_entities import extract_entities, values_by_type
 from repair_schema import NormalizedDocument, RetrievalChunk
 
 CHUNKER_VERSION = "0.2.0"
@@ -160,7 +161,7 @@ _SPEC_HINTS = (
     "规格",
 )
 
-_FAULT_CODE_PATTERN = re.compile(r"\b[PCBU][0-9A-F]{4}\b", re.IGNORECASE)
+_FAULT_CODE_PATTERN = re.compile(r"\b[PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?\b", re.IGNORECASE)
 _NUMBERED_STEP_PATTERN = re.compile(r"(^|\n)\s*(step\s*)?\d+[\.\)]\s+", re.IGNORECASE)
 _SPEC_VALUE_PATTERN = re.compile(r"\b\d+(\.\d+)?\s?(l|ml|nm|n·m|bar|kpa|psi|v|a|mm)\b", re.IGNORECASE)
 _FLUID_VALUE_PATTERN = re.compile(r"\b\d+(\.\d+)?\s?(l|ml)\b", re.IGNORECASE)
@@ -192,6 +193,7 @@ def chunk_document(document: NormalizedDocument) -> list[RetrievalChunk]:
             for part_index, part in enumerate(_split_long_text(section_text), start=1):
                 chunk_type = _classify_chunk(part)
                 chunk_id = _chunk_id(document.document_id, page.page_number, section_index, part_index)
+                extracted_entities = extract_entities(part)
                 chunks.append(
                     RetrievalChunk(
                         chunk_id=chunk_id,
@@ -225,7 +227,8 @@ def chunk_document(document: NormalizedDocument) -> list[RetrievalChunk]:
                             "chunker_version": CHUNKER_VERSION,
                             "page_metadata": page.metadata,
                             "risk_level": _risk_level(chunk_type),
-                            "detected_values": _detected_values(part),
+                            "detected_values": _detected_values(part, extracted_entities),
+                            "extracted_entities": extracted_entities,
                         },
                     )
                 )
@@ -327,6 +330,7 @@ def _build_system_diagram_chunk(
     page_code = _detect_page_code(text)
     title = _detect_section_title(text) or "System diagram"
     diagram = _diagram_metadata(text)
+    extracted_entities = extract_entities(text)
     if page_code:
         diagram["page_code"] = page_code
 
@@ -362,7 +366,8 @@ def _build_system_diagram_chunk(
             "chunker_version": CHUNKER_VERSION,
             "page_metadata": page.metadata,
             "risk_level": _risk_level("system_diagram"),
-            "detected_values": _detected_values(text),
+            "detected_values": _detected_values(text, extracted_entities),
+            "extracted_entities": extracted_entities,
             "diagram": diagram,
             "content_unit": {
                 "unit_type": "ecu_terminal_reference" if following_page else "page",
@@ -389,12 +394,15 @@ def _has_hint(lowered_text: str, hints: tuple[str, ...]) -> bool:
     return any(hint in lowered_text for hint in hints)
 
 
-def _detected_values(text: str) -> dict[str, list[str]]:
+def _detected_values(text: str, extracted_entities: list[dict[str, Any]] | None = None) -> dict[str, list[str]]:
     values: dict[str, list[str]] = {}
-    fault_codes = sorted({match.upper() for match in _FAULT_CODE_PATTERN.findall(text)})
+    entity_values = values_by_type(extracted_entities or extract_entities(text))
+    fault_codes = sorted(set(entity_values.get("dtc_code") or []))
     fluid_values = sorted({match.group(0) for match in _FLUID_VALUE_PATTERN.finditer(text)})
     torque_values = sorted({match.group(0) for match in _TORQUE_VALUE_PATTERN.finditer(text)})
     wiring_refs = sorted({match.group(0) for match in _WIRING_VALUE_PATTERN.finditer(text)})
+    for entity_type in ("terminal_id", "pin_id", "connector_id", "fuse_id", "relay_id", "ground_point"):
+        wiring_refs.extend(entity_values.get(entity_type) or [])
     if fault_codes:
         values["fault_codes"] = fault_codes
     if fluid_values:
@@ -402,7 +410,7 @@ def _detected_values(text: str) -> dict[str, list[str]]:
     if torque_values:
         values["torque_values"] = torque_values
     if wiring_refs:
-        values["wiring_refs"] = wiring_refs
+        values["wiring_refs"] = sorted(set(wiring_refs))
     return values
 
 

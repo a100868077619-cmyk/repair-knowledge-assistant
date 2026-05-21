@@ -200,6 +200,44 @@ class RepairChunkerTest(unittest.TestCase):
             "ecu_terminal_reference",
         )
         self.assertEqual(chunk.metadata["content_unit"]["complete_pages"], [11, 12])
+        entity_values = {
+            entity["normalized_value"]
+            for entity in chunk.metadata["extracted_entities"]
+        }
+        self.assertIn("G2R-28", entity_values)
+        self.assertIn("T03-4", entity_values)
+        self.assertIn("W/R", entity_values)
+        self.assertIn("W/B", entity_values)
+
+
+    def test_extended_dtc_code_is_detected(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_hac_epb",
+            source_uri="oss://repair-knowledge/raw/hac-epb.pdf",
+            source_file="hac-epb.pdf",
+            content_type="application/pdf",
+            parser_version="0.1.0",
+            pages=[
+                NormalizedPage(
+                    page_number=7,
+                    text="HAC-EPB 故障码 C113486 驻车制动开关信号异常。",
+                    metadata={"extraction_method": "pdftotext"},
+                )
+            ],
+            metadata={"system": "EPB", "doc_type": "repair_manual"},
+        )
+
+        chunks = chunk_document(document)
+
+        self.assertEqual(len(chunks), 1)
+        chunk = chunks[0]
+        self.assertEqual(chunk.chunk_type, "fault_code")
+        self.assertIn("C113486", chunk.metadata["detected_values"]["fault_codes"])
+        entities = chunk.metadata["extracted_entities"]
+        self.assertIn(
+            {"entity_type": "dtc_code", "value": "C113486", "normalized_value": "C113486", "raw_text": "C113486", "confidence": 0.98, "source": "regex"},
+            entities,
+        )
 
 
     def test_chunk_ids_are_stable(self) -> None:
@@ -214,4 +252,3 @@ class RepairChunkerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

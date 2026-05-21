@@ -198,6 +198,68 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(results[0].chunk["chunk_type"], "fault_code")
         self.assertIn("P0171", results[0].chunk["text"])
 
+    def test_retrieves_extended_dtc_from_extracted_entities(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_hac_epb_c113486",
+                "document_id": "doc_hac_epb",
+                "chunk_type": "fault_code",
+                "text": "HAC-EPB 故障码 C113486 驻车制动开关信号异常。",
+                "source_file": "hac-epb.pdf",
+                "source_uri": "oss://repair-knowledge/raw/hac-epb.pdf",
+                "page_start": 7,
+                "page_end": 7,
+                "system": "EPB",
+                "doc_type": "repair_manual",
+                "metadata": {
+                    "detected_values": {"fault_codes": ["C113486"]},
+                    "extracted_entities": [
+                        {
+                            "entity_type": "dtc_code",
+                            "value": "C113486",
+                            "normalized_value": "C113486",
+                            "raw_text": "C113486",
+                            "confidence": 0.98,
+                            "source": "regex",
+                        }
+                    ],
+                },
+            }
+        ])
+
+        results = retriever.search("C113486", filters={"dtc": "C113486"})
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_hac_epb_c113486")
+
+    def test_retrieves_wiring_entity_exact_match(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_epb_connector",
+                "document_id": "doc_epb",
+                "chunk_type": "wiring",
+                "text": "连接器 EPB-C1 端子 A12 通过保险丝 F10 供电，继电器 R1 控制。",
+                "source_file": "epb.pdf",
+                "source_uri": "oss://repair-knowledge/raw/epb.pdf",
+                "page_start": 4,
+                "page_end": 4,
+                "metadata": {
+                    "detected_values": {"wiring_refs": ["EPB-C1", "A12", "F10", "R1"]},
+                    "extracted_entities": [
+                        {"entity_type": "connector_id", "value": "EPB-C1", "normalized_value": "EPB-C1", "raw_text": "EPB-C1", "confidence": 0.93, "source": "regex"},
+                        {"entity_type": "terminal_id", "value": "A12", "normalized_value": "A12", "raw_text": "A12", "confidence": 0.92, "source": "regex"},
+                        {"entity_type": "fuse_id", "value": "F10", "normalized_value": "F10", "raw_text": "F10", "confidence": 0.9, "source": "regex"},
+                        {"entity_type": "relay_id", "value": "R1", "normalized_value": "R1", "raw_text": "R1", "confidence": 0.88, "source": "regex"},
+                    ],
+                },
+            }
+        ])
+
+        results = retriever.search("EPB-C1 A12 F10")
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_epb_connector")
+
     def test_retrieves_system_diagram_by_diagram_metadata(self) -> None:
         retriever = LocalRetriever([
             {
@@ -229,6 +291,30 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].chunk["chunk_type"], "system_diagram")
         self.assertEqual(results[0].chunk["page_start"], 3)
+
+    def test_retrieves_nev_hybrid_by_broad_chinese_keyword(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_audi_hybrid",
+                "document_id": "doc_audi_hybrid",
+                "chunk_type": "system_overview",
+                "text": "Audi Q5 hybrid quattro 是奥迪公司第一款高级 SUV 级的完全混合动力车。",
+                "source_file": "ssp489_q5混合动力_cn.pdf",
+                "source_uri": "oss://repair-knowledge-dev/raw/brand-audi/series-e_tron_6cba1191/electric_drive/system_overview/ssp489_q5混合动力_cn.pdf",
+                "page_start": 2,
+                "page_end": 2,
+                "brand": "brand-audi",
+                "model": "series-e_tron_6cba1191",
+                "system": "electric_drive",
+                "doc_type": "system_overview",
+                "metadata": {"detected_values": {}},
+            }
+        ])
+
+        results = retriever.search("混合动力", top_k=1)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_audi_hybrid")
 
 
     def test_retrieves_complete_ecu_terminal_reference_unit(self) -> None:

@@ -24,6 +24,16 @@ DOMAIN_TERMS = (
     "控制框图",
     "车身控制器",
     "智能钥匙",
+    "混合动力",
+    "插电混动",
+    "高压系统",
+    "高压蓄电池",
+    "动力电池",
+    "电驱动",
+    "驱动电机",
+    "电机控制器",
+    "能量回收",
+    "车载电网",
     "传感器",
     "继电器",
     "控制器",
@@ -192,6 +202,8 @@ def _matches_filters(chunk: dict[str, Any], filters: dict[str, str | None]) -> b
         chunk_value = chunk.get(key)
         if chunk_value is not None and str(chunk_value).lower() == normalized_value:
             continue
+        if key in {"brand", "model", "system"} and _fuzzy_match_field(chunk_value, str(value)):
+            continue
         if not searchable:
             searchable = _searchable_text(chunk).lower()
         if (
@@ -201,6 +213,21 @@ def _matches_filters(chunk: dict[str, Any], filters: dict[str, str | None]) -> b
             continue
         return False
     return True
+
+
+def _fuzzy_match_field(chunk_value: Any, filter_value: str) -> bool:
+    left = _norm_field(chunk_value)
+    right = _norm_field(filter_value)
+    if not left or not right:
+        return False
+    return left in right or right in left
+
+
+def _norm_field(value: Any) -> str:
+    text = str(value or "").casefold()
+    text = re.sub(r"[\s_\-·/]+", "", text)
+    text = re.sub(r"[（）()【】\[\]{}:：,，.。]+", "", text)
+    return text
 
 
 def _is_unknown_year(chunk: dict[str, Any]) -> bool:
@@ -238,7 +265,18 @@ def _to_int(value: Any) -> int | None:
 def _searchable_text(chunk: dict[str, Any]) -> str:
     metadata = chunk.get("metadata") or {}
     detected = metadata.get("detected_values") or {}
+    entities = metadata.get("extracted_entities") or []
     diagram = metadata.get("diagram") or {}
+    entity_values = [
+        str(entity.get("normalized_value") or entity.get("value") or "")
+        for entity in entities
+        if isinstance(entity, dict)
+    ]
+    entity_types = [
+        str(entity.get("entity_type") or "")
+        for entity in entities
+        if isinstance(entity, dict)
+    ]
     parts = [
         chunk.get("section_title"),
         chunk.get("chunk_type"),
@@ -260,6 +298,9 @@ def _searchable_text(chunk: dict[str, Any]) -> str:
         chunk.get("doc_type"),
         chunk.get("source_type"),
         " ".join(detected.get("fault_codes") or []),
+        " ".join(detected.get("wiring_refs") or []),
+        " ".join(entity_values),
+        " ".join(entity_types),
         " ".join(diagram.get("components") or []),
         " ".join(diagram.get("signals") or []),
         diagram.get("page_code"),
@@ -273,6 +314,7 @@ def _tokenize(text: str) -> set[str]:
 
 def _tokenize_in_order(text: str) -> list[str]:
     tokens = [token.lower() for token in TOKEN_PATTERN.findall(text)]
+    tokens.extend(_chinese_subterms(tokens))
     lowered = text.lower()
     for term in DOMAIN_TERMS:
         if term.lower() in lowered:
@@ -280,6 +322,17 @@ def _tokenize_in_order(text: str) -> list[str]:
     for year in re.findall(r"(19\d{2}|20\d{2}|21\d{2})年?", text):
         tokens.append(year.lower())
     return tokens
+
+
+def _chinese_subterms(tokens: list[str]) -> list[str]:
+    subterms: list[str] = []
+    for token in tokens:
+        if not re.fullmatch(r"[\u4e00-\u9fff]{4,}", token):
+            continue
+        for size in (2, 3, 4):
+            for index in range(0, len(token) - size + 1):
+                subterms.append(token[index:index + size])
+    return subterms
 
 
 def _lexical_recall_score(
@@ -452,6 +505,7 @@ def _content_unit_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
 def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
     metadata = chunk.get("metadata") or {}
     detected = metadata.get("detected_values") or {}
+    entities = metadata.get("extracted_entities") or []
     query_lower = query.lower()
     bonus = 0.0
     for values, weight in (
@@ -463,6 +517,19 @@ def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
         for value in detected.get(values) or []:
             if str(value).lower() in query_lower:
                 bonus += weight
+    for entity in entities:
+        if not isinstance(entity, dict):
+            continue
+        value = str(entity.get("normalized_value") or entity.get("value") or "")
+        entity_type = str(entity.get("entity_type") or "")
+        if not value or value.lower() not in query_lower:
+            continue
+        if entity_type == "dtc_code":
+            bonus += 1.8
+        elif entity_type in {"terminal_id", "pin_id", "connector_id", "fuse_id", "relay_id", "ground_point"}:
+            bonus += 1.35
+        else:
+            bonus += 0.75
     return bonus
 
 
@@ -488,8 +555,8 @@ def _intent_bonus(query: str, chunk_type: str) -> float:
 
 
 def _exact_value_bonus(query: str, text: str) -> float:
-    query_codes = set(re.findall(r"\b[PCBU][0-9A-F]{4}\b", query, re.IGNORECASE))
-    if query_codes and query_codes & set(re.findall(r"\b[PCBU][0-9A-F]{4}\b", text, re.IGNORECASE)):
+    query_codes = set(re.findall(r"\b[PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?\b", query, re.IGNORECASE))
+    if query_codes and query_codes & set(re.findall(r"\b[PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?\b", text, re.IGNORECASE)):
         return 1.5
     return 0.0
 
@@ -498,9 +565,18 @@ def _exact_value_bonus(query: str, text: str) -> float:
 def _matches_dtc_filter(chunk: dict[str, Any], value: str) -> bool:
     metadata = chunk.get("metadata") or {}
     detected = metadata.get("detected_values") or {}
+    entities = metadata.get("extracted_entities") or []
     fault_codes = detected.get("fault_codes") or []
     if any(str(code).lower() == value.lower() for code in fault_codes):
         return True
+    for entity in entities:
+        if not isinstance(entity, dict):
+            continue
+        if entity.get("entity_type") != "dtc_code":
+            continue
+        entity_value = str(entity.get("normalized_value") or entity.get("value") or "")
+        if entity_value.lower() == value.lower():
+            return True
     text = str(chunk.get("text") or "")
     section_title = str(chunk.get("section_title") or "")
     target = value.lower()

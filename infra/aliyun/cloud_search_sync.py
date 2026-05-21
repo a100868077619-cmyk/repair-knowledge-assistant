@@ -36,10 +36,16 @@ def sync_chunks(
     bucket: str,
     work_dir: Path,
     output: Path,
+    material_mappings_output: Path | None = None,
 ) -> dict:
     chunks_dir = work_dir / "chunks"
+    material_mappings_dir = work_dir / "material-mappings"
     chunks_dir.mkdir(parents=True, exist_ok=True)
+    material_mappings_dir.mkdir(parents=True, exist_ok=True)
     output.parent.mkdir(parents=True, exist_ok=True)
+    if material_mappings_output is None:
+        material_mappings_output = output.with_name("combined_material_mappings.jsonl")
+    material_mappings_output.parent.mkdir(parents=True, exist_ok=True)
 
     run(
         [
@@ -55,9 +61,29 @@ def sync_chunks(
         ]
     )
 
+    run(
+        [
+            str(aliyun),
+            "oss",
+            "cp",
+            f"oss://{bucket}/material-mappings/",
+            str(material_mappings_dir),
+            "--region",
+            region,
+            "--recursive",
+            "--force",
+        ]
+    )
+
     files = sorted(chunks_dir.glob("*.jsonl"))
+    mapping_files = sorted(material_mappings_dir.glob("*.jsonl"))
     with output.open("w", encoding="utf-8") as handle:
         for path in files:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    handle.write(line + "\n")
+    with material_mappings_output.open("w", encoding="utf-8") as handle:
+        for path in mapping_files:
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     handle.write(line + "\n")
@@ -66,6 +92,9 @@ def sync_chunks(
         "downloaded_files": [str(path) for path in files],
         "combined_chunks": str(output),
         "chunk_file_count": len(files),
+        "downloaded_material_mapping_files": [str(path) for path in mapping_files],
+        "combined_material_mappings": str(material_mappings_output),
+        "material_mapping_file_count": len(mapping_files),
     }
 
 
@@ -80,9 +109,21 @@ def main() -> None:
         type=Path,
         default=Path("data/cloud-search/combined_chunks.jsonl"),
     )
+    parser.add_argument(
+        "--material-mappings-output",
+        type=Path,
+        default=Path("data/cloud-search/combined_material_mappings.jsonl"),
+    )
     args = parser.parse_args()
 
-    result = sync_chunks(args.aliyun, args.region, args.bucket, args.work_dir, args.output)
+    result = sync_chunks(
+        args.aliyun,
+        args.region,
+        args.bucket,
+        args.work_dir,
+        args.output,
+        args.material_mappings_output,
+    )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
