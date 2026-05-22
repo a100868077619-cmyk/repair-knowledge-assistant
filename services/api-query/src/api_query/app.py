@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 from typing import Any
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from retriever import LocalRetriever
 
@@ -116,7 +116,7 @@ def create_handler(chunks_path: Path):
                 return
 
             if parsed.path.startswith("/manual-viewer/"):
-                self._serve_manual_viewer(parsed.path, root)
+                self._serve_manual_viewer(parsed.path, root, parsed.query)
                 return
 
             if parsed.path.startswith("/manuals/"):
@@ -472,24 +472,35 @@ def create_handler(chunks_path: Path):
             self.end_headers()
             self.wfile.write(body)
 
-        def _serve_manual_viewer(self, request_path: str, root: Path) -> None:
+        def _serve_manual_viewer(self, request_path: str, root: Path, query: str = "") -> None:
             source_file = unquote(request_path.removeprefix("/manual-viewer/")).strip()
             source_path = _find_local_source_pdf(root, source_file)
             if source_path is None:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Manual PDF not found in local cache."})
                 return
 
+            query_params = parse_qs(query)
+            requested_page = _safe_int((query_params.get("page") or ["1"])[0]) or 1
+            page_number = max(1, requested_page)
             cache_key = _page_image_cache_key(source_path.name, str(source_path))
-            image_path = root / "data" / "page-images" / cache_key / "page-0001.png"
-            _ensure_page_image(source_path, image_path, 1)
-            image_url = f"/page-images/{cache_key}/page-0001.png" if image_path.is_file() else ""
+            image_name = f"page-{page_number:04d}.png"
+            image_path = root / "data" / "page-images" / cache_key / image_name
+            _ensure_page_image(source_path, image_path, page_number)
+            image_url = f"/page-images/{cache_key}/{image_name}" if image_path.is_file() else ""
             pdf_url = f"/manuals/{quote(source_path.name)}"
+            viewer_url = f"/manual-viewer/{quote(source_path.name)}"
             title = source_path.stem
             image_html = (
-                f'<img src="{image_url}" alt="第一页预览" />'
+                f'<img src="{image_url}" alt="第 {page_number} 页预览" />'
                 if image_url
-                else '<p class="notice">第一页预览生成失败，可使用下面的 PDF 直链。</p>'
+                else '<p class="notice">本页预览生成失败，可使用上方 PDF 原文件入口。</p>'
             )
+            previous_link = (
+                f'<a href="{viewer_url}?page={page_number - 1}">上一页</a>'
+                if page_number > 1
+                else '<span>上一页</span>'
+            )
+            next_link = f'<a href="{viewer_url}?page={page_number + 1}">下一页</a>'
             html = f"""<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -501,6 +512,8 @@ def create_handler(chunks_path: Path):
       header {{ position: sticky; top: 0; display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 22px; background: rgba(255,255,255,.94); border-bottom: 1px solid #d7ded8; }}
       h1 {{ margin: 0; font-size: 18px; }}
       a {{ color: #00695f; font-weight: 700; text-decoration: none; }}
+      nav {{ display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }}
+      nav span {{ color: #8a938f; font-weight: 700; }}
       main {{ max-width: 980px; margin: 24px auto; padding: 0 18px 40px; }}
       .page {{ background: white; border: 1px solid #d7ded8; border-radius: 14px; padding: 18px; box-shadow: 0 12px 40px rgba(33,45,43,.12); }}
       img {{ display: block; width: 100%; height: auto; }}
@@ -511,6 +524,9 @@ def create_handler(chunks_path: Path):
     <header>
       <h1>{_html_escape(title)}</h1>
       <nav>
+        <span>第 {page_number} 页</span>
+        {previous_link}
+        {next_link}
         <a href="{pdf_url}">打开 PDF 原文件</a>
       </nav>
     </header>
@@ -1248,11 +1264,13 @@ def _upload_schema() -> dict[str, Any]:
     vehicle_catalog = _load_vehicle_catalog().data
     repair_catalog = _load_repair_catalog().data
     brands: list[dict[str, Any]] = []
+    families: list[dict[str, Any]] = []
     models: list[dict[str, Any]] = []
     vehicle_classes_by_code = {
         str(item.get("code") or ""): str(item.get("name_cn") or item.get("code") or "")
         for item in vehicle_catalog.get("vehicle_classes", [])
     }
+    seen_families: set[tuple[str, str]] = set()
     seen_models: set[tuple[str, str]] = set()
 
     for group in vehicle_catalog.get("groups", []):
@@ -1293,11 +1311,11 @@ def _upload_schema() -> dict[str, Any]:
                 )
                 if not series_name:
                     continue
-                model_key = (brand_name, series_name)
-                if model_key in seen_models:
+                family_key = (brand_name, series_name)
+                if family_key in seen_families:
                     continue
-                seen_models.add(model_key)
-                models.append(
+                seen_families.add(family_key)
+                family_item = (
                     {
                         "label": series_name,
                         "value": series_name,
@@ -1308,6 +1326,30 @@ def _upload_schema() -> dict[str, Any]:
                         "vehicle_classes": series_vehicle_classes,
                     }
                 )
+                families.append(family_item)
+                for model in series.get("models", []):
+                    model_name = str(model.get("name_cn") or "").strip()
+                    model_id = str(model.get("model_id") or "").strip()
+                    if not model_name:
+                        continue
+                    model_key = (brand_name, series_name, model_name)
+                    if model_key in seen_models:
+                        continue
+                    seen_models.add(model_key)
+                    models.append(
+                        {
+                            "label": model_name,
+                            "value": model_name,
+                            "slug": _slug(model_id or model_name),
+                            "brand": brand_name,
+                            "brand_slug": _slug(brand_id or brand_name),
+                            "family": series_name,
+                            "family_slug": _slug(series_id or series_name),
+                            "origin": brand_origin["value"],
+                            "energy_type": str(model.get("energy_type") or "").strip(),
+                            "powertrain": str(model.get("powertrain") or "").strip(),
+                        }
+                    )
 
     systems: list[dict[str, Any]] = []
     for group in repair_catalog.get("system_groups", []):
@@ -1340,15 +1382,16 @@ def _upload_schema() -> dict[str, Any]:
 
     years = [str(year) for year in range(2026, 2009, -1)]
     return {
-        "vehicle_classes": _upload_vehicle_class_options(vehicle_classes_by_code),
         "brand_origins": _upload_brand_origin_options(),
-        "brands": sorted(brands, key=lambda item: item["label"]),
-        "models": sorted(models, key=lambda item: (item["brand"], item["label"])),
+        "brands": sorted(brands, key=lambda item: _brand_sort_key(item["label"])),
+        "families": sorted(families, key=lambda item: (_brand_sort_key(item["brand"]), _model_sort_key(item["label"]))),
+        "models": sorted(models, key=lambda item: (_brand_sort_key(item["brand"]), _model_sort_key(item["family"]), _model_sort_key(item["label"]))),
         "years": years,
         "systems": sorted(systems, key=lambda item: item["label"]),
         "doc_types": sorted(doc_types, key=lambda item: item["label"]),
         "defaults": {
             "brand": "",
+            "family": "",
             "model": "",
             "year": "",
             "system": "",
@@ -1378,28 +1421,73 @@ def _upload_brand_origin_options() -> list[dict[str, str]]:
     ]
 
 
-def _upload_vehicle_class_options(vehicle_classes_by_code: dict[str, str]) -> list[dict[str, str]]:
-    preferred = [
-        ("passenger_car", "乘用车"),
-        ("suv", "SUV"),
-        ("mpv", "MPV"),
-        ("pickup", "皮卡"),
-        ("light_commercial_vehicle", "轻型商用车"),
-        ("truck", "中重型商用车"),
-        ("logistics_vehicle", "物流车"),
-        ("bus", "客车"),
-        ("special_vehicle", "专用车"),
-    ]
-    seen: set[str] = set()
-    options: list[dict[str, str]] = []
-    for value, fallback_label in preferred:
-        label = vehicle_classes_by_code.get(value) or fallback_label
-        options.append({"label": label, "value": value, "slug": value})
-        seen.add(value)
-    for value, label in sorted(vehicle_classes_by_code.items(), key=lambda item: item[1]):
-        if value and value not in seen:
-            options.append({"label": label or value, "value": value, "slug": value})
-    return options
+BRAND_PINYIN_SORT_KEYS = {
+    "阿维塔": "aweita",
+    "埃安": "aian",
+    "AITO问界": "wenjie",
+    "问界": "wenjie",
+    "比亚迪": "biyadi",
+    "奔腾新能源": "bentengxinnengyuan",
+    "长安启源": "changanqiyuan",
+    "创维汽车": "chuangweiqiche",
+    "东风风神新能源": "dongfengfengshenxinnengyuan",
+    "东风纳米": "dongfengnami",
+    "东风奕派": "dongfengyipai",
+    "方程豹": "fangchengbao",
+    "飞凡": "feifan",
+    "广汽传祺新能源": "guangqichuanqixinnengyuan",
+    "合创": "hechuang",
+    "红旗新能源": "hongqixinnengyuan",
+    "极狐": "jihu",
+    "极氪": "jike",
+    "极石": "jishi",
+    "江淮钇为": "jianghuaiyiwei",
+    "江铃新能源": "jianglingxinnengyuan",
+    "捷途新能源": "jietuxinnengyuan",
+    "岚图": "lantu",
+    "乐道": "ledao",
+    "理想": "lixiang",
+    "领克新能源": "lingkexinnengyuan",
+    "零跑": "lingpao",
+    "猛士": "mengshi",
+    "MG名爵新能源": "mingjuexinnengyuan",
+    "哪吒": "nezha",
+    "欧拉": "oula",
+    "奇瑞新能源": "qiruixinnengyuan",
+    "睿蓝汽车": "ruilanqiche",
+    "上汽荣威新能源": "shangqirongweixinnengyuan",
+    "尚界": "shangjie",
+    "深蓝": "shenlan",
+    "思皓新能源": "sihaoxinnengyuan",
+    "特斯拉": "tesila",
+    "腾势": "tengshi",
+    "魏牌": "weipai",
+    "五菱新能源": "wulingxinnengyuan",
+    "小米汽车": "xiaomiqiche",
+    "小鹏": "xiaopeng",
+    "享界": "xiangjie",
+    "星途星纪元": "xingtuxingjiyuan",
+    "仰望": "yangwang",
+    "智己": "zhiji",
+    "智界": "zhijie",
+    "尊界": "zunjie",
+}
+
+
+def _brand_sort_key(label: str) -> tuple[str, str]:
+    text = str(label or "").strip()
+    return (BRAND_PINYIN_SORT_KEYS.get(text, text), text)
+
+
+def _model_sort_key(label: str) -> tuple[int, str]:
+    text = str(label or "").strip()
+    song_order = {
+        "宋 PLUS": 10,
+        "宋 L": 20,
+        "宋 PRO": 30,
+        "宋 Ultra EV": 40,
+    }
+    return (song_order.get(text, 1000), text)
 
 
 def _match_vehicle_catalog(query: str) -> dict[str, Any]:
@@ -1830,6 +1918,8 @@ def _clean_upload_metadata(fields: dict[str, str]) -> dict[str, str]:
         "brand_origin",
         "brand",
         "brand_label",
+        "family",
+        "family_label",
         "model",
         "model_label",
         "year",

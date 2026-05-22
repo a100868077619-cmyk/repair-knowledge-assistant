@@ -23,12 +23,6 @@
             <summary>资料归属声明</summary>
             <div class="filters">
               <label>
-                车辆大类
-                <select name="upload_vehicle_class">
-                  <option value="">全部车辆大类</option>
-                </select>
-              </label>
-              <label>
                 品牌来源
                 <select name="upload_brand_origin">
                   <option value="">全部品牌来源</option>
@@ -41,9 +35,15 @@
                 </select>
               </label>
               <label>
-                车型
+                车型家族
+                <select name="upload_family">
+                  <option value="">请选择车型家族</option>
+                </select>
+              </label>
+              <label>
+                车系
                 <select name="upload_model">
-                  <option value="">请选择车型/车系</option>
+                  <option value="">请选择车系</option>
                 </select>
               </label>
               <label>
@@ -192,6 +192,6 @@
       </section>
     </main>
 
-    <script src="./app.js?v=20260521-duplicate-upload-check"></script>
+    <script src="./app.js?v=20260522-family-series-upload"></script>
   </body>
 </html>

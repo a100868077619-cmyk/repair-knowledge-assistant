@@ -41,9 +41,9 @@ const systemInput = form.querySelector('input[name="system"]');
 const docTypeInput = form.querySelector('input[name="doc_type"]');
 const dtcInput = form.querySelector('input[name="dtc"]');
 const questionInput = form.querySelector('#question');
-const uploadVehicleClassInput = uploadForm.querySelector('[name="upload_vehicle_class"]');
 const uploadBrandOriginInput = uploadForm.querySelector('[name="upload_brand_origin"]');
 const uploadBrandInput = uploadForm.querySelector('[name="upload_brand"]');
+const uploadFamilyInput = uploadForm.querySelector('[name="upload_family"]');
 const uploadModelInput = uploadForm.querySelector('[name="upload_model"]');
 const uploadYearInput = uploadForm.querySelector('[name="upload_year"]');
 const uploadSystemInput = uploadForm.querySelector('[name="upload_system"]');
@@ -53,7 +53,7 @@ const uploadTitleInput = uploadForm.querySelector('input[name="upload_title"]');
 
 const MAX_UPLOAD_SIZE_MB = 50;
 const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-const UI_BUILD_ID = "20260521-duplicate-upload-check";
+const UI_BUILD_ID = "20260522-family-series-upload";
 
 let latestTaskId = "";
 let latestSuggestedFilters = {};
@@ -86,9 +86,9 @@ function initializeUiState() {
 }
 
 [
-  uploadVehicleClassInput,
   uploadBrandOriginInput,
   uploadBrandInput,
+  uploadFamilyInput,
   uploadModelInput,
   uploadSystemInput,
   uploadDocTypeInput,
@@ -101,6 +101,7 @@ function initializeUiState() {
 
 function handleUploadClassificationChange() {
   filterUploadBrandOptions();
+  filterUploadFamilyOptions();
   filterUploadModelOptions();
   updateUploadDestinationPreview({ verifyWithApi: true });
 }
@@ -418,7 +419,6 @@ function resetDuplicatePanel() {
 }
 
 function applyUploadSchema(schema) {
-  fillSelectOptions(uploadVehicleClassInput, schema.vehicle_classes || [], "全部车辆大类");
   fillSelectOptions(uploadBrandOriginInput, schema.brand_origins || [], "全部品牌来源");
   fillSelectOptions(uploadBrandInput, schema.brands || [], "请选择品牌", (item, option) => {
     if (item.origin) {
@@ -428,7 +428,7 @@ function applyUploadSchema(schema) {
       option.dataset.vehicleClasses = item.vehicle_classes.join(",");
     }
   });
-  fillSelectOptions(uploadModelInput, schema.models || [], "请选择车型/车系", (item, option) => {
+  fillSelectOptions(uploadFamilyInput, schema.families || [], "请选择车型家族", (item, option) => {
     if (item.brand) {
       option.dataset.brand = item.brand;
     }
@@ -440,6 +440,23 @@ function applyUploadSchema(schema) {
     }
     if (Array.isArray(item.vehicle_classes)) {
       option.dataset.vehicleClasses = item.vehicle_classes.join(",");
+    }
+  });
+  fillSelectOptions(uploadModelInput, schema.models || [], "请选择车系", (item, option) => {
+    if (item.brand) {
+      option.dataset.brand = item.brand;
+    }
+    if (item.family) {
+      option.dataset.family = item.family;
+    }
+    if (item.brand_slug) {
+      option.dataset.brandSlug = item.brand_slug;
+    }
+    if (item.family_slug) {
+      option.dataset.familySlug = item.family_slug;
+    }
+    if (item.origin) {
+      option.dataset.origin = item.origin;
     }
   });
   fillSelectOptions(uploadSystemInput, schema.systems || [], "请选择系统");
@@ -793,7 +810,7 @@ function renderResults(evidence, verification = {}, traceId = "", materialUnits 
         </div>
         <b>${escapeHtml(formatPageRange(item.page_start, item.page_end))}</b>
       </div>
-      ${renderDocumentLink(item.document || documentFromEvidence(item))}
+      ${renderDocumentLink(item.document || documentFromEvidence(item), item)}
       ${renderPageImages(item.page_images || [])}
       ${renderPageImageNotice(item.page_image_notice)}
       ${renderEvidenceText(item.text)}
@@ -900,12 +917,13 @@ function renderMaterialUnits(materialUnits) {
   `;
 }
 
-function renderDocumentLink(document) {
+function renderDocumentLink(document, context = {}) {
   if (!document || (!document.manual_link && !document.source_file)) {
     return "";
   }
   const title = document.title || document.source_file || "整本维修手册";
-  const href = manualHref(document);
+  const href = manualHref(document, context.page_start);
+  const pdfHref = manualPdfHref(document);
   const meta = [
     document.brand,
     document.model,
@@ -915,13 +933,16 @@ function renderDocumentLink(document) {
     document.review_status,
   ].filter(Boolean).join(" / ");
   return `
-    <a class="manual-link-card" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">
+    <div class="manual-link-card">
       <div>
         <strong>来源手册：${escapeHtml(title)}</strong>
         <span>${escapeHtml(meta || "资料归属待确认")}</span>
       </div>
-      <b>打开整本手册</b>
-    </a>
+      <div class="manual-link-actions">
+        <a class="manual-primary-link" href="${escapeHtml(href)}">打开手册阅读页</a>
+        <a class="manual-secondary-link" href="${escapeHtml(pdfHref)}" target="_blank" rel="noreferrer">PDF 原文件</a>
+      </div>
+    </div>
   `;
 }
 
@@ -945,10 +966,20 @@ function documentFromEvidence(item) {
   };
 }
 
-function manualHref(document) {
+function manualHref(document, pageStart = null) {
   const sourceFile = manualSourceFile(document);
   if (sourceFile) {
-    return `${API_BASE}/manual-viewer/${encodeURIComponent(sourceFile)}`;
+    const page = Number.parseInt(pageStart, 10);
+    const suffix = Number.isFinite(page) && page > 0 ? `?page=${page}` : "";
+    return `${API_BASE}/manual-viewer/${encodeURIComponent(sourceFile)}${suffix}`;
+  }
+  return document.manual_link || "#";
+}
+
+function manualPdfHref(document) {
+  const sourceFile = manualSourceFile(document);
+  if (sourceFile) {
+    return `${API_BASE}/manuals/${encodeURIComponent(sourceFile)}`;
   }
   return document.manual_link || "#";
 }
@@ -1213,10 +1244,11 @@ async function verifyUploadPreviewWithApi(filename, localDirectory, safeFilename
 
 function uploadMetadata() {
   return {
-    vehicle_class: fieldValue(uploadVehicleClassInput),
     brand_origin: fieldValue(uploadBrandOriginInput),
     brand: selectedSlug(uploadBrandInput),
     brand_label: fieldValue(uploadBrandInput),
+    family: selectedSlug(uploadFamilyInput),
+    family_label: fieldValue(uploadFamilyInput),
     model: selectedSlug(uploadModelInput),
     model_label: fieldValue(uploadModelInput),
     year: fieldValue(uploadYearInput),
@@ -1231,13 +1263,14 @@ function uploadMetadata() {
 
 function buildUploadDirectoryPreview() {
   const brand = selectedSlug(uploadBrandInput);
+  const family = selectedSlug(uploadFamilyInput);
   const model = selectedSlug(uploadModelInput);
   const system = selectedSlug(uploadSystemInput);
   const docType = selectedSlug(uploadDocTypeInput);
-  if (!brand || !model || !system) {
+  if (!brand || !family || !model || !system) {
     return "raw/inbox";
   }
-  return ["raw", brand, model, system, docType].filter(Boolean).join("/");
+  return ["raw", brand, family, model, system, docType].filter(Boolean).join("/");
 }
 
 function sanitizeUploadFilename(filename) {
@@ -1276,21 +1309,41 @@ function filterUploadBrandOptions() {
     return;
   }
   const selectedOrigin = uploadBrandOriginInput ? uploadBrandOriginInput.value : "";
-  const selectedVehicleClass = uploadVehicleClassInput ? uploadVehicleClassInput.value : "";
   for (const option of uploadBrandInput.options) {
     if (!option.value) {
       option.hidden = false;
       continue;
     }
     const origin = option.dataset.origin || "";
-    const vehicleClasses = (option.dataset.vehicleClasses || "").split(",").filter(Boolean);
     const originMatches = !selectedOrigin || !origin || origin === selectedOrigin;
-    const classMatches = !selectedVehicleClass || vehicleClasses.length === 0 || vehicleClasses.includes(selectedVehicleClass);
-    option.hidden = !(originMatches && classMatches);
+    option.hidden = !originMatches;
   }
   const current = uploadBrandInput.selectedOptions[0];
   if (current && current.hidden) {
     uploadBrandInput.value = "";
+  }
+}
+
+function filterUploadFamilyOptions() {
+  if (!uploadBrandInput || !uploadFamilyInput) {
+    return;
+  }
+  const selectedBrand = uploadBrandInput.value;
+  const selectedOrigin = uploadBrandOriginInput ? uploadBrandOriginInput.value : "";
+  for (const option of uploadFamilyInput.options) {
+    if (!option.value) {
+      option.hidden = false;
+      continue;
+    }
+    const optionBrand = option.dataset.brand || "";
+    const origin = option.dataset.origin || "";
+    const brandMatches = !selectedBrand || !optionBrand || optionBrand === selectedBrand;
+    const originMatches = !selectedOrigin || !origin || origin === selectedOrigin;
+    option.hidden = !(brandMatches && originMatches);
+  }
+  const current = uploadFamilyInput.selectedOptions[0];
+  if (current && current.hidden) {
+    uploadFamilyInput.value = "";
   }
 }
 
@@ -1299,20 +1352,20 @@ function filterUploadModelOptions() {
     return;
   }
   const selectedBrand = uploadBrandInput.value;
+  const selectedFamily = uploadFamilyInput ? uploadFamilyInput.value : "";
   const selectedOrigin = uploadBrandOriginInput ? uploadBrandOriginInput.value : "";
-  const selectedVehicleClass = uploadVehicleClassInput ? uploadVehicleClassInput.value : "";
   for (const option of uploadModelInput.options) {
     if (!option.value) {
       option.hidden = false;
       continue;
     }
     const optionBrand = option.dataset.brand || "";
+    const optionFamily = option.dataset.family || "";
     const origin = option.dataset.origin || "";
-    const vehicleClasses = (option.dataset.vehicleClasses || "").split(",").filter(Boolean);
     const brandMatches = !selectedBrand || !optionBrand || optionBrand === selectedBrand;
+    const familyMatches = !selectedFamily || !optionFamily || optionFamily === selectedFamily;
     const originMatches = !selectedOrigin || !origin || origin === selectedOrigin;
-    const classMatches = !selectedVehicleClass || vehicleClasses.length === 0 || vehicleClasses.includes(selectedVehicleClass);
-    option.hidden = !(brandMatches && originMatches && classMatches);
+    option.hidden = !(brandMatches && familyMatches && originMatches);
   }
   const current = uploadModelInput.selectedOptions[0];
   if (current && current.hidden) {

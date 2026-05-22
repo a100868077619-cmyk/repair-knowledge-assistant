@@ -46,6 +46,7 @@ from api_query.app import (
     _suggest_filters_from_query_intent,
     _sync_cloud_chunks,
     _upsert_upload_registry_record,
+    _upload_schema,
     _vehicle_catalog_summary,
     _upload_timeout_seconds,
 )
@@ -485,6 +486,31 @@ class ApiQueryTest(unittest.TestCase):
         self.assertTrue(match["vehicle_intent"]["matched"])
         self.assertEqual(match["suggested_filters"]["brand"], "比亚迪")
 
+    def test_upload_schema_keeps_brand_origin_and_hides_vehicle_class(self) -> None:
+        schema = _upload_schema()
+
+        self.assertNotIn("vehicle_classes", schema)
+        self.assertIn("国产品牌", [item["label"] for item in schema["brand_origins"]])
+
+    def test_upload_schema_sorts_brands_by_pinyin_key(self) -> None:
+        schema = _upload_schema()
+        labels = [item["label"] for item in schema["brands"]]
+
+        self.assertLess(labels.index("比亚迪"), labels.index("特斯拉"))
+
+    def test_upload_schema_splits_family_and_model_options(self) -> None:
+        schema = _upload_schema()
+        families = [item for item in schema["families"] if item["brand"] == "比亚迪"]
+        qin_models = [
+            item["label"]
+            for item in schema["models"]
+            if item["brand"] == "比亚迪" and item["family"] == "秦"
+        ]
+
+        self.assertIn("秦", [item["label"] for item in families])
+        self.assertIn("秦 PLUS DM-i", qin_models)
+        self.assertTrue(all(item.get("family") for item in schema["models"]))
+
     def test_options_returns_cors_headers(self) -> None:
         conn = HTTPConnection(self.host, self.port)
         conn.request("OPTIONS", "/query")
@@ -525,6 +551,29 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(response.getheader("Content-Type"), "application/pdf")
         self.assertTrue(body.startswith(b"%PDF"))
+
+    def test_manual_viewer_serves_html_page_reader(self) -> None:
+        source_path = ROOT / "data" / "web-parse-latest" / "manual-viewer-test.pdf"
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(b"%PDF-1.4\nmanual bytes")
+        cache_key = _page_image_cache_key(source_path.name, str(source_path))
+        image_dir = ROOT / "data" / "page-images" / cache_key
+        image_dir.mkdir(parents=True, exist_ok=True)
+        image_path = image_dir / "page-0003.png"
+        image_path.write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.addCleanup(lambda: source_path.unlink(missing_ok=True))
+        self.addCleanup(lambda: image_path.unlink(missing_ok=True))
+
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/manual-viewer/manual-viewer-test.pdf?page=3")
+        response = conn.getresponse()
+        body = response.read().decode("utf-8")
+
+        self.assertEqual(response.status, 200)
+        self.assertIn("text/html", response.getheader("Content-Type"))
+        self.assertIn("第 3 页", body)
+        self.assertIn(f"/page-images/{cache_key}/page-0003.png", body)
+        self.assertIn("/manuals/manual-viewer-test.pdf", body)
 
     def test_pdf_evidence_includes_page_image_urls_when_cached(self) -> None:
         evidence = {
