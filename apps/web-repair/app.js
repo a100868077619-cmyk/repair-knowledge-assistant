@@ -1,6 +1,6 @@
 import { evaluateDuplicateUploadAction } from "./duplicate-upload.js";
 
-const API_BASE = "http://127.0.0.1:8080";
+const API_BASE = resolveApiBase();
 
 const form = document.querySelector("#query-form");
 const uploadForm = document.querySelector("#upload-form");
@@ -35,6 +35,18 @@ const taskContextTitleEl = document.querySelector("#task-context-title");
 const taskContextFieldsEl = document.querySelector("#task-context-fields");
 const resultsEl = document.querySelector("#results");
 const countEl = document.querySelector("#result-count");
+const imageViewerEl = document.querySelector("#image-viewer");
+const imageViewerTitleEl = document.querySelector("#image-viewer-title");
+const imageViewerMetaEl = document.querySelector("#image-viewer-meta");
+const imageViewerStageEl = document.querySelector("#image-viewer-stage");
+const imageViewerImgEl = document.querySelector("#image-viewer-img");
+const imageViewerOpenEl = document.querySelector("#image-viewer-open");
+const imageViewerCloseButton = document.querySelector("#image-viewer-close");
+const imageViewerPrevButton = document.querySelector("#image-viewer-prev");
+const imageViewerNextButton = document.querySelector("#image-viewer-next");
+const imageViewerZoomInButton = document.querySelector("#image-viewer-zoom-in");
+const imageViewerZoomOutButton = document.querySelector("#image-viewer-zoom-out");
+const imageViewerCountEl = document.querySelector("#image-viewer-count");
 const brandInput = form.querySelector('input[name="brand"]');
 const yearInput = form.querySelector('input[name="year"]');
 const modelInput = form.querySelector('input[name="model"]');
@@ -68,6 +80,12 @@ let duplicateCandidates = [];
 let duplicateDecision = "none";
 let apiHealthTimer = null;
 let apiOnline = null;
+let imageViewerImages = [];
+let imageViewerIndex = 0;
+let imageViewerScale = 1;
+let imageViewerOffsetX = 0;
+let imageViewerOffsetY = 0;
+let imageViewerDrag = null;
 
 initializeUiState();
 
@@ -86,13 +104,26 @@ fileInput.addEventListener("change", async () => {
 
 function initializeUiState() {
   if (window.location.protocol === "file:") {
-    const target = `${API_BASE.replace(":8080", ":8000")}/${window.location.search || ""}${window.location.hash || ""}`;
+    const target = `http://127.0.0.1:8000/${window.location.search || ""}${window.location.hash || ""}`;
     window.location.replace(target);
     return;
   }
   document.documentElement.dataset.buildId = UI_BUILD_ID;
   applyQueryParamsToForm();
   renderApiStatus({ pending: true });
+}
+
+function resolveApiBase() {
+  const params = new URLSearchParams(window.location.search);
+  const configured = params.get("api_base") || window.REPAIR_API_BASE || "";
+  if (configured) {
+    return String(configured).replace(/\/+$/, "");
+  }
+  const { protocol, hostname } = window.location;
+  if (protocol === "http:" && hostname && hostname !== "127.0.0.1" && hostname !== "localhost") {
+    return `${protocol}//${hostname}:8080`;
+  }
+  return "http://127.0.0.1:8080";
 }
 
 function applyQueryParamsToForm() {
@@ -307,6 +338,40 @@ if (duplicateCancelButton) {
     updateUploadDestinationPreview({ verifyWithApi: true });
   });
 }
+if (imageViewerCloseButton) {
+  imageViewerCloseButton.addEventListener("click", closeImageViewer);
+}
+if (imageViewerPrevButton) {
+  imageViewerPrevButton.addEventListener("click", () => moveImageViewer(-1));
+}
+if (imageViewerNextButton) {
+  imageViewerNextButton.addEventListener("click", () => moveImageViewer(1));
+}
+if (imageViewerZoomInButton) {
+  imageViewerZoomInButton.addEventListener("click", () => zoomImageViewer(0.35));
+}
+if (imageViewerZoomOutButton) {
+  imageViewerZoomOutButton.addEventListener("click", () => zoomImageViewer(-0.35));
+}
+if (imageViewerImgEl) {
+  imageViewerImgEl.addEventListener("pointerdown", startImageViewerDrag);
+  imageViewerImgEl.addEventListener("pointermove", dragImageViewer);
+  imageViewerImgEl.addEventListener("pointerup", endImageViewerDrag);
+  imageViewerImgEl.addEventListener("pointercancel", endImageViewerDrag);
+  imageViewerImgEl.addEventListener("dblclick", () => zoomImageViewer(imageViewerScale > 1 ? -2 : 1));
+}
+document.addEventListener("keydown", (event) => {
+  if (!imageViewerEl || imageViewerEl.hidden) {
+    return;
+  }
+  if (event.key === "Escape") {
+    closeImageViewer();
+  } else if (event.key === "ArrowLeft") {
+    moveImageViewer(-1);
+  } else if (event.key === "ArrowRight") {
+    moveImageViewer(1);
+  }
+});
 
 async function loadVehicleCatalogStatus() {
   if (!vehicleCatalogStatusEl) {
@@ -978,6 +1043,12 @@ function renderClarification(clarification) {
 }
 
 resultsEl.addEventListener("click", async (event) => {
+  const imageButton = event.target.closest("[data-image-index]");
+  if (imageButton) {
+    openImageViewerFromButton(imageButton);
+    return;
+  }
+
   const chip = event.target.closest(".clarification-chip");
   if (!chip || !chip.dataset.system) {
     return;
@@ -1202,14 +1273,20 @@ function renderPageImages(images) {
   if (!Array.isArray(images) || images.length === 0) {
     return "";
   }
+  const viewerImages = images.map((image) => ({
+    page: image.page || "",
+    label: image.label || `Page ${image.page || ""}`,
+    url: `${API_BASE}${image.url}`,
+  }));
+  const encodedImages = escapeHtml(JSON.stringify(viewerImages));
   return `
-    <div class="evidence-images">
-      ${images.map((image) => `
+    <div class="evidence-images" data-images="${encodedImages}">
+      ${viewerImages.map((image, index) => `
         <figure class="page-image-card">
           <figcaption>${escapeHtml(image.label || `Page ${image.page || ""}`)}</figcaption>
-          <a href="${API_BASE}${escapeHtml(image.url)}" target="_blank" rel="noreferrer">
-            <img src="${API_BASE}${escapeHtml(image.url)}" alt="${escapeHtml(image.label || "PDF page image")}" loading="lazy" />
-          </a>
+          <button type="button" class="page-image-button" data-image-index="${index}">
+            <img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.label || "PDF page image")}" loading="lazy" />
+          </button>
         </figure>
       `).join("")}
     </div>
@@ -1225,6 +1302,130 @@ function renderPageImageNotice(notice) {
       ${escapeHtml(notice)}
     </div>
   `;
+}
+
+function openImageViewerFromButton(button) {
+  const container = button.closest("[data-images]");
+  if (!container || !imageViewerEl || !imageViewerImgEl) {
+    return;
+  }
+  let images = [];
+  try {
+    images = JSON.parse(container.dataset.images || "[]");
+  } catch (_) {
+    images = [];
+  }
+  if (!Array.isArray(images) || images.length === 0) {
+    return;
+  }
+  imageViewerImages = images;
+  imageViewerIndex = clampNumber(Number(button.dataset.imageIndex), 0, images.length - 1);
+  imageViewerScale = 1;
+  imageViewerOffsetX = 0;
+  imageViewerOffsetY = 0;
+  imageViewerEl.hidden = false;
+  document.body.classList.add("viewer-open");
+  renderImageViewer();
+}
+
+function renderImageViewer() {
+  const image = imageViewerImages[imageViewerIndex];
+  if (!image || !imageViewerImgEl) {
+    return;
+  }
+  imageViewerImgEl.src = image.url;
+  imageViewerImgEl.alt = image.label || "原文页图";
+  imageViewerImgEl.style.transform = `translate(${imageViewerOffsetX}px, ${imageViewerOffsetY}px) scale(${imageViewerScale})`;
+  if (imageViewerTitleEl) {
+    imageViewerTitleEl.textContent = image.label || "原文页图";
+  }
+  if (imageViewerMetaEl) {
+    imageViewerMetaEl.textContent = image.page ? `第 ${image.page} 页` : "原文页图";
+  }
+  if (imageViewerOpenEl) {
+    imageViewerOpenEl.href = image.url;
+  }
+  if (imageViewerCountEl) {
+    imageViewerCountEl.textContent = `${imageViewerIndex + 1} / ${imageViewerImages.length}`;
+  }
+  if (imageViewerPrevButton) {
+    imageViewerPrevButton.disabled = imageViewerIndex <= 0;
+  }
+  if (imageViewerNextButton) {
+    imageViewerNextButton.disabled = imageViewerIndex >= imageViewerImages.length - 1;
+  }
+}
+
+function closeImageViewer() {
+  if (!imageViewerEl) {
+    return;
+  }
+  imageViewerEl.hidden = true;
+  document.body.classList.remove("viewer-open");
+  imageViewerImages = [];
+  imageViewerIndex = 0;
+  imageViewerScale = 1;
+  imageViewerOffsetX = 0;
+  imageViewerOffsetY = 0;
+  imageViewerDrag = null;
+}
+
+function moveImageViewer(delta) {
+  if (!imageViewerImages.length) {
+    return;
+  }
+  imageViewerIndex = clampNumber(imageViewerIndex + delta, 0, imageViewerImages.length - 1);
+  imageViewerScale = 1;
+  imageViewerOffsetX = 0;
+  imageViewerOffsetY = 0;
+  renderImageViewer();
+}
+
+function zoomImageViewer(delta) {
+  if (!imageViewerImages.length) {
+    return;
+  }
+  imageViewerScale = clampNumber(Number((imageViewerScale + delta).toFixed(2)), 1, 3);
+  if (imageViewerScale === 1) {
+    imageViewerOffsetX = 0;
+    imageViewerOffsetY = 0;
+  }
+  renderImageViewer();
+}
+
+function startImageViewerDrag(event) {
+  if (!imageViewerImgEl || imageViewerScale <= 1) {
+    return;
+  }
+  imageViewerDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    offsetX: imageViewerOffsetX,
+    offsetY: imageViewerOffsetY,
+  };
+  imageViewerImgEl.setPointerCapture(event.pointerId);
+}
+
+function dragImageViewer(event) {
+  if (!imageViewerDrag || event.pointerId !== imageViewerDrag.pointerId) {
+    return;
+  }
+  imageViewerOffsetX = imageViewerDrag.offsetX + event.clientX - imageViewerDrag.startX;
+  imageViewerOffsetY = imageViewerDrag.offsetY + event.clientY - imageViewerDrag.startY;
+  renderImageViewer();
+}
+
+function endImageViewerDrag(event) {
+  if (!imageViewerDrag || event.pointerId !== imageViewerDrag.pointerId) {
+    return;
+  }
+  imageViewerDrag = null;
+}
+
+function clampNumber(value, min, max) {
+  const number = Number.isFinite(value) ? value : min;
+  return Math.min(max, Math.max(min, number));
 }
 
 function renderTasks(tasks) {
@@ -1615,3 +1816,11 @@ loadUploadSchema();
 filterUploadBrandOptions();
 filterUploadModelOptions();
 updateUploadDestinationPreview({ verifyWithApi: true });
+registerServiceWorker();
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator) || window.location.protocol !== "http:") {
+    return;
+  }
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}

@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f766e" />
     <title>汽修资料检索</title>
     <script>
       if (window.location.protocol === "file:") {
@@ -11,6 +12,8 @@
         );
       }
     </script>
+    <script src="./config.js"></script>
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -198,7 +201,29 @@
         <div id="results" class="results"></div>
       </section>
     </main>
+    <section id="image-viewer" class="image-viewer" aria-modal="true" role="dialog" hidden>
+      <header class="image-viewer-bar">
+        <div>
+          <strong id="image-viewer-title">原文页图</strong>
+          <span id="image-viewer-meta">等待选择图片</span>
+        </div>
+        <div class="image-viewer-actions">
+          <button type="button" id="image-viewer-zoom-out" class="ghost-button small-button">缩小</button>
+          <button type="button" id="image-viewer-zoom-in" class="ghost-button small-button">放大</button>
+          <a id="image-viewer-open" class="manual-secondary-link" href="#" target="_blank" rel="noreferrer">打开原图</a>
+          <button type="button" id="image-viewer-close" class="ghost-button small-button">关闭</button>
+        </div>
+      </header>
+      <div id="image-viewer-stage" class="image-viewer-stage">
+        <img id="image-viewer-img" alt="原文页图" />
+      </div>
+      <footer class="image-viewer-footer">
+        <button type="button" id="image-viewer-prev" class="ghost-button small-button">上一页</button>
+        <span id="image-viewer-count">0 / 0</span>
+        <button type="button" id="image-viewer-next" class="ghost-button small-button">下一页</button>
+      </footer>
+    </section>
 
-    <script type="module" src="./app.js?v=20260524-manual-open-page"></script>
+    <script type="module" src="./app.js?v=20260524-mobile-image-viewer"></script>
   </body>
 </html>

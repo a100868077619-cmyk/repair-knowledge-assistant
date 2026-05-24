@@ -570,3 +570,30 @@ Verified as of 2026-05-20:
   - `reports/README.md`: defines what durable reports belong in Git.
 - No source files were moved. This was intentionally an index/navigation
   architecture change to avoid breaking imports or historical paths.
+
+## Aliyun Mobile Web Test State
+
+Verified as of 2026-05-24:
+
+- Fast launch direction remains phone-adapted web/PWA first; WeChat mini-program
+  and native app are deferred.
+- Test FC function:
+  `web-query-test` under service `repair-knowledge` in `cn-beijing`.
+- FC public trigger URL:
+  `https://web-query-test-repair-nowledge-kiqwtkdsqe.cn-beijing.fcapp.run`
+- FC `/health` returns 200 with `chunk_count = 21021`.
+- Core cloud query smoke is functional but slow on FC:
+  - `C113486`: verified evidence, about 23 seconds
+  - `B1FCD17`: verified evidence, about 23 seconds
+  - `AION Y`: verified evidence, about 24 seconds
+- Default FC trigger URLs add `Content-Disposition: attachment`; this makes
+  them unsuitable as the final WeChat page entrance without a custom domain.
+- A separate OSS test bucket exists for frontend-only files:
+  `repair-knowledge-web-test`.
+- Account policy currently blocks public object ACL changes, so unsigned OSS
+  object URLs can return 403 even for frontend test files.
+- Temporary WeChat/mobile testing uses a single-file standalone HTML uploaded to:
+  `oss://repair-knowledge-web-test/standalone/index.html`
+  and opened through a time-limited OSS signed URL.
+- Do not make `repair-knowledge-dev` public. It remains the private raw-data and
+  deployment bucket.

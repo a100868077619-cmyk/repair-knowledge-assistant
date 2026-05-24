@@ -20,6 +20,24 @@ The project should stay file-memory-first. Chat context is not reliable enough t
 carry architecture or acceptance state. Use committed files as the source of
 truth.
 
+Current Aliyun mobile-web test priority:
+
+- Use the temporary single-file signed OSS URL for immediate WeChat/mobile
+  testing.
+- Before sharing a new test link, rebuild and upload:
+  `node scripts/build_web_standalone.mjs`
+  then upload `data/deploy/web-repair-standalone/index.html` to
+  `oss://repair-knowledge-web-test/standalone/index.html` and sign it with
+  `aliyun oss sign`.
+- Do not use the FC default URL as the final page entrance because FC adds
+  `Content-Disposition: attachment`.
+- Do not make `repair-knowledge-dev` public.
+- For a durable public URL, next choose one:
+  custom domain/CDN in front of FC/OSS, or adjust Aliyun public-access-control
+  policy for the frontend-only bucket.
+- Cloud query works but is slow on FC, about 23 seconds for each core smoke
+  query. Optimize cloud query performance before calling this production-ready.
+
 MVP scope is now locked as baseline `mvp-web-baseline-2026-05-24` around the
 smallest launchable mechanic loop. Use `docs/acceptance/mvp-launch-checklist.md`
 as the primary acceptance gate before taking on new feature work.

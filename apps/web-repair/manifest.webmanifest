@@ -1,0 +1,19 @@
+{
+  "name": "汽修资料检索",
+  "short_name": "汽修检索",
+  "description": "面向维修现场的资料检索和原文证据查看工具。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4ed",
+  "theme_color": "#0f766e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
