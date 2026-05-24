@@ -385,6 +385,8 @@ def _rerank_score(
         + _content_unit_bonus(query_tokens, chunk)
         + _repair_phrase_bonus(query_tokens, text_tokens)
         + _body_phrase_bonus(query_tokens, chunk)
+        + _system_entry_page_bonus(query_tokens, chunk)
+        + _flow_fragment_penalty(query_tokens, chunk)
         + _local_phrase_similarity_bonus(query, chunk, text)
         + _sparse_text_penalty(chunk),
         4,
@@ -473,6 +475,49 @@ def _body_phrase_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
         if term in body and term in query_tokens:
             bonus += weight
     return bonus
+
+
+def _system_entry_page_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
+    if not _is_system_level_query(query_tokens):
+        return 0.0
+    body = " ".join(
+        str(chunk.get(field) or "")
+        for field in ("section_title", "text")
+    )
+    bonus = 0.0
+    for marker, weight in (
+        ("故障症状表", 3.0),
+        ("终端诊断", 2.2),
+        ("诊断流程", 1.8),
+        ("系统概述", 1.4),
+        ("系统框图", 1.2),
+    ):
+        if marker in body:
+            bonus += weight
+    if chunk.get("page_start") in {6, 7, 8, 9} and any(marker in body for marker in ("故障", "诊断", "症状")):
+        bonus += 0.8
+    return bonus
+
+
+def _flow_fragment_penalty(query_tokens: set[str], chunk: dict[str, Any]) -> float:
+    if not _is_system_level_query(query_tokens):
+        return 0.0
+    text = str(chunk.get("text") or "").strip()
+    section_title = str(chunk.get("section_title") or "").strip()
+    compact = _compact_match_text(f"{section_title} {text}")
+    if len(compact) > 80:
+        return 0.0
+    fragment_markers = ("正常", "异常", "跳转", "更换线束")
+    if sum(1 for marker in fragment_markers if marker in text or marker in section_title) >= 2:
+        return -1.2
+    return 0.0
+
+
+def _is_system_level_query(query_tokens: set[str]) -> bool:
+    system_terms = {"窗控系统", "防盗系统", "空调系统", "系统"}
+    action_terms = {"拆卸", "安装", "更换", "调整", "行李箱盖调整"}
+    specific_terms = {"ecu", "端子", "端子图", "端子表", "针脚", "插头", "can", "can通信"}
+    return bool(query_tokens & system_terms) and not bool(query_tokens & action_terms) and not bool(query_tokens & specific_terms)
 
 
 def _local_phrase_similarity_bonus(query: str, chunk: dict[str, Any], text: str) -> float:

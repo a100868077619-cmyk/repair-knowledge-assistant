@@ -20,8 +20,15 @@ REQUIRED_FIELDS = {
     "evidence_requirements",
 }
 
-VALID_CASE_TYPES = {"positive", "negative", "regression", "failure"}
-VALID_EXPECTED_BEHAVIORS = {"verified_answer", "evidence_only", "insufficient_evidence", "no_answer"}
+VALID_CASE_TYPES = {"positive", "negative", "regression", "failure", "acceptance"}
+VALID_EXPECTED_BEHAVIORS = {
+    "verified_answer",
+    "evidence_only",
+    "insufficient_evidence",
+    "no_answer",
+    "clarify_or_precise_fuzzy_match",
+    "verified_answer_or_clarification",
+}
 VALID_RISK_LEVELS = {"low", "normal", "medium", "high", "critical"}
 
 

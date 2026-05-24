@@ -20,6 +20,23 @@ The project should stay file-memory-first. Chat context is not reliable enough t
 carry architecture or acceptance state. Use committed files as the source of
 truth.
 
+MVP scope is now locked as baseline `mvp-web-baseline-2026-05-24` around the
+smallest launchable mechanic loop. Use `docs/acceptance/mvp-launch-checklist.md`
+as the primary acceptance gate before taking on new feature work.
+
+Current baseline rule:
+
+- Do not expand scope or refactor architecture during MVP hardening.
+- Only accept P0/P1 fixes against the frozen web loop.
+- Before and after any baseline patch, run the narrow relevant test plus the
+  affected acceptance script.
+- Preserve the current verified checks unless a new failure case proves a change
+  is needed:
+  - `services/api-query` unit tests: `70 / 70`
+  - web acceptance cases: `12 / 12`
+  - manual link checks: `14 / 14`
+  - duplicate panel action script: continue / reuse / cancel
+
 Current architecture focus before API hookup:
 
 1. Keep AGENTS.md, README.md, and docs/project-system/ as the project operating system.
@@ -35,10 +52,9 @@ Current architecture focus before API hookup:
 8. Security and AI code-review guardrails now exist at docs/security/README.md; keep dependency, secret, injection, and fallback checks there.
 9. Add a simple Mermaid data-flow diagram under docs/project-system/ that shows the current small loop from PDF upload to ingest, parse, chunk, sync/search, and evidence query.
 10. Continue the exact-entity retrieval foundation. The first extractor now records automotive identifiers such as DTCs, terminal IDs, connector IDs, fuse IDs, relay IDs, ground points, wire colors, wire sizes, ECU IDs, and page codes in chunk metadata; next build a persisted entity index and add real failure cases from web testing.
-11. Continue the precision material lookup loop: validate the new upload
-    classification + document registry browser flow with the HAC-EPB manual,
-    then parse/sync and confirm that querying `C113486` returns the specific
-    evidence page plus the entire manual link.
+11. Continue the precision material lookup loop, but do not reopen already-fixed
+    exact-code vehicle-filter regressions unless a new failing benchmark proves
+    it. `C113486` and `B1FCD17` are currently green in the local acceptance run.
 12. Keep the Bailian/token policy explicit: ordinary lookup does not call
     Bailian; explanation mode calls Bailian only with selected evidence;
     complex diagnosis can use multi-step retrieval plus Bailian as a higher-cost
@@ -50,6 +66,17 @@ Current architecture focus before API hookup:
     `磷酸铁锂起动电池`, `12V电池`, `低压蓄电池`, `辅助蓄电池`,
     `高压蓄电池`, `动力电池`) and require a core-entity hit before showing
     mechanic-facing evidence.
+14. Stop expanding non-MVP catalog breadth unless it directly improves a launch
+    checklist item in `docs/acceptance/mvp-launch-checklist.md`.
+15. The next development cycles should prioritize only P0/P1 stabilization:
+    - rerun browser smoke proof on the locked baseline
+    - fix only reproducible launch-blocking whole-manual/open/query/upload issues
+    - record any accepted failure as a benchmark or troubleshooting note
+16. The `AION Y` upload/parse loop is now producing chunks for multiple scanned
+    manuals after canonical-path taxonomy backfill plus OCR fallback, and the
+    local acceptance run is green after sync. If parse work continues inside MVP,
+    prefer progress/status UX and operator feedback before broader OCR
+    architecture work.
 
 ## Catalog Architecture Follow-Up
 
@@ -110,6 +137,13 @@ Do not start 100GB ingestion yet. The next concrete web proof point remains:
 
 Choose PDFs with clean extractable text for retrieval-quality acceptance. Avoid
 using garbled extraction samples as acceptance proof.
+
+Verified exception as of 2026-05-23:
+
+- A subset of scanned `AION Y` manuals can now be used in the local MVP loop
+  because OCR fallback is wired in and has produced non-zero chunk outputs.
+- Continue to treat OCR-heavy documents as higher-risk than clean text PDFs when
+  judging launch readiness.
 
 ## Regression Command
 

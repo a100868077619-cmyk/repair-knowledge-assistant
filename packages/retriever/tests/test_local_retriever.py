@@ -152,6 +152,49 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertGreaterEqual(len(results), 1)
         self.assertEqual(results[0].chunk["chunk_id"], "chk_window_system_content")
 
+    def test_window_system_query_prefers_diagnostic_entry_over_late_procedure(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_window_late_procedure",
+                "document_id": "doc_qin_window",
+                "chunk_type": "procedure",
+                "text": "正常 更换线束 异常 正常 跳转到对应玻璃升降器回路检查 B 检查窗控系统电源 A",
+                "source_file": "ha16-窗控系统20170224.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/qin/window_control/repair_manual/ha16.pdf",
+                "page_start": 26,
+                "page_end": 26,
+                "section_title": "正常",
+                "brand": "比亚迪",
+                "model": "秦",
+                "system": "window_control",
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_window_diagnostic_entry",
+                "document_id": "doc_qin_window",
+                "chunk_type": "wiring",
+                "text": (
+                    "秦乘用车维修手册 7 结束 故障症状表 故障描述 可能发生部位 "
+                    "整个窗控系统不工作 左前玻璃升降器开关组配电 玻璃升降器电机电源电路 "
+                    "左前车窗开关无法控制左前车窗升降 保险 左前车窗电机 左前车窗开关 线束"
+                ),
+                "source_file": "ha16-窗控系统20170224.pdf",
+                "source_uri": "oss://repair-knowledge/raw/byd/qin/window_control/repair_manual/ha16.pdf",
+                "page_start": 7,
+                "page_end": 7,
+                "section_title": "秦乘用车维修手册",
+                "brand": "比亚迪",
+                "model": "秦",
+                "system": "window_control",
+                "metadata": {"detected_values": {}},
+            },
+        ])
+
+        results = retriever.search("比亚迪秦窗控系统", top_k=2)
+
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_window_diagnostic_entry")
+        self.assertEqual(results[0].chunk["page_start"], 7)
+
     def test_vehicle_name_does_not_override_repair_phrase(self) -> None:
         retriever = LocalRetriever([
             {

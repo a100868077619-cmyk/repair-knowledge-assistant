@@ -4,6 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>汽修资料检索</title>
+    <script>
+      if (window.location.protocol === "file:") {
+        window.location.replace(
+          "http://127.0.0.1:8000/" + (window.location.search || "") + (window.location.hash || "")
+        );
+      }
+    </script>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -17,7 +24,7 @@
 
         <form id="upload-form" class="upload-form" autocomplete="off">
           <label class="question-label" for="material-file">上传资料</label>
-          <input id="material-file" name="file" type="file" accept=".txt,.pdf,application/pdf,text/plain" />
+          <input id="material-file" name="file" type="file" accept=".pdf,.txt,.md,.docx,.csv,.tsv,.xlsx,.jpg,.jpeg,.png,.tif,.tiff,application/pdf,text/plain,image/png,image/jpeg,image/tiff" />
           <div id="selected-file" class="file-meta">尚未选择文件。</div>
           <details class="advanced-filters upload-classification">
             <summary>资料归属声明</summary>
@@ -53,15 +60,15 @@
                 </select>
               </label>
               <label>
-                系统
-                <select name="upload_system">
-                  <option value="">请选择系统</option>
-                </select>
-              </label>
-              <label>
                 文档类型
                 <select name="upload_doc_type">
                   <option value="">请选择文档类型</option>
+                </select>
+              </label>
+              <label>
+                系统
+                <select name="upload_system">
+                  <option value="">请选择系统</option>
                 </select>
               </label>
               <label>
@@ -95,7 +102,7 @@
             <button type="button" id="parse-button" class="ghost-button">解析最新任务</button>
             <button type="button" id="sync-button" class="ghost-button">同步云端 chunks</button>
           </div>
-          <p id="upload-status" class="status">支持小型 .txt / .pdf 文件。当前 MVP 上传限制：50MB。</p>
+          <p id="upload-status" class="status">当前支持上传：PDF、TXT、MD、DOCX、CSV、TSV、XLSX、JPG、PNG、TIFF。图片类先归档占位，OCR 后续增强。当前上传限制：100MB。</p>
         </form>
 
         <form id="query-form" class="query-form" autocomplete="off">
@@ -192,6 +199,6 @@
       </section>
     </main>
 
-    <script src="./app.js?v=20260522-family-series-upload"></script>
+    <script type="module" src="./app.js?v=20260524-manual-open-page"></script>
   </body>
 </html>

@@ -125,6 +125,71 @@ def _taxonomy_metadata(object_key: str, text_body: str) -> dict[str, str]:
     return metadata
 
 
+def _normalize_vehicle_token(value: str) -> str:
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(value or "").strip().lower())
+
+
+def _path_series_hit(series: dict, path_series: str) -> bool:
+    target = _normalize_vehicle_token(path_series)
+    if not target:
+        return False
+    candidates = [
+        str(series.get("series_id", "")),
+        str(series.get("series_name_cn", "")),
+        *[str(alias) for alias in series.get("aliases", [])],
+    ]
+    for candidate in candidates:
+        normalized = _normalize_vehicle_token(candidate)
+        if not normalized:
+            continue
+        if normalized == target:
+            return True
+        if len(target) <= 3 and normalized.endswith(target):
+            return True
+    return False
+
+
+def _backfill_taxonomy_from_raw_path(object_key: str, metadata: dict[str, str]) -> dict[str, str]:
+    parts = [part for part in object_key.split("/") if part]
+    if len(parts) < 5 or parts[0] != "raw" or parts[1] != "brand":
+        return metadata
+
+    path_brand = parts[2]
+    path_series = parts[4] if len(parts) >= 5 and parts[3] == "series" else ""
+    taxonomy = _load_vehicle_taxonomy()
+    enriched = dict(metadata)
+    for brand in taxonomy.get("brands", []):
+        brand_id = str(brand.get("brand_id", ""))
+        brand_name_cn = str(brand.get("brand_name_cn", ""))
+        brand_name_en = str(brand.get("brand_name_en", ""))
+        aliases = [str(alias) for alias in brand.get("aliases", [])]
+        if not any(_normalize_vehicle_token(alias) == _normalize_vehicle_token(path_brand) for alias in aliases + [brand_id]):
+            continue
+        _set_brand_metadata(enriched, brand, brand_id, brand_name_cn, brand_name_en)
+        for series in brand.get("series", []):
+            if not _path_series_hit(series, path_series):
+                continue
+            enriched["series_id"] = str(series.get("series_id", ""))
+            enriched["series_name_cn"] = str(series.get("series_name_cn", ""))
+            enriched["vehicle_class"] = str(series.get("vehicle_class", ""))
+            break
+        for powertrain in brand.get("powertrains", []):
+            if str(powertrain.get("energy_type", "")):
+                enriched.setdefault("powertrain_family", str(powertrain.get("powertrain_id", "")))
+                enriched.setdefault("powertrain_name_cn", str(powertrain.get("powertrain_name_cn", "")))
+                enriched.setdefault("energy_type", str(powertrain.get("energy_type", "")))
+                break
+        break
+
+    if (
+        enriched.get("classification_status") == "out_of_scope"
+        and (enriched.get("energy_type") or enriched.get("series_id") or enriched.get("powertrain_family"))
+    ):
+        enriched["classification_status"] = "classified"
+        enriched.pop("classification_note", None)
+    return enriched
+
+
 def _aliyun_cli_default() -> Path:
     configured = Path.home() / ".local" / "bin" / "aliyun"
     if configured.exists():
@@ -256,6 +321,7 @@ def _infer_metadata(object_key: str, document) -> dict[str, str]:
 
     metadata.update(_taxonomy_metadata(object_key, text_body))
     metadata.update(_metadata_from_raw_path(object_key))
+    metadata = _backfill_taxonomy_from_raw_path(object_key, metadata)
 
     for part in parts:
         if part.isdigit() and len(part) == 4:
@@ -342,6 +408,15 @@ def _metadata_from_raw_path(object_key: str) -> dict[str, str]:
     parts = [part for part in object_key.split("/") if part]
     if len(parts) < 5 or parts[0] != "raw" or parts[1] == "inbox":
         return {}
+    if len(parts) >= 9 and parts[1] == "brand" and parts[3] == "series" and parts[5] == "system":
+        metadata = {
+            "brand": parts[2],
+            "model": parts[4],
+            "system": parts[6],
+        }
+        if len(parts) >= 10 and parts[7] == "doc_type":
+            metadata["doc_type"] = parts[8]
+        return metadata
     metadata: dict[str, str] = {}
     field_names = ("brand", "model", "system", "doc_type")
     for field_name, value in zip(field_names, parts[1:5]):

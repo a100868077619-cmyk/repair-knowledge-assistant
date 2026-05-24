@@ -25,20 +25,25 @@ from api_query.app import (
     _clean_upload_metadata,
     _dedupe_evidence_results,
     _document_id_from_object_key,
+    _expand_diagnostic_page_group,
     _find_upload_duplicate_candidates,
     _filter_evidence_by_core_entities,
+    _load_chunk_index,
     _load_material_mapping_index,
     _load_document_registry,
     _match_core_repair_entities,
     _load_retriever_with_registry,
     _metadata_from_source_uri,
     _pdf_page_preview_block_reason,
+    _parse_http_byte_range,
     _page_image_cache_key,
     _page_images_for_evidence,
     _enrich_task_detail,
     _material_mappings_path_for_chunks,
+    _is_exact_repair_code_query,
     _match_vehicle_catalog,
     _merge_filters_with_suggested,
+    _metadata_from_source_uri,
     _relaxed_filters_for_empty_results,
     _catalog_path_from_oss_or_local,
     _parse_multipart_upload,
@@ -94,9 +99,46 @@ class ApiQueryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             fallback = Path(temp_dir) / "fallback.json"
             fallback.write_text('{"ok":true}', encoding="utf-8")
-            with patch("api_query.app.subprocess.run", side_effect=OSError("aliyun not found")):
+            with patch.dict(os.environ, {"USE_OSS_CATALOG": "1"}), patch(
+                "api_query.app.subprocess.run", side_effect=OSError("aliyun not found")
+            ):
                 path = _catalog_path_from_oss_or_local("vehicle_catalog.cn.nev.seed.json", fallback)
         self.assertEqual(path, fallback)
+
+    def test_catalog_path_uses_local_config_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            fallback = Path(temp_dir) / "fallback.json"
+            fallback.write_text('{"ok":true}', encoding="utf-8")
+
+            with patch.dict(os.environ, {}, clear=True):
+                path = _catalog_path_from_oss_or_local("vehicle_catalog.cn.nev.seed.json", fallback)
+
+        self.assertEqual(path, fallback)
+
+    def test_catalog_path_prefers_newer_local_config_over_stale_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            cache_dir = Path(temp_dir) / "cache"
+            fallback = Path(temp_dir) / "repair_system_tree.cn.json"
+            cache_file = cache_dir / "repair_system_tree.cn.json"
+            cache_dir.mkdir()
+            cache_file.write_text('{"source":"cache"}', encoding="utf-8")
+            fallback.write_text('{"source":"local"}', encoding="utf-8")
+            os.utime(cache_file, (1, 1))
+            os.utime(fallback, (2, 2))
+
+            with patch.dict(os.environ, {"USE_OSS_CATALOG": "1", "OSS_CATALOG_CACHE_DIR": str(cache_dir)}):
+                path = _catalog_path_from_oss_or_local("repair_system_tree.cn.json", fallback)
+
+        self.assertEqual(path, fallback)
+
+    def test_upload_schema_includes_file_format_support_matrix(self) -> None:
+        schema = _upload_schema()
+        formats = {item["extension"]: item for item in schema["file_format_support"]}
+
+        self.assertEqual(formats[".pdf"]["parse_status"], "supported")
+        self.assertEqual(formats[".docx"]["parse_status"], "supported")
+        self.assertEqual(formats[".png"]["parse_status"], "placeholder_only")
+        self.assertEqual(formats[".pptx"]["upload_status"], "planned")
 
     def test_aliyun_cli_path_prefers_real_local_binary(self) -> None:
         local_cli = Path.home() / ".local" / "bin" / "aliyun"
@@ -152,6 +194,18 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(payload["suggested_filters"]["brand"], "比亚迪")
         self.assertEqual(payload["suggested_filters"]["model"], "秦")
         self.assertEqual(payload["suggested_filters"]["system"], "anti_theft")
+
+    def test_short_identifier_without_evidence_asks_for_full_code_or_context(self) -> None:
+        conn = HTTPConnection(self.host, self.port)
+        body = json.dumps({"question": "D17", "top_k": 1})
+        conn.request("POST", "/query", body=body, headers={"Content-Type": "application/json"})
+        response = conn.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["answer_mode"], "insufficient_evidence")
+        self.assertEqual(payload["query_clarification"]["reason"], "short_identifier_without_evidence")
+        self.assertIn("完整故障码", payload["query_clarification"]["message"])
 
     def test_core_entity_filter_blocks_weak_battery_match(self) -> None:
         registry = {
@@ -327,6 +381,40 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(merged.get("brand"), "奥迪进口")
         self.assertNotIn("model", merged)
 
+    def test_exact_repair_code_query_does_not_suggest_vehicle_filters(self) -> None:
+        query_intent = {
+            "normalized_query": "C113486",
+            "vehicle_intent": {
+                "matched": True,
+                "best": {
+                    "brand_name_cn": "零跑",
+                    "series_name_cn": "C11",
+                },
+            },
+            "repair_intent": {"system": None, "material_unit_type": None},
+        }
+
+        self.assertTrue(_is_exact_repair_code_query(query_intent))
+        self.assertEqual(_suggest_filters_from_query_intent(query_intent), {})
+        self.assertEqual(_merge_filters_with_suggested({}, {}, query_intent), {})
+
+    def test_non_code_vehicle_query_still_suggests_brand(self) -> None:
+        query_intent = {
+            "normalized_query": "埃安Y识别信息",
+            "vehicle_intent": {
+                "matched": True,
+                "best": {
+                    "brand_name_cn": "埃安",
+                    "series_name_cn": "Y",
+                },
+            },
+            "repair_intent": {"system": None, "material_unit_type": None},
+        }
+
+        self.assertFalse(_is_exact_repair_code_query(query_intent))
+        self.assertEqual(_suggest_filters_from_query_intent(query_intent), {"brand": "埃安", "model": "Y"})
+        self.assertEqual(_merge_filters_with_suggested({}, {}, query_intent), {"brand": "埃安"})
+
     def test_relaxed_filters_keep_matched_brand_only(self) -> None:
         relaxed = _relaxed_filters_for_empty_results(
             {"brand": "奥迪", "model": "e-tron-系列", "year": "2011", "system": "electric_drive"},
@@ -342,6 +430,98 @@ class ApiQueryTest(unittest.TestCase):
         )
 
         self.assertEqual(relaxed, {})
+
+    def test_query_suppresses_relaxed_wrong_brand_results_for_explicit_vehicle(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            chunks_path.write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "chunk_id": "chk_wrong_byd_manual",
+                                "document_id": "doc_wrong_byd_manual",
+                                "chunk_type": "warning",
+                                "text": "如何使用本手册 使用本手册前请先阅读注意事项。",
+                                "source_file": "5aev-srs系统-1.pdf",
+                                "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/electrical/5aev-srs系统-1.pdf",
+                                "page_start": 10,
+                                "page_end": 10,
+                                "brand": "比亚迪",
+                                "model": "秦",
+                                "system": "electrical",
+                                "year": "2018",
+                            },
+                            ensure_ascii=False,
+                        ),
+                        json.dumps(
+                            {
+                                "chunk_id": "chk_wrong_bmw_manual",
+                                "document_id": "doc_wrong_bmw_manual",
+                                "chunk_type": "text",
+                                "text": "本手册说明如何使用诊断资料。",
+                                "source_file": "bmw-manual.pdf",
+                                "source_uri": "oss://repair-knowledge-dev/raw/bmw/2020/b48/bmw-manual.pdf",
+                                "page_start": 3,
+                                "page_end": 3,
+                                "brand": "bmw",
+                                "model": "2020",
+                                "system": "b48",
+                                "year": "2020",
+                            },
+                            ensure_ascii=False,
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            trace_path = Path(temp_dir) / "traces.jsonl"
+            previous_trace = os.environ.get("RETRIEVAL_TRACE_PATH")
+            os.environ["RETRIEVAL_TRACE_PATH"] = str(trace_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps(
+                        {
+                            "question": "埃安y21年如何使用本手册",
+                            "filters": {"brand": "埃安"},
+                            "top_k": 5,
+                        },
+                        ensure_ascii=False,
+                    )
+                    conn.request(
+                        "POST",
+                        "/query",
+                        body=body.encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                    )
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous_trace is None:
+                    os.environ.pop("RETRIEVAL_TRACE_PATH", None)
+                else:
+                    os.environ["RETRIEVAL_TRACE_PATH"] = previous_trace
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["answer_mode"], "insufficient_evidence")
+        self.assertEqual(payload["evidence"], [])
+        self.assertEqual(payload["material_units"], [])
+        self.assertEqual(payload["verification"]["status"], "insufficient_evidence")
+        self.assertIn("relaxed_results_vehicle_mismatch", [item["code"] for item in payload["verification"]["issues"]])
+        self.assertEqual(payload["relaxed_from_filters"], {"brand": "埃安"})
+        self.assertTrue(payload["query_clarification"]["need_clarification"])
 
     def test_query_trace_includes_query_intent(self) -> None:
         trace_path = Path(os.environ["RETRIEVAL_TRACE_PATH"])
@@ -511,6 +691,16 @@ class ApiQueryTest(unittest.TestCase):
         self.assertIn("秦 PLUS DM-i", qin_models)
         self.assertTrue(all(item.get("family") for item in schema["models"]))
 
+    def test_upload_schema_orders_doc_type_and_system_fallback_options(self) -> None:
+        schema = _upload_schema()
+        system_values = [item["value"] for item in schema["systems"]]
+        doc_type_values = [item["value"] for item in schema["doc_types"]]
+
+        self.assertEqual(system_values[0], "general_material")
+        self.assertEqual(system_values[-1], "other_system")
+        self.assertEqual(doc_type_values[0], "repair_manual")
+        self.assertEqual(doc_type_values[-1], "other_material")
+
     def test_options_returns_cors_headers(self) -> None:
         conn = HTTPConnection(self.host, self.port)
         conn.request("OPTIONS", "/query")
@@ -520,6 +710,8 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(response.status, 204)
         self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
         self.assertIn("POST", response.getheader("Access-Control-Allow-Methods"))
+        self.assertIn("Range", response.getheader("Access-Control-Allow-Headers"))
+        self.assertIn("Content-Range", response.getheader("Access-Control-Expose-Headers"))
 
     def test_page_image_endpoint_serves_cached_png(self) -> None:
         image_dir = ROOT / "data" / "page-images" / "test-cache"
@@ -550,7 +742,58 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         self.assertEqual(response.getheader("Content-Type"), "application/pdf")
+        self.assertTrue(response.getheader("Content-Disposition", "").startswith("inline;"))
+        self.assertEqual(response.getheader("Accept-Ranges"), "bytes")
         self.assertTrue(body.startswith(b"%PDF"))
+
+    def test_manual_endpoint_supports_pdf_range_requests(self) -> None:
+        source_path = ROOT / "data" / "web-parse-latest" / "manual-range-test.pdf"
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(b"%PDF-1.4\nmanual bytes")
+        self.addCleanup(lambda: source_path.unlink(missing_ok=True))
+
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/manuals/manual-range-test.pdf", headers={"Range": "bytes=0-7"})
+        response = conn.getresponse()
+        body = response.read()
+
+        self.assertEqual(response.status, 206)
+        self.assertEqual(response.getheader("Content-Type"), "application/pdf")
+        self.assertEqual(response.getheader("Content-Range"), f"bytes 0-7/{source_path.stat().st_size}")
+        self.assertEqual(response.getheader("Accept-Ranges"), "bytes")
+        self.assertEqual(body, b"%PDF-1.4")
+
+    def test_manual_endpoint_download_query_uses_attachment(self) -> None:
+        source_path = ROOT / "data" / "web-parse-latest" / "manual-download-test.pdf"
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(b"%PDF-1.4\nmanual bytes")
+        self.addCleanup(lambda: source_path.unlink(missing_ok=True))
+
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/manuals/manual-download-test.pdf?download=1")
+        response = conn.getresponse()
+        response.read()
+
+        self.assertEqual(response.status, 200)
+        self.assertTrue(response.getheader("Content-Disposition", "").startswith("attachment;"))
+
+    def test_document_endpoint_serves_local_docx(self) -> None:
+        source_path = ROOT / "data" / "web-parse-latest" / "manual-open-test.docx"
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(b"PK\x03\x04docx-bytes")
+        self.addCleanup(lambda: source_path.unlink(missing_ok=True))
+
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/documents/manual-open-test.docx")
+        response = conn.getresponse()
+        body = response.read()
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(
+            response.getheader("Content-Type"),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        self.assertTrue(body.startswith(b"PK\x03\x04"))
 
     def test_manual_viewer_serves_html_page_reader(self) -> None:
         source_path = ROOT / "data" / "web-parse-latest" / "manual-viewer-test.pdf"
@@ -573,7 +816,33 @@ class ApiQueryTest(unittest.TestCase):
         self.assertIn("text/html", response.getheader("Content-Type"))
         self.assertIn("第 3 页", body)
         self.assertIn(f"/page-images/{cache_key}/page-0003.png", body)
-        self.assertIn("/manuals/manual-viewer-test.pdf", body)
+        self.assertIn("/manual-open/manual-viewer-test.pdf", body)
+        self.assertIn(">打开 PDF 原文件</a>", body)
+        self.assertNotIn('target="_blank"', body)
+
+    def test_manual_open_endpoint_serves_stable_html_wrapper(self) -> None:
+        source_path = ROOT / "data" / "web-parse-latest" / "manual-open-wrapper-test.pdf"
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(b"%PDF-1.4\nmanual bytes")
+        self.addCleanup(lambda: source_path.unlink(missing_ok=True))
+
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/manual-open/manual-open-wrapper-test.pdf")
+        response = conn.getresponse()
+        body = response.read().decode("utf-8")
+
+        self.assertEqual(response.status, 200)
+        self.assertIn("text/html", response.getheader("Content-Type"))
+        self.assertIn('<iframe src="/manuals/manual-open-wrapper-test.pdf"', body)
+        self.assertIn('href="/manuals/manual-open-wrapper-test.pdf"', body)
+        self.assertIn('href="/manuals/manual-open-wrapper-test.pdf?download=1"', body)
+
+    def test_parse_http_byte_range(self) -> None:
+        self.assertEqual(_parse_http_byte_range("bytes=0-99", 1000), (0, 99))
+        self.assertEqual(_parse_http_byte_range("bytes=100-", 1000), (100, 999))
+        self.assertEqual(_parse_http_byte_range("bytes=-50", 1000), (950, 999))
+        self.assertIsNone(_parse_http_byte_range("items=0-99", 1000))
+        self.assertIsNone(_parse_http_byte_range("bytes=1000-1001", 1000))
 
     def test_pdf_evidence_includes_page_image_urls_when_cached(self) -> None:
         evidence = {
@@ -668,6 +937,42 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(upload["filename"], "manual.pdf")
         self.assertTrue(upload["content"].startswith(b"%PDF"))
 
+    def test_parse_multipart_upload_accepts_docx(self) -> None:
+        boundary = "----repair-boundary"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="manual.docx"\r\n'
+            "Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n"
+        ).encode("utf-8") + b"PK\x03\x04docx bytes\r\n" + (
+            f"--{boundary}--\r\n"
+        ).encode("utf-8")
+
+        upload = _parse_multipart_upload(
+            body,
+            f"multipart/form-data; boundary={boundary}",
+        )
+
+        self.assertEqual(upload["filename"], "manual.docx")
+        self.assertTrue(upload["content"].startswith(b"PK\x03\x04"))
+
+    def test_parse_multipart_upload_accepts_png(self) -> None:
+        boundary = "----repair-boundary"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="diagram.png"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+        ).encode("utf-8") + b"\x89PNG\r\n\x1a\nmock image bytes\r\n" + (
+            f"--{boundary}--\r\n"
+        ).encode("utf-8")
+
+        upload = _parse_multipart_upload(
+            body,
+            f"multipart/form-data; boundary={boundary}",
+        )
+
+        self.assertEqual(upload["filename"], "diagram.png")
+        self.assertTrue(upload["content"].startswith(b"\x89PNG"))
+
     def test_parse_multipart_upload_rejects_invalid_pdf(self) -> None:
         boundary = "----repair-boundary"
         body = (
@@ -684,6 +989,22 @@ class ApiQueryTest(unittest.TestCase):
                 f"multipart/form-data; boundary={boundary}",
             )
 
+    def test_parse_multipart_upload_reports_supported_suffixes(self) -> None:
+        boundary = "----repair-boundary"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="slides.pptx"\r\n'
+            "Content-Type: application/vnd.openxmlformats-officedocument.presentationml.presentation\r\n\r\n"
+            "fake pptx\r\n"
+            f"--{boundary}--\r\n"
+        ).encode("utf-8")
+
+        with self.assertRaisesRegex(ValueError, r"Supported suffixes: .*\.docx.*\.png.*\.xlsx"):
+            _parse_multipart_upload(
+                body,
+                f"multipart/form-data; boundary={boundary}",
+            )
+
     def test_build_upload_object_key(self) -> None:
         key = _build_upload_object_key("B48 Oil Service.txt")
         self.assertTrue(key.startswith("raw/inbox/b48-oil-service-"))
@@ -694,14 +1015,27 @@ class ApiQueryTest(unittest.TestCase):
             "HAC-EPB维修手册（最新）.pdf",
             {
                 "brand": "byd",
+                "family": "qin",
                 "model": "qin",
                 "system": "epb",
                 "doc_type": "repair_manual",
             },
         )
 
-        self.assertTrue(key.startswith("raw/byd/qin/epb/repair_manual/hac-epb维修手册-最新--"))
+        self.assertTrue(key.startswith("raw/brand/byd/series/qin/system/epb/doc_type/repair_manual/hac-epb维修手册-最新--"))
         self.assertTrue(key.endswith(".pdf"))
+
+    def test_build_upload_object_key_falls_back_to_inbox_without_family(self) -> None:
+        key = _build_upload_object_key(
+            "HAC-EPB维修手册（最新）.pdf",
+            {
+                "brand": "byd",
+                "system": "epb",
+                "doc_type": "repair_manual",
+            },
+        )
+
+        self.assertTrue(key.startswith("raw/inbox/hac-epb维修手册-最新--"))
 
     def test_document_registry_record_can_attach_to_evidence(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -711,12 +1045,14 @@ class ApiQueryTest(unittest.TestCase):
             try:
                 record = _upsert_upload_registry_record(
                     filename="HAC-EPB维修手册（最新）.pdf",
-                    object_key="raw/byd/qin/epb/repair_manual/hac-epb.pdf",
+                    object_key="raw/brand/byd/series/qin/system/epb/doc_type/repair_manual/hac-epb.pdf",
                     file_size_bytes=123456,
                     metadata=_clean_upload_metadata(
                         {
                             "brand": "byd",
                             "brand_label": "比亚迪",
+                            "family": "qin",
+                            "family_label": "秦",
                             "model": "qin",
                             "model_label": "秦",
                             "system": "epb",
@@ -730,7 +1066,7 @@ class ApiQueryTest(unittest.TestCase):
                 registry = _load_document_registry(registry_path)
                 evidence = {
                     "chunk_id": "chk_1",
-                    "document_id": _document_id_from_object_key("raw/byd/qin/epb/repair_manual/hac-epb.pdf"),
+                    "document_id": _document_id_from_object_key("raw/brand/byd/series/qin/system/epb/doc_type/repair_manual/hac-epb.pdf"),
                     "source_uri": record["manual_link"],
                 }
                 enriched = _attach_document_registry(evidence, registry)
@@ -766,6 +1102,36 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(enriched["document"]["title"], "SSP489_Q5混合动力_CN")
         self.assertEqual(enriched["document"]["manual_link"], evidence["source_uri"])
 
+    def test_metadata_from_source_uri_supports_new_canonical_prefix(self) -> None:
+        metadata = _metadata_from_source_uri(
+            "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/epb/doc_type/repair_manual/manual.pdf"
+        )
+
+        self.assertEqual(
+            metadata,
+            {
+                "brand": "byd",
+                "model": "qin",
+                "system": "epb",
+                "doc_type": "repair_manual",
+            },
+        )
+
+    def test_metadata_from_source_uri_keeps_legacy_prefix_compatibility(self) -> None:
+        metadata = _metadata_from_source_uri(
+            "oss://repair-knowledge-dev/raw/byd/qin/epb/repair_manual/manual.pdf"
+        )
+
+        self.assertEqual(
+            metadata,
+            {
+                "brand": "byd",
+                "model": "qin",
+                "system": "epb",
+                "doc_type": "repair_manual",
+            },
+        )
+
     def test_dedupe_evidence_results_collapses_same_manual_page_uploads(self) -> None:
         evidence = [
             {
@@ -798,6 +1164,47 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual([item["chunk_id"] for item in deduped], ["a", "c"])
 
+    def test_expand_diagnostic_page_group_adds_next_page(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            source_uri = "oss://repair-knowledge-dev/raw/byd/qin/window_control/repair_manual/window.pdf"
+            page7 = {
+                "chunk_id": "chk_window_page_7",
+                "document_id": "doc_window",
+                "chunk_type": "wiring",
+                "text": "故障症状表 整个窗控系统不工作 玻璃升降器电机电源电路",
+                "source_file": "window.pdf",
+                "source_uri": source_uri,
+                "page_start": 7,
+                "page_end": 7,
+            }
+            page8 = {
+                "chunk_id": "chk_window_page_8",
+                "document_id": "doc_window",
+                "chunk_type": "spec_table",
+                "text": "终端诊断 11~14V 小于 1V",
+                "source_file": "window.pdf",
+                "source_uri": source_uri,
+                "page_start": 8,
+                "page_end": 8,
+            }
+            chunks_path.write_text(
+                "\n".join(json.dumps(item, ensure_ascii=False) for item in (page7, page8)),
+                encoding="utf-8",
+            )
+
+            expanded = _expand_diagnostic_page_group(
+                [page7],
+                _load_chunk_index(chunks_path),
+                ROOT,
+                {"by_source_uri": {}, "by_document_id": {}, "records": []},
+                {"by_chunk_id": {}, "by_unit_id": {}},
+                limit=5,
+            )
+
+        self.assertEqual([item["page_start"] for item in expanded], [7, 8])
+        self.assertEqual(expanded[1]["page_group_reason"], "diagnostic_entry_next_page")
+
     def test_find_upload_duplicate_candidates_by_name_and_size(self) -> None:
         registry = {
             "records": [
@@ -806,7 +1213,7 @@ class ApiQueryTest(unittest.TestCase):
                     "title": "HAC-EPB维修手册（最新）",
                     "source_file": "HAC-EPB维修手册（最新）.pdf",
                     "file_size_bytes": 123456,
-                    "manual_link": "oss://repair-knowledge-dev/raw/byd/qin/epb/manual.pdf",
+                    "manual_link": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/epb/doc_type/repair_manual/manual.pdf",
                     "brand": "比亚迪",
                     "model": "秦",
                     "system_label": "电子驻车",
@@ -826,6 +1233,30 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(matches[0]["document_id"], "doc_hac_epb")
         self.assertIn("文件名完全相同", matches[0]["match_reasons"])
         self.assertIn("文件大小相同", matches[0]["match_reasons"])
+
+    def test_find_upload_duplicate_candidates_by_title_even_when_filename_changes(self) -> None:
+        registry = {
+            "records": [
+                {
+                    "document_id": "doc_hac_epb",
+                    "title": "HAC-EPB维修手册（最新）",
+                    "source_file": "manual-renamed.pdf",
+                    "file_size_bytes": 123456,
+                    "manual_link": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/epb/doc_type/repair_manual/manual.pdf",
+                }
+            ]
+        }
+
+        matches = _find_upload_duplicate_candidates(
+            filename="completely-different-name.pdf",
+            size=None,
+            title="HAC-EPB维修手册（最新）",
+            registry=registry,
+        )
+
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0]["document_id"], "doc_hac_epb")
+        self.assertIn("手册标题相同", matches[0]["match_reasons"])
 
     def test_upload_duplicates_endpoint_returns_registry_matches(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -856,6 +1287,7 @@ class ApiQueryTest(unittest.TestCase):
                     {
                         "filename": "HAC-EPB维修手册（最新）.pdf",
                         "size": 123456,
+                        "title": "HAC-EPB维修手册（最新）",
                     },
                     ensure_ascii=False,
                 )
@@ -870,6 +1302,7 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         self.assertEqual(payload["duplicate_count"], 1)
+        self.assertEqual(payload["title"], "HAC-EPB维修手册（最新）")
         self.assertEqual(payload["duplicates"][0]["document_id"], "doc_existing")
 
     def test_document_registry_overrides_chunk_classification_for_search(self) -> None:

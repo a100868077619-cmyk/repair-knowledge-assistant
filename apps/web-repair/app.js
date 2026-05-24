@@ -1,3 +1,5 @@
+import { evaluateDuplicateUploadAction } from "./duplicate-upload.js";
+
 const API_BASE = "http://127.0.0.1:8080";
 
 const form = document.querySelector("#query-form");
@@ -51,9 +53,11 @@ const uploadDocTypeInput = uploadForm.querySelector('[name="upload_doc_type"]');
 const uploadVersionInput = uploadForm.querySelector('input[name="upload_version"]');
 const uploadTitleInput = uploadForm.querySelector('input[name="upload_title"]');
 
-const MAX_UPLOAD_SIZE_MB = 50;
+const MAX_UPLOAD_SIZE_MB = 100;
 const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-const UI_BUILD_ID = "20260522-family-series-upload";
+const UI_BUILD_ID = "20260522-file-format-support";
+const SUPPORTED_UPLOAD_EXTENSIONS = [".pdf", ".txt", ".md", ".docx", ".csv", ".tsv", ".xlsx", ".jpg", ".jpeg", ".png", ".tif", ".tiff"];
+const API_HEALTH_CHECK_INTERVAL_MS = 15000;
 
 let latestTaskId = "";
 let latestSuggestedFilters = {};
@@ -62,6 +66,8 @@ let lastQueryPayload = null;
 let lastQueryWasRelaxed = false;
 let duplicateCandidates = [];
 let duplicateDecision = "none";
+let apiHealthTimer = null;
+let apiOnline = null;
 
 initializeUiState();
 
@@ -79,10 +85,37 @@ fileInput.addEventListener("change", async () => {
 });
 
 function initializeUiState() {
-  if (questionInput) {
-    questionInput.value = "";
+  if (window.location.protocol === "file:") {
+    const target = `${API_BASE.replace(":8080", ":8000")}/${window.location.search || ""}${window.location.hash || ""}`;
+    window.location.replace(target);
+    return;
   }
   document.documentElement.dataset.buildId = UI_BUILD_ID;
+  applyQueryParamsToForm();
+  renderApiStatus({ pending: true });
+}
+
+function applyQueryParamsToForm() {
+  const params = new URLSearchParams(window.location.search);
+  const mappings = [
+    [questionInput, "question"],
+    [brandInput, "brand"],
+    [yearInput, "year"],
+    [modelInput, "model"],
+    [engineInput, "engine"],
+    [systemInput, "system"],
+    [docTypeInput, "doc_type"],
+    [dtcInput, "dtc"],
+  ];
+  for (const [input, key] of mappings) {
+    if (!input) {
+      continue;
+    }
+    const value = params.get(key);
+    if (value) {
+      input.value = value;
+    }
+  }
 }
 
 [
@@ -99,6 +132,14 @@ function initializeUiState() {
   }
 });
 
+if (uploadTitleInput) {
+  uploadTitleInput.addEventListener("input", () => {
+    if (fileInput.files[0]) {
+      checkUploadDuplicates(fileInput.files[0]);
+    }
+  });
+}
+
 function handleUploadClassificationChange() {
   filterUploadBrandOptions();
   filterUploadFamilyOptions();
@@ -111,13 +152,13 @@ uploadForm.addEventListener("submit", async (event) => {
   const file = fileInput.files[0];
 
   if (!file) {
-    uploadStatusEl.textContent = "请先选择一个 .txt 或 .pdf 汽修资料文件。";
+    uploadStatusEl.textContent = "请先选择一个支持的汽修资料文件。";
     return;
   }
 
   const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith(".txt") && !lowerName.endsWith(".pdf")) {
-    uploadStatusEl.textContent = "当前 MVP 只支持 .txt 和 .pdf 文件。";
+  if (!SUPPORTED_UPLOAD_EXTENSIONS.some((suffix) => lowerName.endsWith(suffix))) {
+    uploadStatusEl.textContent = "当前支持：PDF、TXT、MD、DOCX、CSV、TSV、XLSX、JPG、PNG、TIFF。";
     return;
   }
 
@@ -126,21 +167,18 @@ uploadForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (duplicateDecision === "cancel") {
-    uploadStatusEl.textContent = "本次上传已取消。";
+  const duplicateAction = evaluateDuplicateUploadAction({
+    hasFile: Boolean(file),
+    duplicateDecision,
+    duplicateCandidates,
+    selectedCandidate: selectedDuplicateCandidate(),
+  });
+  if (duplicateAction.action === "cancelled" || duplicateAction.action === "blocked") {
+    uploadStatusEl.textContent = duplicateAction.message;
     return;
   }
-  if (duplicateDecision === "reuse") {
-    const selected = selectedDuplicateCandidate();
-    if (!selected) {
-      uploadStatusEl.textContent = "请先在可能重复资料中选择一条可复用记录。";
-      return;
-    }
-    uploadStatusEl.textContent = `已复用已有资料：${selected.title || selected.source_file || selected.document_id}。没有重复上传 OSS。`;
-    return;
-  }
-  if (duplicateCandidates.length > 0 && duplicateDecision !== "continue") {
-    uploadStatusEl.textContent = "发现可能重复资料。请选择“继续上传新版本”“复用已有资料”或“取消”。";
+  if (duplicateAction.action === "reuse") {
+    uploadStatusEl.textContent = duplicateAction.message;
     return;
   }
 
@@ -151,6 +189,8 @@ uploadForm.addEventListener("submit", async (event) => {
   body.append("file", file);
   appendIfPresent(body, "brand", selectedSlug(uploadBrandInput));
   appendIfPresent(body, "brand_label", fieldValue(uploadBrandInput));
+  appendIfPresent(body, "family", selectedSlug(uploadFamilyInput));
+  appendIfPresent(body, "family_label", fieldValue(uploadFamilyInput));
   appendIfPresent(body, "model", selectedSlug(uploadModelInput));
   appendIfPresent(body, "model_label", fieldValue(uploadModelInput));
   appendIfPresent(body, "year", fieldValue(uploadYearInput));
@@ -320,6 +360,7 @@ async function checkUploadDuplicates(file) {
       body: JSON.stringify({
         filename: file.name,
         size: file.size,
+        title: fieldValue(uploadTitleInput),
       }),
     });
     const data = await readJson(response);
@@ -577,6 +618,64 @@ async function refreshTasks(options = {}) {
   }
 }
 
+async function checkApiHealth(options = {}) {
+  const quiet = Boolean(options.quiet);
+  if (!quiet) {
+    renderApiStatus({ pending: true });
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/health`, {
+      method: "GET",
+      cache: "no-store",
+    });
+    const data = await readJson(response);
+    if (!response.ok) {
+      throw new Error(data.error || `HTTP ${response.status}`);
+    }
+    apiOnline = true;
+    renderApiStatus({
+      online: true,
+      chunkCount: data.chunk_count,
+    });
+    return true;
+  } catch (error) {
+    apiOnline = false;
+    renderApiStatus({
+      online: false,
+      error: cleanErrorMessage(error.message),
+    });
+    return false;
+  }
+}
+
+function startApiHealthPolling() {
+  if (apiHealthTimer) {
+    window.clearInterval(apiHealthTimer);
+  }
+  checkApiHealth();
+  apiHealthTimer = window.setInterval(() => {
+    checkApiHealth({ quiet: true });
+  }, API_HEALTH_CHECK_INTERVAL_MS);
+}
+
+function renderApiStatus({ online = false, pending = false, error = "", chunkCount = null } = {}) {
+  if (!statusEl) {
+    return;
+  }
+  if (pending) {
+    statusEl.textContent = `API 检查中：${API_BASE}/health`;
+    return;
+  }
+  if (online) {
+    const countText = Number.isFinite(chunkCount) ? `，已加载 ${chunkCount} 个 chunks` : "";
+    statusEl.textContent = `API 在线：${API_BASE}${countText}`;
+    return;
+  }
+  const suffix = error ? `。${error}` : "";
+  statusEl.textContent = `API 未连接：请先在 WSL 运行 scripts/start_local_web_loop.sh${suffix}`;
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   setBusy(queryButton, true, "检索中...");
@@ -628,7 +727,12 @@ form.addEventListener("submit", async (event) => {
       statusEl.textContent = buildStatusText(data.verification || {}, data.trace_id);
     }
   } catch (error) {
-    statusEl.textContent = "API 未连接或查询失败";
+    const message = cleanErrorMessage(error.message);
+    if (/503/.test(message)) {
+      statusEl.textContent = `上游返回 503：${message}`;
+    } else {
+      statusEl.textContent = `API 未连接或查询失败：${message}`;
+    }
     resultsEl.innerHTML = `<div class="empty">${escapeHtml(cleanErrorMessage(error.message))}</div>`;
     countEl.textContent = "0 条资料";
   } finally {
@@ -922,8 +1026,8 @@ function renderDocumentLink(document, context = {}) {
     return "";
   }
   const title = document.title || document.source_file || "整本维修手册";
-  const href = manualHref(document, context.page_start);
-  const pdfHref = manualPdfHref(document);
+  const primary = primaryDocumentLink(document, context.page_start);
+  const secondary = secondaryDocumentLink(document);
   const meta = [
     document.brand,
     document.model,
@@ -939,8 +1043,8 @@ function renderDocumentLink(document, context = {}) {
         <span>${escapeHtml(meta || "资料归属待确认")}</span>
       </div>
       <div class="manual-link-actions">
-        <a class="manual-primary-link" href="${escapeHtml(href)}">打开手册阅读页</a>
-        <a class="manual-secondary-link" href="${escapeHtml(pdfHref)}" target="_blank" rel="noreferrer">PDF 原文件</a>
+        <a class="manual-primary-link" href="${escapeHtml(primary.href)}"${primary.newTab ? ' target="_blank" rel="noreferrer"' : ""}>${escapeHtml(primary.label)}</a>
+        ${secondary ? `<a class="manual-secondary-link" href="${escapeHtml(secondary.href)}"${secondary.newTab ? ' target="_blank" rel="noreferrer"' : ""}>${escapeHtml(secondary.label)}</a>` : ""}
       </div>
     </div>
   `;
@@ -979,9 +1083,46 @@ function manualHref(document, pageStart = null) {
 function manualPdfHref(document) {
   const sourceFile = manualSourceFile(document);
   if (sourceFile) {
-    return `${API_BASE}/manuals/${encodeURIComponent(sourceFile)}`;
+    return `${API_BASE}/manual-open/${encodeURIComponent(sourceFile)}`;
   }
   return document.manual_link || "#";
+}
+
+function primaryDocumentLink(document, pageStart = null) {
+  const sourceFile = manualSourceFile(document);
+  const extension = sourceFileExtension(sourceFile || document.manual_link || document.source_file || "");
+  if (extension === ".pdf") {
+    return {
+      href: manualHref(document, pageStart),
+      label: "打开手册阅读页",
+      newTab: false,
+    };
+  }
+  if (sourceFile) {
+    return {
+      href: `${API_BASE}/documents/${encodeURIComponent(sourceFile)}`,
+      label: "打开原文件",
+      newTab: true,
+    };
+  }
+  return {
+    href: document.manual_link || "#",
+    label: "打开原文件",
+    newTab: true,
+  };
+}
+
+function secondaryDocumentLink(document) {
+  const sourceFile = manualSourceFile(document);
+  const extension = sourceFileExtension(sourceFile || document.manual_link || document.source_file || "");
+  if (extension !== ".pdf") {
+    return null;
+  }
+  return {
+    href: manualPdfHref(document),
+    label: "打开 PDF 原文件",
+    newTab: false,
+  };
 }
 
 function manualSourceFile(document) {
@@ -995,6 +1136,15 @@ function manualSourceFile(document) {
     return document.manual_link.split("/").pop();
   }
   return "";
+}
+
+function sourceFileExtension(value) {
+  const sourceFile = sourceFileFromUri(value);
+  const dot = sourceFile.lastIndexOf(".");
+  if (dot < 0) {
+    return "";
+  }
+  return sourceFile.slice(dot).toLowerCase();
 }
 
 function sourceFileFromUri(uri) {
@@ -1198,13 +1348,14 @@ async function updateUploadDestinationPreview(options = {}) {
   }
   const file = fileInput.files[0];
   const directory = buildUploadDirectoryPreview();
+  const missing = missingUploadDirectoryFields();
   const filename = file ? sanitizeUploadFilename(file.name) : "<待选择文件>";
   const complete = directory !== "raw/inbox";
   uploadDestinationPreviewEl.innerHTML = `
     <strong>预计上传目录</strong>
     <code>${escapeHtml(directory)}/</code>
     <span>${escapeHtml(filename)}</span>
-    <em>${complete ? "将按人工声明归入规范目录" : "未填写完整品牌/车型/系统，将进入临时收件箱"}</em>
+    <em>${complete ? "将按人工声明归入规范目录" : `还缺：${escapeHtml(missing.join("、"))}，将进入临时收件箱`}</em>
   `;
   if (!options.verifyWithApi || !file) {
     return;
@@ -1264,13 +1415,22 @@ function uploadMetadata() {
 function buildUploadDirectoryPreview() {
   const brand = selectedSlug(uploadBrandInput);
   const family = selectedSlug(uploadFamilyInput);
-  const model = selectedSlug(uploadModelInput);
   const system = selectedSlug(uploadSystemInput);
   const docType = selectedSlug(uploadDocTypeInput);
-  if (!brand || !family || !model || !system) {
+  if (!brand || !family || !system || !docType) {
     return "raw/inbox";
   }
-  return ["raw", brand, family, model, system, docType].filter(Boolean).join("/");
+  return ["raw", "brand", brand, "series", family, "system", system, "doc_type", docType].filter(Boolean).join("/");
+}
+
+function missingUploadDirectoryFields() {
+  const fields = [
+    ["品牌", selectedSlug(uploadBrandInput)],
+    ["车型家族", selectedSlug(uploadFamilyInput)],
+    ["文档类型", selectedSlug(uploadDocTypeInput)],
+    ["系统", selectedSlug(uploadSystemInput)],
+  ];
+  return fields.filter(([, value]) => !value).map(([label]) => label);
 }
 
 function sanitizeUploadFilename(filename) {
@@ -1285,6 +1445,10 @@ function slugForUpload(value) {
   const text = String(value || "").trim().toLowerCase();
   const aliases = {
     "比亚迪": "byd",
+    "特斯拉": "tesla",
+    "奥迪": "audi",
+    "宝马": "bmw",
+    "奔驰": "benz",
     "秦": "qin",
     "电子驻车": "epb",
     "电子驻车系统": "epb",
@@ -1445,6 +1609,7 @@ function escapeHtml(value) {
 }
 
 refreshTasks({ quiet: true });
+startApiHealthPolling();
 loadVehicleCatalogStatus();
 loadUploadSchema();
 filterUploadBrandOptions();

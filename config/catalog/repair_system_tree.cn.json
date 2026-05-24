@@ -9,6 +9,18 @@
   },
   "material_unit_types": [
     {
+      "code": "repair_manual",
+      "name_cn": "维修手册",
+      "aliases": [
+        "维修手册",
+        "维修资料",
+        "维修指南",
+        "服务手册",
+        "service manual",
+        "repair manual"
+      ]
+    },
+    {
       "code": "system_overview",
       "name_cn": "系统说明",
       "aliases": [
@@ -23,7 +35,33 @@
       "aliases": [
         "电路图",
         "线路图",
-        "接线图"
+        "接线图",
+        "线束图",
+        "电气原理图",
+        "电路手册",
+        "线路图册"
+      ]
+    },
+    {
+      "code": "diagnostic_manual",
+      "name_cn": "诊断手册",
+      "aliases": [
+        "诊断手册",
+        "故障诊断手册",
+        "诊断资料",
+        "诊断指南"
+      ]
+    },
+    {
+      "code": "dtc_reference",
+      "name_cn": "故障码表",
+      "aliases": [
+        "故障码表",
+        "故障码清单",
+        "故障码说明",
+        "DTC表",
+        "DTC清单",
+        "DTC说明"
       ]
     },
     {
@@ -48,6 +86,17 @@
       ]
     },
     {
+      "code": "service_maintenance",
+      "name_cn": "保养手册",
+      "aliases": [
+        "保养手册",
+        "保养资料",
+        "保养周期",
+        "维护保养",
+        "定期保养"
+      ]
+    },
+    {
       "code": "remove_install",
       "name_cn": "拆装调整",
       "aliases": [
@@ -66,6 +115,70 @@
         "参数",
         "标准值",
         "扭矩"
+      ]
+    },
+    {
+      "code": "parts_catalog",
+      "name_cn": "配件目录",
+      "aliases": [
+        "配件目录",
+        "零件目录",
+        "备件目录",
+        "配件图册",
+        "零件图册",
+        "EPC"
+      ]
+    },
+    {
+      "code": "technical_bulletin",
+      "name_cn": "技术通报",
+      "aliases": [
+        "技术通报",
+        "技术公告",
+        "服务通报",
+        "维修公告",
+        "TSB"
+      ]
+    },
+    {
+      "code": "recall_campaign",
+      "name_cn": "召回/服务活动",
+      "aliases": [
+        "召回",
+        "召回公告",
+        "服务活动",
+        "服务行动",
+        "活动通知"
+      ]
+    },
+    {
+      "code": "training_material",
+      "name_cn": "培训资料",
+      "aliases": [
+        "培训资料",
+        "培训手册",
+        "技术培训",
+        "课件",
+        "培训课件"
+      ]
+    },
+    {
+      "code": "owner_manual",
+      "name_cn": "用户手册",
+      "aliases": [
+        "用户手册",
+        "使用说明书",
+        "车主手册",
+        "用户指南"
+      ]
+    },
+    {
+      "code": "other_material",
+      "name_cn": "其他资料",
+      "aliases": [
+        "其他资料",
+        "其他",
+        "未分类资料"
       ]
     }
   ],

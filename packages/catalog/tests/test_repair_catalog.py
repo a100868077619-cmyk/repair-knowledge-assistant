@@ -41,6 +41,18 @@ class RepairCatalogTest(unittest.TestCase):
         self.assertEqual(result["system"]["system_id"], "window_control")
         self.assertEqual(result["material_unit_type"], "diagnostic_procedure")
 
+    def test_repair_tree_contains_upload_document_types(self) -> None:
+        catalog = load_repair_catalog(self.tree_path)
+        labels = {item["name_cn"] for item in catalog.data["material_unit_types"]}
+
+        for label in ("维修手册", "诊断手册", "故障码表", "保养手册", "配件目录", "技术通报"):
+            self.assertIn(label, labels)
+
+        self.assertEqual(
+            match_repair_intent("HAC-EPB维修手册", catalog.data)["material_unit_type"],
+            "repair_manual",
+        )
+
     def test_material_mapping_example_validates(self) -> None:
         mapping = json.loads(self.mapping_path.read_text(encoding="utf-8"))
 

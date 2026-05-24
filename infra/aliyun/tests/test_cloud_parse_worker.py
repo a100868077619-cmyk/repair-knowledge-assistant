@@ -191,6 +191,29 @@ class CloudParseWorkerImportTest(unittest.TestCase):
         self.assertEqual(metadata["energy_type"], "BEV")
         self.assertEqual(metadata["classification_status"], "classified")
 
+    def test_canonical_raw_path_keeps_series_and_doc_type_metadata(self) -> None:
+        document = NormalizedDocument(
+            document_id="doc_aion_y_identification",
+            source_uri="oss://repair-knowledge-dev/raw/brand/aion/series/y/system/other_system/doc_type/repair_manual/aion-y-identification.pdf",
+            source_file="aion-y-identification.pdf",
+            content_type="application/pdf",
+            parser_version="test",
+            pages=[NormalizedPage(page_number=1, text="车辆识别信息 VIN", metadata={})],
+            metadata={},
+        )
+
+        metadata = _infer_metadata(
+            "raw/brand/aion/series/y/system/other_system/doc_type/repair_manual/aion-y-identification.pdf",
+            document,
+        )
+
+        self.assertEqual(metadata["brand"], "广汽埃安")
+        self.assertEqual(metadata["brand_id"], "gac_aion")
+        self.assertEqual(metadata["model"], "y")
+        self.assertEqual(metadata["system"], "other_system")
+        self.assertEqual(metadata["doc_type"], "repair_manual")
+        self.assertEqual(metadata["classification_status"], "classified")
+
     def test_nev_taxonomy_marks_path_conflict(self) -> None:
         document = NormalizedDocument(
             document_id="doc_tesla",

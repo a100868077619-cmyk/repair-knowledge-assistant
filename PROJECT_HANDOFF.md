@@ -158,6 +158,84 @@ Current WSL PDF runtime state verified as of 2026-05-19:
     currently extracts mostly garbled text and is not a good retrieval-quality
     acceptance sample.
 
+## MVP Baseline Locked
+
+Baseline: `mvp-web-baseline-2026-05-24`
+
+As of 2026-05-24, the local web MVP is frozen as the current baseline. Do not
+expand scope unless a new issue is P0/P1 for the frozen mechanic loop.
+
+Verified baseline checks:
+
+- `services/api-query` unit tests: `70 / 70`
+- web acceptance cases:
+  `.venv/bin/python scripts/run_web_acceptance_cases.py --api-base http://127.0.0.1:8080`
+  passes `12 / 12`
+- manual link checks:
+  `.venv/bin/python scripts/check_manual_links.py --api-base http://127.0.0.1:8080`
+  passes `14 / 14`
+- duplicate upload panel actions:
+  `node scripts/check_duplicate_panel_actions.mjs` verifies continue / reuse /
+  cancel behavior
+- local web loop:
+  `scripts/start_local_web_loop.sh` starts API on `127.0.0.1:8080` and web on
+  `127.0.0.1:8000`
+
+Locked MVP behaviors:
+
+- Query acceptance set is fixed in
+  `data/benchmark/web_repair_acceptance_cases.jsonl`.
+- Whole-manual opening uses a stable `/manual-open/...` HTML wrapper before
+  direct PDF navigation, with PDF preview, current-page PDF open, and download
+  links.
+- `/manuals/...` serves PDF as `inline`, supports HTTP `Range`, and keeps
+  `?download=1` for attachment download.
+- `file://` launches of the web UI redirect to `http://127.0.0.1:8000/` before
+  form submission can fall back to local-file navigation.
+
+Post-baseline change rule:
+
+- Accept P0 fixes: upload/query/manual-open main loop broken, accepted evidence
+  cannot be retrieved, or existing launch checks fail.
+- Accept P1 fixes: result could materially mislead a mechanic.
+- Defer UI polish, broad catalog expansion, OCR architecture work, ranking
+  tuning beyond the fixed acceptance set, and new feature panels until after
+  MVP launch review.
+
+Current PDF/OCR parser state verified as of 2026-05-23:
+
+- WSL OCR runtime is now available:
+  - `tesseract 5.5.0`
+  - Tesseract languages verified: `chi_sim`, `eng`
+  - Python packages verified in `.venv`: `pytesseract`, `pdfplumber`,
+    `cryptography`
+- `packages/document-parser/document_parser/parser.py` now supports:
+  - AES-encrypted PDF fallback without crashing `parse-latest`
+  - OCR fallback for PDF pages whose extracted text is empty or extremely short
+  - page-level OCR instead of whole-document OCR when possible
+  - lower OCR render DPI and small parallelism for faster scanned-PDF parsing
+  - page-level OCR cache for repeated parsing of the same PDF pages
+- `infra/aliyun/cloud_parse_worker.py` now backfills NEV taxonomy metadata from
+  canonical upload paths such as:
+  `raw/brand/<brand>/series/<series>/system/<system>/doc_type/<doc_type>/...`
+- Verified `AION Y` parse outcomes from the local loop:
+  - `1.1.1-如何使用本手册`: `4` pages, `37` chunks
+  - `1.1.2-识别信息`: `2` pages, `19` chunks
+  - `1.1.3-维修说明`: `6` pages, `2` chunks
+  - `1.1.4-警告和注意事项`: `11` pages, `215` chunks
+  - `1.1.5-电路故障维修`: `6` pages, `85` chunks
+- A previous zero-chunk bug in page-level OCR was caused by an incorrect
+  assumption about `pdftoppm` output names (`-1.png` vs `-01.png`). This is now
+  fixed and covered by regression tests.
+- Query API acceptance is currently green again on the local MVP loop:
+  - `scripts/run_web_acceptance_cases.py --api-base http://127.0.0.1:8080`
+    now passes `12 / 12`
+  - exact repair-code queries such as `C113486` and `B1FCD17` no longer auto-add
+    incorrect vehicle-brand filters from accidental catalog alias matches
+  - the fix is intentionally narrow in `services/api-query/src/api_query/app.py`:
+    exact repair-code queries skip vehicle filter suggestion/override, while
+    normal vehicle queries such as `埃安Y 识别信息` still keep vehicle suggestions
+
 Important current limitation:
 
 - Structured filters are now wired through the API and web UI.
@@ -212,6 +290,15 @@ Not finished yet:
 - OCR-heavy PDF/image/table extraction quality hardening.
 - User login, permissions, audit logs, and mobile App.
 - Production deployment of the web/API service.
+
+Current known parser limitations after the OCR fix:
+
+- Pure scanned large PDFs are still slower than text PDFs because OCR remains
+  the dominant cost.
+- The current speed optimization reduces unnecessary OCR, but does not yet show
+  page-level progress in the web UI.
+- OCR quality still depends on source clarity and may misread tables, warning
+  icons, or dense schematic pages.
 
 ## Verified Pipeline
 

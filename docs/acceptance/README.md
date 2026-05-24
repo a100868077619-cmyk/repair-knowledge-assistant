@@ -9,6 +9,7 @@ to small durable acceptance assets, not store large raw repair PDFs.
 - `../../data/acceptance/byd-qin-plus-dmi-nev-acceptance.txt`: small BYD Qin NEV acceptance sample.
 - `../../data/acceptance/ac-system-diagram-acceptance.pdf`: system diagram acceptance sample.
 - `../../data/cloud-search/combined_chunks.jsonl`: current synced local cloud-search dataset.
+- `mvp-launch-checklist.md`: frozen launch scope and launch gates for the current MVP.
 
 ## Real Web Loop To Prove
 
@@ -25,7 +26,12 @@ to small durable acceptance assets, not store large raw repair PDFs.
 - `秦行李箱盖调整`
 - `比亚迪秦窗控系统`
 - `窗控系统故障症状表`
+- `C113486`
+- `B1FCD17`
+- `D17`
+- `起动型铁电池`
+- `秦防盗CAN通信`
+- `混合动力 11年奥迪`
 
 When a query fails, add or update a benchmark/failure case before changing broad
 retrieval behavior.
-

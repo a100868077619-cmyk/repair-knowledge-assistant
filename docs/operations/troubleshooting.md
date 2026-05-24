@@ -122,6 +122,34 @@ Web UI:
 http://127.0.0.1:8000
 ```
 
+If the browser says connection refused after startup, use the stricter local
+launcher. It now waits for `/health` and prints recent logs on failure:
+
+```bash
+./scripts/start_local_web_loop.sh
+```
+
+## Upstream API Returns 503
+
+When an external proxy or model gateway reports errors like
+`503 Service Unavailable` or `Upstream error 503`, split the problem into
+DNS, TCP, TLS, and HTTP attempts first:
+
+```bash
+.venv/bin/python scripts/diagnose_upstream_api.py \
+  --url https://api.meding.site/v1/responses \
+  --attempts 5
+```
+
+Interpretation:
+
+- `dns.ok=true`, `tcp.ok=true`, `tls.ok=true`, but some `http_attempts` return
+  `503`: the gateway is reachable and the upstream service is unstable.
+- DNS/TCP/TLS fails before HTTP: treat it as local network, DNS, firewall, or
+  certificate trouble first.
+- Mixed HTTP results across attempts, such as `404` then `503`: the edge is up,
+  but the routed backend is intermittent.
+
 ## Cloud Work Looks Stuck
 
 Before changing Aliyun resources, explain the risk and confirm the intended
