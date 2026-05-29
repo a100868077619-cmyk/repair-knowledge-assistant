@@ -384,7 +384,7 @@ server {
 - Python venv + 依赖已安装（含 psycopg2-binary）
 - Alembic 迁移执行成功（4 个 migration）
 - 创建 `/etc/systemd/system/repair-ai-api.service`（enabled, active, port 8000, 0.0.0.0）
-- 管理员账号已创建：`admin` / `xhj2026admin`
+- 管理员账号已创建：`admin` / ***（见服务器 .env）
 - API 直接访问：`http://8.140.213.174:8000/docs`（Swagger 83 端点）
 - 域名 `admin.xinhangjia.cn` 被 ICP 备案拦截（返回 403 Non-compliance ICP Filing）
 
