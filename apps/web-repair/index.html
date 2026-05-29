@@ -2,8 +2,12 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0f766e" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a365d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="汽修资料检索" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
     <title>汽修资料检索</title>
     <script>
       if (window.location.protocol === "file:") {
@@ -17,190 +21,141 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main class="shell">
-      <section class="query-panel">
-        <div class="masthead">
-          <p class="eyebrow">Repair Knowledge Assistant</p>
-          <h1>汽修资料检索</h1>
-          <p class="lede">上传小型 TXT/PDF 到 OSS，解析最新任务，同步 chunks 后检索证据。</p>
+    <div class="workspace-shell">
+      <aside class="side-panels">
+        <div class="workspace-label">
+          <strong>汽修资料检索</strong>
+          <span>左侧控制，右侧结果。减少跳转和装饰干扰。</span>
         </div>
 
-        <form id="upload-form" class="upload-form" autocomplete="off">
-          <label class="question-label" for="material-file">上传资料</label>
-          <input id="material-file" name="file" type="file" accept=".pdf,.txt,.md,.docx,.csv,.tsv,.xlsx,.jpg,.jpeg,.png,.tif,.tiff,application/pdf,text/plain,image/png,image/jpeg,image/tiff" />
-          <div id="selected-file" class="file-meta">尚未选择文件。</div>
-          <details class="advanced-filters upload-classification">
-            <summary>资料归属声明</summary>
-            <div class="filters">
-              <label>
-                品牌来源
-                <select name="upload_brand_origin">
-                  <option value="">全部品牌来源</option>
-                </select>
-              </label>
-              <label>
-                品牌
-                <select name="upload_brand">
-                  <option value="">请选择品牌</option>
-                </select>
-              </label>
-              <label>
-                车型家族
-                <select name="upload_family">
-                  <option value="">请选择车型家族</option>
-                </select>
-              </label>
-              <label>
-                车系
-                <select name="upload_model">
-                  <option value="">请选择车系</option>
-                </select>
-              </label>
-              <label>
-                年份
-                <select name="upload_year">
-                  <option value="">请选择年份</option>
-                </select>
-              </label>
-              <label>
-                文档类型
-                <select name="upload_doc_type">
-                  <option value="">请选择文档类型</option>
-                </select>
-              </label>
-              <label>
-                系统
-                <select name="upload_system">
-                  <option value="">请选择系统</option>
-                </select>
-              </label>
-              <label>
-                版本
-                <input name="upload_version" placeholder="例如：latest / 2026版" />
-              </label>
-              <label class="wide-field">
-                手册标题
-                <input name="upload_title" placeholder="例如：HAC-EPB维修手册（最新）" />
-              </label>
-            </div>
-          </details>
-          <div id="upload-destination-preview" class="upload-destination-preview">
-            预计上传目录：raw/inbox
-          </div>
-          <section id="duplicate-panel" class="duplicate-panel" hidden>
-            <div class="duplicate-head">
-              <strong>发现可能重复资料</strong>
-              <span id="duplicate-count">0 条</span>
-            </div>
-            <select id="duplicate-select" aria-label="可能重复的历史资料"></select>
-            <div id="duplicate-detail" class="duplicate-detail"></div>
-            <div class="duplicate-actions">
-              <button type="button" id="duplicate-continue-button" class="ghost-button small-button">继续上传新版本</button>
-              <button type="button" id="duplicate-reuse-button" class="secondary-button small-button">复用已有资料</button>
-              <button type="button" id="duplicate-cancel-button" class="ghost-button small-button">取消</button>
-            </div>
-          </section>
-          <div class="actions compact-actions">
-            <button type="submit" id="upload-button" class="secondary-button">上传到 OSS</button>
-            <button type="button" id="parse-button" class="ghost-button">解析最新任务</button>
-            <button type="button" id="sync-button" class="ghost-button">同步云端 chunks</button>
-          </div>
-          <p id="upload-status" class="status">当前支持上传：PDF、TXT、MD、DOCX、CSV、TSV、XLSX、JPG、PNG、TIFF。图片类先归档占位，OCR 后续增强。当前上传限制：100MB。</p>
-        </form>
-
-        <form id="query-form" class="query-form" autocomplete="off">
-          <label class="question-label" for="question">问题</label>
+        <form id="query-form" class="query-panel-card" autocomplete="off">
+          <label class="panel-label" for="question">检索问题</label>
           <textarea
             id="question"
             name="question"
             rows="4"
             autocomplete="off"
-            placeholder="请输入维修问题，例如：2018年比亚迪秦防盗系统ECU端子图"
+            placeholder="输入维修问题，如：2018年比亚迪秦防盗系统ECU端子图"
           ></textarea>
-
-          <details class="advanced-filters">
-            <summary>高级筛选</summary>
+          <div class="actions">
+            <button type="submit" id="query-button">开始检索</button>
+            <span id="status" class="status">API 状态检查中...</span>
+          </div>
+          <div class="query-examples" aria-hidden="true">
+            <span>C113486</span>
+            <span>起动型铁电池</span>
+            <span>比亚迪秦窗控系统</span>
+            <span>AION Y 识别信息</span>
+          </div>
+          <details class="advanced-filters filter-section">
+            <summary>筛选条件</summary>
             <div class="filters">
-              <label>
-                品牌
-                <input name="brand" placeholder="例如：比亚迪 / BMW" />
-              </label>
-              <label>
-                年份
-                <input name="year" placeholder="例如：2018" />
-              </label>
-              <label>
-                车型
-                <input name="model" placeholder="例如：秦 / Model Y / X5" />
-              </label>
-              <label>
-                发动机
-                <input name="engine" placeholder="例如：B48" />
-              </label>
-              <label>
-                系统
-                <input name="system" placeholder="例如：engine / electrical / anti_theft" />
-              </label>
-              <label>
-                文档类型
-                <input name="doc_type" placeholder="例如：repair_manual / wiring_diagram" />
-              </label>
-              <label>
-                故障码
-                <input name="dtc" placeholder="例如：P0171" />
-              </label>
+              <label>品牌<input name="brand" placeholder="比亚迪 / BMW" /></label>
+              <label>年份<input name="year" placeholder="2018" /></label>
+              <label>车型<input name="model" placeholder="秦 / Model Y" /></label>
+              <label>发动机<input name="engine" placeholder="B48" /></label>
+              <label>系统<input name="system" placeholder="engine / electrical" /></label>
+              <label>文档类型<input name="doc_type" placeholder="repair_manual" /></label>
+              <label>故障码<input name="dtc" placeholder="P0171" /></label>
             </div>
           </details>
-
-          <div class="actions">
-            <button type="submit" id="query-button">检索资料</button>
-            <span id="status" class="status">API: http://127.0.0.1:8080</span>
-          </div>
         </form>
 
-        <section class="task-panel">
-          <div class="task-head">
-            <strong>任务状态</strong>
-            <button type="button" id="tasks-button" class="ghost-button small-button">刷新</button>
-          </div>
-          <div id="task-summary" class="task-summary">尚未加载任务状态。</div>
-          <div id="tasks-list" class="tasks-list">尚未加载任务状态。</div>
-        </section>
+        <details class="tool-section" open>
+          <summary>上传 / 解析 / 同步</summary>
+          <form id="upload-form" class="upload-form" autocomplete="off">
+            <input id="material-file" name="file" type="file" accept=".pdf,.txt,.md,.docx,.csv,.tsv,.xlsx,.jpg,.jpeg,.png,.tif,.tiff,application/pdf,text/plain,image/png,image/jpeg,image/tiff" />
+            <div id="selected-file" class="file-meta">尚未选择文件。</div>
+            <details class="advanced-filters upload-classification">
+              <summary>资料归属声明</summary>
+              <div class="filters">
+                <label>品牌来源<select name="upload_brand_origin"><option value="">全部品牌来源</option></select></label>
+                <label>品牌<select name="upload_brand"><option value="">请选择品牌</option></select></label>
+                <label>车型家族<select name="upload_family"><option value="">请选择车型家族</option></select></label>
+                <label>车系<select name="upload_model"><option value="">请选择车系</option></select></label>
+                <label>年份<select name="upload_year"><option value="">请选择年份</option></select></label>
+                <label>文档类型<select name="upload_doc_type"><option value="">请选择文档类型</option></select></label>
+                <label>系统<select name="upload_system"><option value="">请选择系统</option></select></label>
+                <label>版本<input name="upload_version" placeholder="latest / 2026版" /></label>
+                <label class="wide-field">手册标题<input name="upload_title" placeholder="HAC-EPB维修手册（最新）" /></label>
+              </div>
+            </details>
+            <div id="upload-destination-preview" class="upload-destination-preview">预计上传目录：raw/inbox</div>
+            <section id="duplicate-panel" class="duplicate-panel" hidden>
+              <div class="duplicate-head">
+                <strong>发现可能重复资料</strong>
+                <span id="duplicate-count">0 条</span>
+              </div>
+              <select id="duplicate-select" aria-label="可能重复的历史资料"></select>
+              <div id="duplicate-detail" class="duplicate-detail"></div>
+              <div class="duplicate-actions">
+                <button type="button" id="duplicate-continue-button" class="btn-outline btn-sm">继续上传新版本</button>
+                <button type="button" id="duplicate-reuse-button" class="btn-secondary btn-sm">复用已有资料</button>
+                <button type="button" id="duplicate-cancel-button" class="btn-outline btn-sm">取消</button>
+              </div>
+            </section>
+            <div class="actions compact-actions">
+              <button type="submit" id="upload-button" class="btn-secondary">上传到 OSS</button>
+              <button type="button" id="parse-button" class="btn-outline">解析最新任务</button>
+              <button type="button" id="sync-button" class="btn-outline">同步云端 chunks</button>
+            </div>
+            <p id="upload-status" class="status">支持 PDF/TXT/MD/DOCX/图片，限制 100MB</p>
+          </form>
+        </details>
 
-        <div id="metadata-hint" class="metadata-hint">最新解析任务的车型 metadata 会自动回填到上方查询区。</div>
-        <section id="intent-suggestions" class="intent-panel" aria-live="polite">
-          <div class="task-head">
-            <strong>意图建议</strong>
-            <button type="button" id="apply-intent-button" class="ghost-button small-button">应用建议</button>
-          </div>
-          <div id="intent-suggestion-text" class="task-summary">查询后会显示可手动应用的车型和系统建议。</div>
-        </section>
-        <section class="catalog-panel">
-          <div class="task-head">
-            <strong>新能源车型目录</strong>
-            <button type="button" id="vehicle-match-button" class="ghost-button small-button">识别车型</button>
-          </div>
-          <div id="vehicle-catalog-status" class="task-summary">正在读取车型目录状态...</div>
-          <div id="vehicle-match-result" class="metadata-hint">可根据问题文本识别品牌和车系，并回填到查询条件。</div>
-        </section>
-        <section id="task-context" class="task-context" aria-live="polite">
-          <div class="task-context-top">
-            <strong>当前任务上下文</strong>
-            <span id="task-context-badge" class="task-context-badge">未选中</span>
-          </div>
-          <div id="task-context-title" class="task-context-title">尚未切换任务。</div>
-          <div id="task-context-fields" class="task-context-fields">等待任务 metadata。</div>
-        </section>
-      </section>
+        <details class="tool-section">
+          <summary>筛选建议 / 任务状态</summary>
+          <section class="task-panel">
+            <div class="task-head">
+              <strong>任务状态</strong>
+              <button type="button" id="tasks-button" class="btn-outline btn-sm">刷新</button>
+            </div>
+            <div id="task-summary" class="task-summary">尚未加载任务状态。</div>
+            <div id="tasks-list" class="tasks-list">尚未加载任务状态。</div>
+          </section>
 
-      <section class="result-panel">
+          <div id="metadata-hint" class="metadata-hint">最新解析任务的车型 metadata 会自动回填到上方查询区。</div>
+
+          <section id="intent-suggestions" class="intent-panel" aria-live="polite">
+            <div class="task-head">
+              <strong>意图建议</strong>
+              <button type="button" id="apply-intent-button" class="btn-outline btn-sm">应用建议</button>
+            </div>
+            <div id="intent-suggestion-text" class="task-summary">查询后会显示可手动应用的车型和系统建议。</div>
+          </section>
+
+          <section class="catalog-panel">
+            <div class="task-head">
+              <strong>新能源车型目录</strong>
+              <button type="button" id="vehicle-match-button" class="btn-outline btn-sm">识别车型</button>
+            </div>
+            <div id="vehicle-catalog-status" class="task-summary">正在读取车型目录状态...</div>
+            <div id="vehicle-match-result" class="metadata-hint">可根据问题文本识别品牌和车系，并回填到查询条件。</div>
+          </section>
+
+          <section id="task-context" class="task-context" aria-live="polite">
+            <div class="task-context-top">
+              <strong>当前任务上下文</strong>
+              <span id="task-context-badge" class="task-context-badge">未选中</span>
+            </div>
+            <div id="task-context-title" class="task-context-title">尚未切换任务。</div>
+            <div id="task-context-fields" class="task-context-fields">等待任务 metadata。</div>
+          </section>
+        </details>
+      </aside>
+
+      <main class="results-area">
         <div class="result-head">
-          <h2>查询结果</h2>
+          <div>
+            <h2>查询结果</h2>
+          </div>
           <span id="result-count">等待查询</span>
         </div>
         <div id="results" class="results"></div>
-      </section>
-    </main>
+      </main>
+    </div>
+
+    <!-- 图片查看器 -->
     <section id="image-viewer" class="image-viewer" aria-modal="true" role="dialog" hidden>
       <header class="image-viewer-bar">
         <div>
@@ -208,22 +163,22 @@
           <span id="image-viewer-meta">等待选择图片</span>
         </div>
         <div class="image-viewer-actions">
-          <button type="button" id="image-viewer-zoom-out" class="ghost-button small-button">缩小</button>
-          <button type="button" id="image-viewer-zoom-in" class="ghost-button small-button">放大</button>
+          <button type="button" id="image-viewer-zoom-out" class="btn-outline btn-sm">缩小</button>
+          <button type="button" id="image-viewer-zoom-in" class="btn-outline btn-sm">放大</button>
           <a id="image-viewer-open" class="manual-secondary-link" href="#" target="_blank" rel="noreferrer">打开原图</a>
-          <button type="button" id="image-viewer-close" class="ghost-button small-button">关闭</button>
+          <button type="button" id="image-viewer-close" class="btn-outline btn-sm">关闭</button>
         </div>
       </header>
       <div id="image-viewer-stage" class="image-viewer-stage">
         <img id="image-viewer-img" alt="原文页图" />
       </div>
       <footer class="image-viewer-footer">
-        <button type="button" id="image-viewer-prev" class="ghost-button small-button">上一页</button>
+        <button type="button" id="image-viewer-prev" class="btn-outline btn-sm">上一页</button>
         <span id="image-viewer-count">0 / 0</span>
-        <button type="button" id="image-viewer-next" class="ghost-button small-button">下一页</button>
+        <button type="button" id="image-viewer-next" class="btn-outline btn-sm">下一页</button>
       </footer>
     </section>
 
-    <script type="module" src="./app.js?v=20260524-mobile-image-viewer"></script>
+    <script type="module" src="./app.js?v=20260529-blue-service-ui-v2"></script>
   </body>
 </html>

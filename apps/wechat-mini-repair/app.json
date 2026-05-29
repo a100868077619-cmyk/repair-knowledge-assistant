@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "pages/query/index",
+    "pages/result/index",
+    "pages/image-viewer/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "汽修资料检索",
+    "navigationBarBackgroundColor": "#0f766e",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f7f4ed",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

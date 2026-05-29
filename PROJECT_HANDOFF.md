@@ -39,6 +39,24 @@ Capacity with filter: 5.25 L
 - FC handler: `index.handler`
 - Aliyun CLI in WSL: `aliyun` or `~/.local/bin/aliyun`
 
+Current public ECS deployment verified as of 2026-05-28:
+
+- Aliyun ECS public IP: `8.140.213.174`
+- ECS OS: `Ubuntu 22.04`
+- Main public domain plan is active under `xinhangjia.cn`
+- Public subdomains now in use:
+  - `www.xinhangjia.cn`: simple landing page
+  - `admin.xinhangjia.cn`: static admin frontend from the other project
+  - `repair.xinhangjia.cn`: mechanic-facing repair knowledge web
+  - `api.xinhangjia.cn`: query API health/public API entry
+- Server-side key paths:
+  - static repair web root: `/var/www/xhj-repair`
+  - static admin web root: `/var/www/xhj-admin`
+  - landing page root: `/var/www/xinhangjia`
+  - deployed query API app root: `/opt/repair-knowledge-assistant`
+  - nginx site config: `/etc/nginx/sites-available/xinhangjia.conf`
+  - API log: `/var/log/repair-query-api.log`
+
 Do not commit or paste secrets. The local Aliyun CLI is already configured on the
 user's machine.
 
@@ -98,7 +116,81 @@ Token-saving rules:
 - Keep immediate task order in `NEXT_STEPS.md`.
 - After meaningful progress, update this file with verified facts only.
 
+## Unified Deployment Handoff
+
+Verified project-management decision as of 2026-05-29:
+
+- Unified ECS deployment ownership is now intentionally delegated to
+  `Claude Code` from the `repair-ai-middle-platform` side.
+- The canonical unified deployment document for cross-project ECS/Nginx/systemd
+  work is:
+  `/home/hj/projects/repair-knowledge-assistant/DEPLOYMENT_MASTER.md`
+- `CODEX` remains responsible for `repair-knowledge-assistant` code, retrieval,
+  API behavior, web UI, and repair-manual route continuity, but is not the
+  overall deployment orchestrator for both projects.
+
+Cross-project deployment rule:
+
+- If a future deployment session needs to touch both
+  `repair-knowledge-assistant` and `repair-ai-middle-platform`, direct that
+  session to read `DEPLOYMENT_MASTER.md` first.
+- Protect current repair public routes during any unified deployment:
+  - `repair.xinhangjia.cn`
+  - `api.xinhangjia.cn`
+  - `/kb/api/`
+  - `/manual-viewer/`
+  - `/manual-open/`
+  - `/manuals/`
+  - `/documents/`
+  - `/page-images/`
+
 ## Current Web And Retrieval State
+
+Public deployment state verified as of 2026-05-28:
+
+- `repair.xinhangjia.cn` is now live behind Nginx and serves the `apps/web-repair`
+  frontend from `/var/www/xhj-repair`.
+- Public frontend API base is fixed to same-origin reverse proxy:
+  `window.REPAIR_API_BASE = "/kb/api"`.
+- Public query API health is reachable at:
+  `http://repair.xinhangjia.cn/kb/api/health`
+  and
+  `http://api.xinhangjia.cn/health`
+- Current public query API reported:
+  - `status: ok`
+  - `chunk_count: 21021`
+  - chunks path:
+    `/opt/repair-knowledge-assistant/data/cloud-search/combined_chunks.jsonl`
+- Public/manual proxy routes verified through Nginx:
+  - `/kb/api/`
+  - `/manual-viewer/`
+  - `/manual-open/`
+  - `/manuals/`
+  - `/documents/`
+  - `/page-images/`
+- Manual/PDF assets required for whole-manual access are present on ECS under:
+  - `/opt/repair-knowledge-assistant/data/web-parse-latest`
+  - `/opt/repair-knowledge-assistant/data/registry`
+- Frontend cache-hardening changes were applied for the public site:
+  - `apps/web-repair/config.js` uses `/kb/api`
+  - `apps/web-repair/sw.js` excludes dynamic API/manual routes from cache
+  - service-worker cache key was bumped to force stale shell replacement
+  - `apps/web-repair/app.js` now triggers service-worker update on load
+  - public placeholder text no longer defaults to `127.0.0.1:8080`
+- Public result cards now show evidence text directly instead of hiding it in
+  collapsed details.
+- The manual reading page issue was traced to missing ECS PDF preview/runtime
+  dependencies. The following were installed on ECS and verified:
+  - `poppler-utils`
+  - `fonts-noto-cjk`
+  - `fontconfig`
+- After installing those packages, public/manual viewer behavior was reverified:
+  - `manual-viewer` can render PDF page previews as PNG
+  - query API now returns `page_images` for PDF evidence
+  - prior warning about missing Chinese PDF render fonts is cleared when the
+    browser fetches fresh API results
+- Example repaired document that now renders page preview correctly:
+  `ssp489_q5混合动力_cn-20260521131604-2ccc1a81.pdf`
 
 Verified as of 2026-05-18:
 
@@ -592,8 +684,23 @@ Verified as of 2026-05-24:
   `repair-knowledge-web-test`.
 - Account policy currently blocks public object ACL changes, so unsigned OSS
   object URLs can return 403 even for frontend test files.
+- The repo now includes a formal public-entry runbook at:
+  `docs/operations/wechat-public-entry.md`
+  and `scripts/deploy_web_static_oss.sh` no longer attempts to switch bucket ACL
+  to `public-read`; the intended path is custom domain/CDN in front of the
+  frontend-only bucket.
 - Temporary WeChat/mobile testing uses a single-file standalone HTML uploaded to:
   `oss://repair-knowledge-web-test/standalone/index.html`
   and opened through a time-limited OSS signed URL.
 - Do not make `repair-knowledge-dev` public. It remains the private raw-data and
   deployment bucket.
+- A lightweight WeChat mini-program shell now exists at:
+  `apps/wechat-mini-repair/`
+  It is query-only for mechanics: question input, result list, page-image
+  preview, and share-back entry. It intentionally does not include upload,
+  parse, sync, task management, or duplicate-handling flows.
+- The API now exposes lightweight mini-program endpoints:
+  `GET /mini/health` and `POST /mini/query`.
+- `apps/wechat-mini-repair/project.config.json.example` and
+  `apps/wechat-mini-repair/README.md` now document WeChat DevTools import and
+  first real-device validation steps.

@@ -1,0 +1,26 @@
+{
+  "description": "Repair Knowledge Assistant mini-program (lightweight query shell)",
+  "packOptions": {
+    "ignore": []
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "packNpmManually": false,
+    "compileHotReLoad": false,
+    "uploadWithSourceMap": true,
+    "useApiHook": true,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "showES6CompileOption": false,
+    "checkInvalidKey": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "trial",
+  "appid": "touristappid",
+  "projectname": "repair-knowledge-mini",
+  "condition": {}
+}

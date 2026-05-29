@@ -1,0 +1,95 @@
+<svg width="1440" height="960" viewBox="0 0 1440 960" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1440" height="960" fill="#F4F2EC"/>
+  <circle cx="170" cy="120" r="220" fill="#C7682D" fill-opacity="0.08"/>
+  <rect x="42" y="42" width="860" height="876" rx="28" fill="#FBFAF6" stroke="#D7D4CC"/>
+  <rect x="928" y="42" width="470" height="420" rx="28" fill="#FBFAF6" stroke="#D7D4CC"/>
+  <rect x="928" y="486" width="470" height="432" rx="28" fill="#FBFAF6" stroke="#D7D4CC"/>
+
+  <text x="82" y="92" fill="#315E72" font-size="14" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">CONCEPT 01 / MANUAL MODE</text>
+  <text x="82" y="154" fill="#1F252B" font-size="58" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">维修手册型</text>
+  <text x="82" y="218" fill="#1F252B" font-size="58" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">证据检索界面</text>
+  <text x="82" y="270" fill="#5E6A73" font-size="22" font-family="Arial, Noto Sans SC, sans-serif">让技师第一眼看到页码、来源、风险提示和整本手册入口，</text>
+  <text x="82" y="304" fill="#5E6A73" font-size="22" font-family="Arial, Noto Sans SC, sans-serif">而不是聊天气泡和泛化摘要。</text>
+
+  <g transform="translate(82 348)">
+    <rect width="230" height="170" rx="22" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect width="230" height="96" rx="22" fill="#315E72"/>
+    <text x="18" y="76" fill="#FFFFFF" font-size="20" font-family="Arial" font-weight="700">#315E72</text>
+    <text x="18" y="124" fill="#1F252B" font-size="22" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">工业蓝</text>
+    <text x="18" y="150" fill="#5E6A73" font-size="15" font-family="Arial, Noto Sans SC, sans-serif">主按钮 / 页签 / 可信操作</text>
+  </g>
+  <g transform="translate(332 348)">
+    <rect width="230" height="170" rx="22" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect width="230" height="96" rx="22" fill="#C7682D"/>
+    <text x="18" y="76" fill="#FFFFFF" font-size="20" font-family="Arial" font-weight="700">#C7682D</text>
+    <text x="18" y="124" fill="#1F252B" font-size="22" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">警示橙</text>
+    <text x="18" y="150" fill="#5E6A73" font-size="15" font-family="Arial, Noto Sans SC, sans-serif">关键注意事项 / 风险步骤</text>
+  </g>
+  <g transform="translate(582 348)">
+    <rect width="230" height="170" rx="22" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect width="230" height="96" rx="22" fill="#4E6B57"/>
+    <text x="18" y="76" fill="#FFFFFF" font-size="20" font-family="Arial" font-weight="700">#4E6B57</text>
+    <text x="18" y="124" fill="#1F252B" font-size="22" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">工序绿</text>
+    <text x="18" y="150" fill="#5E6A73" font-size="15" font-family="Arial, Noto Sans SC, sans-serif">已验证 / 可继续操作</text>
+  </g>
+
+  <g transform="translate(82 540)">
+    <rect width="782" height="320" rx="26" fill="#F9F7F1" stroke="#D7D4CC"/>
+    <rect x="0" y="0" width="782" height="72" rx="26" fill="#EFE9DC"/>
+    <text x="28" y="42" fill="#1F252B" font-size="28" font-family="Arial" font-weight="700">Repair Knowledge</text>
+    <text x="28" y="62" fill="#5E6A73" font-size="12" font-family="Arial" letter-spacing="2">EVIDENCE FIRST INTERFACE</text>
+    <rect x="520" y="20" width="92" height="32" rx="16" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect x="622" y="20" width="92" height="32" rx="16" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect x="724" y="20" width="36" height="32" rx="16" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <text x="540" y="41" fill="#5E6A73" font-size="13" font-family="Arial, Noto Sans SC, sans-serif">比亚迪·秦</text>
+    <text x="644" y="41" fill="#5E6A73" font-size="13" font-family="Arial, Noto Sans SC, sans-serif">防盗系统</text>
+    <text x="731" y="41" fill="#5E6A73" font-size="13" font-family="Arial">P</text>
+
+    <rect x="20" y="92" width="330" height="208" rx="22" fill="#FBFAF6" stroke="#D7D4CC"/>
+    <rect x="40" y="112" width="290" height="168" rx="18" fill="#FFFFFF" stroke="#BFD0D8"/>
+    <rect x="212" y="124" width="104" height="26" rx="13" fill="#EDF3F6"/>
+    <text x="224" y="141" fill="#315E72" font-size="12" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">第 148 页 / 扭矩规格</text>
+    <line x1="60" y1="166" x2="306" y2="166" stroke="#E6E1D6"/>
+    <line x1="60" y1="194" x2="306" y2="194" stroke="#E6E1D6"/>
+    <line x1="60" y1="222" x2="306" y2="222" stroke="#E6E1D6"/>
+    <line x1="60" y1="250" x2="306" y2="250" stroke="#E6E1D6"/>
+
+    <rect x="370" y="92" width="392" height="208" rx="22" fill="#FBFAF6" stroke="#D7D4CC"/>
+    <text x="394" y="130" fill="#1F252B" font-size="32" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">C113486 查询结果</text>
+    <text x="394" y="166" fill="#5E6A73" font-size="17" font-family="Arial, Noto Sans SC, sans-serif">优先呈现原始证据页、页码上下文和整本手册入口。</text>
+    <rect x="394" y="186" width="344" height="36" rx="18" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect x="394" y="232" width="344" height="36" rx="18" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <rect x="394" y="278" width="344" height="36" rx="18" fill="#FFFFFF" stroke="#D7D4CC"/>
+    <text x="410" y="209" fill="#1F252B" font-size="15" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">证据完整</text>
+    <text x="490" y="209" fill="#5E6A73" font-size="14" font-family="Arial, Noto Sans SC, sans-serif">原文 + 页图 + 手册入口</text>
+    <text x="410" y="255" fill="#1F252B" font-size="15" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">高风险步骤</text>
+    <text x="506" y="255" fill="#5E6A73" font-size="14" font-family="Arial, Noto Sans SC, sans-serif">断电前确认低压蓄电池状态</text>
+    <text x="410" y="301" fill="#1F252B" font-size="15" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">缺证据时拒答</text>
+    <text x="506" y="301" fill="#5E6A73" font-size="14" font-family="Arial, Noto Sans SC, sans-serif">不展示弱相关页面</text>
+    <rect x="682" y="194" width="44" height="20" rx="10" fill="#4E6B57"/>
+    <rect x="682" y="240" width="44" height="20" rx="10" fill="#C7682D"/>
+    <rect x="682" y="286" width="52" height="20" rx="10" fill="#A54436"/>
+    <text x="691" y="208" fill="#FFFFFF" font-size="11" font-family="Arial" font-weight="700">PASS</text>
+    <text x="691" y="254" fill="#FFFFFF" font-size="11" font-family="Arial" font-weight="700">WARN</text>
+    <text x="689" y="300" fill="#FFFFFF" font-size="11" font-family="Arial" font-weight="700">STRICT</text>
+  </g>
+
+  <text x="968" y="92" fill="#315E72" font-size="14" font-family="Arial" font-weight="700">TYPOGRAPHY</text>
+  <rect x="968" y="118" width="390" height="122" rx="20" fill="#FFFFFF" stroke="#D7D4CC"/>
+  <text x="992" y="162" fill="#1F252B" font-size="32" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">Noto Sans SC + IBM Plex Mono</text>
+  <text x="992" y="198" fill="#5E6A73" font-size="17" font-family="Arial, Noto Sans SC, sans-serif">标题稳定、正文清楚，故障码和扭矩值用等宽字。</text>
+  <rect x="968" y="260" width="390" height="148" rx="20" fill="#FFFFFF" stroke="#D7D4CC"/>
+  <text x="992" y="308" fill="#1F252B" font-size="28" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">C113486 / B1FCD17 / 5.25 L</text>
+  <text x="992" y="356" fill="#315E72" font-size="26" font-family="Courier New, monospace" font-weight="700">ECU-A17 · Page 148 · Torque 32 N·m</text>
+
+  <text x="968" y="536" fill="#315E72" font-size="14" font-family="Arial" font-weight="700">COMPONENT LANGUAGE</text>
+  <rect x="968" y="562" width="390" height="96" rx="20" fill="#FFFFFF" stroke="#D7D4CC"/>
+  <rect x="968" y="674" width="390" height="96" rx="20" fill="#FFFFFF" stroke="#D7D4CC"/>
+  <rect x="968" y="786" width="390" height="96" rx="20" fill="#FFFFFF" stroke="#D7D4CC"/>
+  <text x="992" y="600" fill="#1F252B" font-size="24" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">证据卡</text>
+  <text x="992" y="630" fill="#5E6A73" font-size="16" font-family="Arial, Noto Sans SC, sans-serif">纸张感卡片、页码角标、整本手册按钮固定在首屏。</text>
+  <text x="992" y="712" fill="#1F252B" font-size="24" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">风险条</text>
+  <text x="992" y="742" fill="#5E6A73" font-size="16" font-family="Arial, Noto Sans SC, sans-serif">橙色用于“注意事项”，红色只用于阻断和高风险。</text>
+  <text x="992" y="824" fill="#1F252B" font-size="24" font-family="Arial, Noto Sans SC, sans-serif" font-weight="700">筛选器</text>
+  <text x="992" y="854" fill="#5E6A73" font-size="16" font-family="Arial, Noto Sans SC, sans-serif">品牌、年份、系统保持低对比，不抢走证据内容。</text>
+</svg>

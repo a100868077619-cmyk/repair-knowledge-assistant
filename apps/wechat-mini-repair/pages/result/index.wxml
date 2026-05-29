@@ -1,0 +1,71 @@
+<view class="page-shell">
+  <block wx:if="{{result}}">
+    <view class="panel">
+      <view class="eyebrow">查询问题</view>
+      <view class="page-title" style="font-size: 34rpx;">{{result.question}}</view>
+      <view class="lede">状态：{{result.verification.status}}<block wx:if="{{result.verification.evidenceCount}}"> | {{result.verification.evidenceCount}} 条资料</block></view>
+      <view class="status-text" wx:if="{{result.clarification && result.clarification.message}}" style="margin-top: 12rpx;">{{result.clarification.message}}</view>
+      <view class="status-text" wx:if="{{issueSummary}}" style="margin-top: 12rpx;">{{issueSummary}}</view>
+      <view class="button-row">
+        <button class="secondary-button compact-button" bindtap="copyQuestion">复制问题</button>
+        <navigator class="secondary-button compact-button" url="/pages/query/index">重新查询</navigator>
+      </view>
+    </view>
+
+    <view class="panel" style="margin-top: 24rpx;" wx:for="{{result.evidence}}" wx:key="index" wx:for-item="evidenceItem" wx:for-index="evidenceIndex">
+      <view class="evidence-head">
+        <view class="section-title evidence-title">{{evidenceItem.title}}</view>
+        <view class="tag">{{evidenceItem.pageLabel}}</view>
+      </view>
+      <view class="muted" style="margin-top: 8rpx; font-size: 24rpx;">{{evidenceItem.meta}}</view>
+      <view wx:if="{{evidenceItem.snippet}}" class="snippet-block">{{evidenceItem.snippet}}</view>
+      <view wx:if="{{evidenceItem.pageImageNotice}}" class="status-text" style="margin-top: 12rpx;">{{evidenceItem.pageImageNotice}}</view>
+
+      <view wx:if="{{evidenceItem.pageImages.length}}" style="margin-top: 20rpx;">
+        <view class="muted" style="font-size: 24rpx;">原文页图</view>
+        <view class="hero-image-card" wx:if="{{evidenceItem.primaryImage}}">
+          <image
+            src="{{evidenceItem.primaryImage.url}}"
+            mode="aspectFit"
+            data-index="{{evidenceIndex}}"
+            data-image-index="0"
+            data-url="{{evidenceItem.primaryImage.url}}"
+            data-urls="{{evidenceItem.pageImageUrls}}"
+            bindtap="previewImage"
+            class="hero-image"
+          />
+          <view class="hero-image-bar">
+            <view class="status-text">{{evidenceItem.primaryImage.label}}</view>
+            <view class="hero-image-more" wx:if="{{evidenceItem.extraImageCount > 0}}">另有 {{evidenceItem.extraImageCount}} 张</view>
+          </view>
+        </view>
+        <scroll-view wx:if="{{evidenceItem.extraImageCount > 0}}" scroll-x="true" style="white-space: nowrap; margin-top: 14rpx;">
+          <view wx:for="{{evidenceItem.pageImages}}" wx:key="url" wx:for-item="pageImage" wx:for-index="pageImageIndex" style="display: inline-block; width: 240rpx; margin-right: 16rpx;">
+            <image
+              src="{{pageImage.url}}"
+              mode="aspectFill"
+              data-index="{{evidenceIndex}}"
+              data-image-index="{{pageImageIndex}}"
+              data-url="{{pageImage.url}}"
+              data-urls="{{evidenceItem.pageImageUrls}}"
+              bindtap="previewImage"
+              class="page-thumb"
+            />
+            <view class="status-text" style="margin-top: 8rpx;">{{pageImage.label}}</view>
+          </view>
+        </scroll-view>
+        <button class="secondary-button" style="margin-top: 16rpx;" data-index="{{evidenceIndex}}" data-image-index="0" bindtap="openImageViewer">查看页图列表</button>
+      </view>
+
+      <view class="source-line">来源：{{evidenceItem.sourceFile}}</view>
+    </view>
+  </block>
+
+  <view wx:else class="panel">
+    <view class="section-title">暂无查询结果</view>
+    <view class="status-text" style="margin-top: 16rpx;">{{emptyText}}</view>
+    <view class="status-text" style="margin-top: 12rpx;">可以这样继续试：</view>
+    <view class="empty-tip" wx:for="{{emptyTips}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+    <button class="secondary-button" style="margin-top: 18rpx;" bindtap="useCurrentQuestion">带着当前问题回去修改</button>
+  </view>
+</view>

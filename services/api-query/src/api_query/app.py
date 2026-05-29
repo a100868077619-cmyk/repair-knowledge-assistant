@@ -95,6 +95,17 @@ def create_handler(chunks_path: Path):
                 )
                 return
 
+            if parsed.path == "/mini/health":
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "status": "ok",
+                        "chunk_count": len(retriever_holder["retriever"].chunks),
+                        "mode": "mini",
+                    },
+                )
+                return
+
             if parsed.path == "/tasks":
                 try:
                     self._send_json(HTTPStatus.OK, {"tasks": _list_tasks()})
@@ -200,139 +211,34 @@ def create_handler(chunks_path: Path):
                 self._handle_vehicle_match()
                 return
 
+            if parsed.path == "/mini/query":
+                self._handle_mini_query()
+                return
+
             if parsed.path != "/query":
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 return
 
-            started_at = time.perf_counter()
             try:
                 payload = self._read_json()
-                question = str(payload.get("question", "")).strip()
-                if not question:
-                    self._send_json(
-                        HTTPStatus.BAD_REQUEST,
-                        {"error": "Field 'question' is required."},
-                    )
-                    return
-
-                expanded_question = _expand_query_terms(question)
-                core_entities = _match_core_repair_entities(
-                    expanded_question,
-                    retriever_holder["repair_entity_registry"],
-                )
-                query_intent = _parse_query_intent_for_api(expanded_question)
-                suggested_filters = _suggest_filters_from_query_intent(query_intent)
-                filters = _clean_filters(payload.get("filters", {}))
-                if bool(payload.get("auto_override_filters")):
-                    filters = _merge_filters_with_suggested(
-                        filters,
-                        suggested_filters,
-                        query_intent,
-                    )
-                top_k = int(payload.get("top_k", 5))
-                results = retriever_holder["retriever"].search(expanded_question, filters=filters, top_k=top_k)
-                effective_filters = filters
-                relaxed_from_filters: dict[str, str] | None = None
-                if not results and filters and bool(payload.get("auto_relax_filters", True)):
-                    relaxed_filters = _relaxed_filters_for_empty_results(filters, query_intent)
-                    if relaxed_filters != filters:
-                        relaxed_results = retriever_holder["retriever"].search(
-                            expanded_question,
-                            filters=relaxed_filters,
-                            top_k=top_k,
-                        )
-                        if relaxed_results:
-                            results = relaxed_results
-                            effective_filters = relaxed_filters
-                            relaxed_from_filters = filters
-                if not results and bool(payload.get("auto_relax_filters", True)):
-                    fallback_results = retriever_holder["retriever"].search(question, filters={}, top_k=top_k)
-                    if fallback_results:
-                        results = fallback_results
-                        relaxed_from_filters = effective_filters
-                        effective_filters = {}
-                evidence = [
-                    _attach_material_mapping(
-                        _attach_document_registry(
-                            _attach_page_images(result.to_dict(), root),
-                            retriever_holder["document_registry"],
-                        ),
-                        retriever_holder["material_index"],
-                    )
-                    for result in results
-                ]
-                evidence = _dedupe_evidence_results(evidence, limit=top_k)
-                evidence = _filter_evidence_by_core_entities(evidence, core_entities)
-                evidence = _expand_diagnostic_page_group(
-                    evidence,
-                    retriever_holder["chunk_index"],
-                    root,
-                    retriever_holder["document_registry"],
-                    retriever_holder["material_index"],
-                    limit=top_k,
-                )
-                material_units = _material_units_for_evidence(evidence, retriever_holder["material_index"])
-                material_units = [
-                    _attach_document_to_material_unit(unit, retriever_holder["document_registry"])
-                    for unit in material_units
-                ]
-                verification = verify_evidence(
-                    evidence,
-                    filters=filters,
-                    min_source_priority=_min_source_priority(payload),
-                )
-                verification_payload = verification.to_dict()
-                if _should_suppress_relaxed_vehicle_mismatch(
-                    filters=filters,
-                    relaxed_from_filters=relaxed_from_filters,
-                    query_intent=query_intent,
-                    evidence=evidence,
-                    verification=verification_payload,
-                ):
-                    evidence = []
-                    material_units = []
-                    verification_payload = {
-                        "status": "insufficient_evidence",
-                        "confidence": 0.0,
-                        "evidence_count": 0,
-                        "max_risk_level": verification_payload.get("max_risk_level", "normal"),
-                        "issues": [
-                            *verification_payload.get("issues", []),
-                            {
-                                "code": "relaxed_results_vehicle_mismatch",
-                                "message": "Relaxed retrieval only returned evidence that mismatched explicit vehicle filters.",
-                                "severity": "error",
-                            },
-                        ],
-                    }
-                trace = build_query_trace(
-                    question=question,
-                    filters=filters,
-                    top_k=top_k,
-                    evidence=evidence,
-                    verification=verification_payload,
-                    duration_ms=(time.perf_counter() - started_at) * 1000,
-                    query_intent=query_intent,
-                    material_units=material_units,
-                )
-                _write_query_trace(trace, write_query_trace)
+                response_payload = _run_query_pipeline(payload)
                 self._send_json(
                     HTTPStatus.OK,
-                    {
-                        "question": question,
-                        "filters": effective_filters,
-                        "relaxed_from_filters": relaxed_from_filters,
-                        "query_intent": query_intent,
-                        "core_entities": core_entities,
-                        "suggested_filters": suggested_filters,
-                        "query_clarification": _query_clarification_hint(question, query_intent, evidence, core_entities),
-                        "answer_mode": "evidence_only" if evidence else "insufficient_evidence",
-                        "trace_id": trace["trace_id"],
-                        "verification": verification_payload,
-                        "material_units": material_units,
-                        "evidence": evidence,
-                    },
+                    response_payload,
                 )
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": f"Internal server error: {exc}"},
+                )
+
+        def _handle_mini_query(self) -> None:
+            try:
+                payload = self._read_json()
+                response_payload = _run_query_pipeline(payload)
+                self._send_json(HTTPStatus.OK, _mini_query_response(response_payload))
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             except Exception as exc:
@@ -752,6 +658,128 @@ def create_handler(chunks_path: Path):
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Range")
             self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length")
 
+    def _run_query_pipeline(payload: dict[str, Any]) -> dict[str, Any]:
+        started_at = time.perf_counter()
+        question = str(payload.get("question", "")).strip()
+        if not question:
+            raise ValueError("Field 'question' is required.")
+
+        expanded_question = _expand_query_terms(question)
+        core_entities = _match_core_repair_entities(
+            expanded_question,
+            retriever_holder["repair_entity_registry"],
+        )
+        query_intent = _parse_query_intent_for_api(expanded_question)
+        suggested_filters = _suggest_filters_from_query_intent(query_intent)
+        filters = _clean_filters(payload.get("filters", {}))
+        if bool(payload.get("auto_override_filters")):
+            filters = _merge_filters_with_suggested(
+                filters,
+                suggested_filters,
+                query_intent,
+            )
+        top_k = int(payload.get("top_k", 5))
+        results = retriever_holder["retriever"].search(expanded_question, filters=filters, top_k=top_k)
+        effective_filters = filters
+        relaxed_from_filters: dict[str, str] | None = None
+        if not results and filters and bool(payload.get("auto_relax_filters", True)):
+            relaxed_filters = _relaxed_filters_for_empty_results(filters, query_intent)
+            if relaxed_filters != filters:
+                relaxed_results = retriever_holder["retriever"].search(
+                    expanded_question,
+                    filters=relaxed_filters,
+                    top_k=top_k,
+                )
+                if relaxed_results:
+                    results = relaxed_results
+                    effective_filters = relaxed_filters
+                    relaxed_from_filters = filters
+        if not results and bool(payload.get("auto_relax_filters", True)):
+            fallback_results = retriever_holder["retriever"].search(question, filters={}, top_k=top_k)
+            if fallback_results:
+                results = fallback_results
+                relaxed_from_filters = effective_filters
+                effective_filters = {}
+        evidence = [
+            _attach_material_mapping(
+                _attach_document_registry(
+                    _attach_page_images(result.to_dict(), root),
+                    retriever_holder["document_registry"],
+                ),
+                retriever_holder["material_index"],
+            )
+            for result in results
+        ]
+        evidence = _dedupe_evidence_results(evidence, limit=top_k)
+        evidence = _filter_evidence_by_core_entities(evidence, core_entities)
+        evidence = _expand_diagnostic_page_group(
+            evidence,
+            retriever_holder["chunk_index"],
+            root,
+            retriever_holder["document_registry"],
+            retriever_holder["material_index"],
+            limit=top_k,
+        )
+        material_units = _material_units_for_evidence(evidence, retriever_holder["material_index"])
+        material_units = [
+            _attach_document_to_material_unit(unit, retriever_holder["document_registry"])
+            for unit in material_units
+        ]
+        verification = verify_evidence(
+            evidence,
+            filters=filters,
+            min_source_priority=_min_source_priority(payload),
+        )
+        verification_payload = verification.to_dict()
+        if _should_suppress_relaxed_vehicle_mismatch(
+            filters=filters,
+            relaxed_from_filters=relaxed_from_filters,
+            query_intent=query_intent,
+            evidence=evidence,
+            verification=verification_payload,
+        ):
+            evidence = []
+            material_units = []
+            verification_payload = {
+                "status": "insufficient_evidence",
+                "confidence": 0.0,
+                "evidence_count": 0,
+                "max_risk_level": verification_payload.get("max_risk_level", "normal"),
+                "issues": [
+                    *verification_payload.get("issues", []),
+                    {
+                        "code": "relaxed_results_vehicle_mismatch",
+                        "message": "Relaxed retrieval only returned evidence that mismatched explicit vehicle filters.",
+                        "severity": "error",
+                    },
+                ],
+            }
+        trace = build_query_trace(
+            question=question,
+            filters=filters,
+            top_k=top_k,
+            evidence=evidence,
+            verification=verification_payload,
+            duration_ms=(time.perf_counter() - started_at) * 1000,
+            query_intent=query_intent,
+            material_units=material_units,
+        )
+        _write_query_trace(trace, write_query_trace)
+        return {
+            "question": question,
+            "filters": effective_filters,
+            "relaxed_from_filters": relaxed_from_filters,
+            "query_intent": query_intent,
+            "core_entities": core_entities,
+            "suggested_filters": suggested_filters,
+            "query_clarification": _query_clarification_hint(question, query_intent, evidence, core_entities),
+            "answer_mode": "evidence_only" if evidence else "insufficient_evidence",
+            "trace_id": trace["trace_id"],
+            "verification": verification_payload,
+            "material_units": material_units,
+            "evidence": evidence,
+        }
+
     return QueryHandler
 
 
@@ -1013,6 +1041,66 @@ def _document_summary_from_evidence(evidence: dict[str, Any]) -> dict[str, Any] 
         "manual_link": source_uri,
         "canonical_source_uri": source_uri,
         "original_source_uri": source_uri,
+    }
+
+
+def _mini_query_response(payload: dict[str, Any]) -> dict[str, Any]:
+    evidence = [
+        _mini_evidence_item(item)
+        for item in payload.get("evidence", [])
+    ]
+    verification = payload.get("verification") or {}
+    clarification = payload.get("query_clarification")
+    return {
+        "question": payload.get("question") or "",
+        "trace_id": payload.get("trace_id") or "",
+        "answer_mode": payload.get("answer_mode") or ("evidence_only" if evidence else "insufficient_evidence"),
+        "verification": {
+            "status": verification.get("status"),
+            "confidence": verification.get("confidence"),
+            "evidence_count": verification.get("evidence_count", len(evidence)),
+            "issues": verification.get("issues", []),
+        },
+        "clarification": clarification,
+        "evidence": evidence,
+    }
+
+
+def _mini_evidence_item(item: dict[str, Any]) -> dict[str, Any]:
+    document = item.get("document") or _document_summary_from_evidence(item) or {}
+    page_images = []
+    for image in item.get("page_images", []) or []:
+        url = str(image.get("url") or "").strip()
+        if not url:
+            continue
+        page_images.append(
+            {
+                "page": image.get("page"),
+                "label": image.get("label") or (
+                    f"第 {_safe_int(image.get('page'))} 页" if _safe_int(image.get("page")) else "原文页图"
+                ),
+                "url": url,
+            }
+        )
+    return {
+        "title": document.get("title") or item.get("source_file") or "维修资料页面",
+        "source_file": item.get("source_file"),
+        "source_uri": item.get("source_uri"),
+        "page_start": item.get("page_start"),
+        "page_end": item.get("page_end"),
+        "text": item.get("text") or "",
+        "page_image_notice": item.get("page_image_notice") or "",
+        "page_images": page_images,
+        "document": {
+            "title": document.get("title"),
+            "source_file": document.get("source_file"),
+            "brand": document.get("brand"),
+            "model": document.get("model"),
+            "year": document.get("year"),
+            "system": document.get("system"),
+            "doc_type": document.get("doc_type"),
+            "manual_link": document.get("manual_link"),
+        },
     }
 
 

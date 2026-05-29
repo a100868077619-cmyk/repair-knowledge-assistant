@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Design Mockups Preview</title>
+  <style>
+    :root {
+      --bg: #f3f0e8;
+      --panel: #fffdf8;
+      --ink: #241f1a;
+      --muted: #6d655c;
+      --line: #d8d0c2;
+      --accent: #355d72;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Noto Sans SC", sans-serif;
+      background: linear-gradient(180deg, #ece7dc 0%, var(--bg) 100%);
+      color: var(--ink);
+    }
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 42px;
+    }
+    p {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(40, 34, 29, 0.08);
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+    .card span {
+      display: block;
+      margin-bottom: 16px;
+      color: var(--accent);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: white;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Repair Knowledge UI Mockups</h1>
+    <p>这一页直接放两张简易样稿，避免本地文件关联导致看不到图片。</p>
+    <section class="grid">
+      <article class="card">
+        <span>CONCEPT 01</span>
+        <h2>维修手册型</h2>
+        <img src="./concept-1-manual-tokens.png" alt="concept 1 manual tokens" />
+      </article>
+      <article class="card">
+        <span>CONCEPT 03</span>
+        <h2>技术档案馆型</h2>
+        <img src="./concept-3-archive-home.png" alt="concept 3 archive home" />
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+image {
+  display: block;
+}
+
+.viewer-swiper {
+  height: 920rpx;
+  margin-top: 20rpx;
+}
+
+.viewer-image {
+  width: 100%;
+  height: 100%;
+}

@@ -88,6 +88,13 @@ The system should evolve around these contracts:
 This spine is intentionally separate from the web UI and API implementation so
 that retrieval quality can improve without changing user-facing behavior first.
 
+## Fast System Maps
+
+- Small closed-loop data flow:
+  `docs/project-system/small-loop-data-flow.md`
+- Retrieval/RAG guidance:
+  `docs/project-system/rag-architecture-principles.md`
+
 ## Mature RAG Lessons Applied Here
 
 Automotive repair retrieval is not generic document chat. The project should

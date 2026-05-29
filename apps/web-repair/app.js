@@ -109,6 +109,7 @@ function initializeUiState() {
     return;
   }
   document.documentElement.dataset.buildId = UI_BUILD_ID;
+  cleanupLegacyServiceWorkers();
   applyQueryParamsToForm();
   renderApiStatus({ pending: true });
 }
@@ -738,7 +739,37 @@ function renderApiStatus({ online = false, pending = false, error = "", chunkCou
     return;
   }
   const suffix = error ? `。${error}` : "";
-  statusEl.textContent = `API 未连接：请先在 WSL 运行 scripts/start_local_web_loop.sh${suffix}`;
+  const publicSite = window.location.hostname && window.location.hostname !== "127.0.0.1" && window.location.hostname !== "localhost";
+  statusEl.textContent = publicSite
+    ? `API 未连接：服务器接口暂时不可用，请稍后刷新重试${suffix}`
+    : `API 未连接：请先在 WSL 运行 scripts/start_local_web_loop.sh${suffix}`;
+}
+
+async function cleanupLegacyServiceWorkers() {
+  if (!("serviceWorker" in navigator)) {
+    return;
+  }
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map(async (registration) => {
+      const scriptUrl = registration.active && registration.active.scriptURL
+        ? registration.active.scriptURL
+        : registration.waiting && registration.waiting.scriptURL
+          ? registration.waiting.scriptURL
+          : registration.installing && registration.installing.scriptURL
+            ? registration.installing.scriptURL
+            : "";
+      if (!scriptUrl) {
+        return;
+      }
+      if (!scriptUrl.includes("/sw.js")) {
+        return;
+      }
+      await registration.update().catch(() => null);
+    }));
+  } catch (_) {
+    // Ignore service-worker cleanup failures; the page can still run normally.
+  }
 }
 
 form.addEventListener("submit", async (event) => {
@@ -1015,7 +1046,7 @@ function renderEvidenceText(text) {
   if (!summary) {
     return "";
   }
-  return `<details class="evidence-summary"><summary>查看识别到的文字摘要</summary><div>${escapeHtml(summary)}</div></details>`;
+  return `<div class="evidence-summary"><strong>识别到的文字摘要</strong><div>${escapeHtml(summary)}</div></div>`;
 }
 
 function renderClarification(clarification) {

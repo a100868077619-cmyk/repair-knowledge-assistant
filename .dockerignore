@@ -1,0 +1,11 @@
+__pycache__
+*.pyc
+.venv
+.git
+*.db
+*.sqlite3
+.env
+*.log
+node_modules
+.DS_Store
+data/local-pipeline-demo

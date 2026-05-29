@@ -20,6 +20,50 @@ The project should stay file-memory-first. Chat context is not reliable enough t
 carry architecture or acceptance state. Use committed files as the source of
 truth.
 
+Current public ECS deployment priority verified as of 2026-05-28:
+
+- The public Aliyun ECS deployment is now usable for demo/testing on:
+  - `http://repair.xinhangjia.cn`
+  - `http://api.xinhangjia.cn/health`
+- Recently fixed public blockers:
+  - stale service-worker/frontend cache serving old API base
+  - public frontend still showing `127.0.0.1:8080` placeholder text
+  - `manual-viewer` opening but failing to render page preview
+  - public query result cards incorrectly warning about missing Chinese PDF fonts
+- Verified ECS runtime packages now required for public manual preview:
+  - `poppler-utils`
+  - `fonts-noto-cjk`
+  - `fontconfig`
+- Before changing public manual behavior again, first re-check:
+  - `http://repair.xinhangjia.cn/kb/api/health`
+  - one real PDF result on `repair.xinhangjia.cn`
+  - whether API evidence returns `page_images` and no `page_image_notice`
+
+Recommended next public-web order:
+
+1. Keep the current `repair.xinhangjia.cn` public loop stable; do not regress
+   cache busting, `/kb/api` proxying, or manual preview.
+2. The short ECS/Nginx/static/API runbook now exists at
+   `docs/operations/ecs-nginx-repair-web-runbook.md`; keep it aligned with
+   real ECS behavior.
+3. If the user wants the other project online beyond static admin pages, plan
+   the backend/runtime needs through `DEPLOYMENT_MASTER.md`, which is now the
+   canonical unified-deployment handoff for Claude Code as overall owner.
+4. Move public site to HTTPS when the user is ready with备案/证书 workflow.
+
+Unified deployment coordination note:
+
+- `Claude Code` is now the intended overall owner for cross-project ECS
+  deployment and Nginx orchestration.
+- `CODEX` should keep `repair-knowledge-assistant` deployment facts, routes,
+  runbooks, and API behavior documented clearly so Claude can execute the
+  unified deployment without relying on chat reconstruction.
+- Before any unified deployment cutover, Claude should first preserve the
+  currently working repair routes and verify:
+  - `http://repair.xinhangjia.cn/kb/api/health`
+  - `http://api.xinhangjia.cn/health`
+  - one real PDF/manual result on `repair.xinhangjia.cn`
+
 Current Aliyun mobile-web test priority:
 
 - Use the temporary single-file signed OSS URL for immediate WeChat/mobile
@@ -32,9 +76,19 @@ Current Aliyun mobile-web test priority:
 - Do not use the FC default URL as the final page entrance because FC adds
   `Content-Disposition: attachment`.
 - Do not make `repair-knowledge-dev` public.
-- For a durable public URL, next choose one:
-  custom domain/CDN in front of FC/OSS, or adjust Aliyun public-access-control
-  policy for the frontend-only bucket.
+- The chosen durable public-entry path is now:
+  custom domain/CDN in front of the frontend-only bucket
+  `repair-knowledge-web-test`; keep FC as the API backend and do not relax the
+  private policy on `repair-knowledge-dev`.
+- Use `docs/operations/wechat-public-entry.md` as the runbook for this formal
+  WeChat/mobile entrance.
+- The lightweight mechanic mini-program shell is now under
+  `apps/wechat-mini-repair/`. Next mini-program work should stay query-only and
+  focus on real-device validation, result-shape slimming, and mobile response
+  speed before adding any new operator/admin behavior.
+- The current mini-program-ready API path is `/mini/health` and `/mini/query`.
+  Next mini-program proof should happen in WeChat DevTools plus one real-device
+  smoke run after request-domain allowlist setup.
 - Cloud query works but is slow on FC, about 23 seconds for each core smoke
   query. Optimize cloud query performance before calling this production-ready.
 

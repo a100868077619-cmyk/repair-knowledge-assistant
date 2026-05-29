@@ -1,0 +1,47 @@
+<view class="page-shell">
+  <view class="panel">
+    <view class="eyebrow">Repair Knowledge Assistant</view>
+    <view class="page-title">汽修资料检索</view>
+    <view class="lede">适合修理工手机现场查询。第一版只保留问答检索、结果查看和原文页图预览。</view>
+  </view>
+
+  <view class="panel" style="margin-top: 24rpx;">
+    <view class="section-title">输入问题</view>
+    <textarea
+      class="question-box"
+      maxlength="300"
+      placeholder="例如：2018年比亚迪秦防盗系统ECU端子图"
+      value="{{question}}"
+      bindinput="handleQuestionInput"
+    />
+    <view class="quick-groups">
+      <view class="quick-group" wx:for="{{quickGroups}}" wx:key="title">
+        <view class="quick-group-title">{{item.title}}</view>
+        <view class="chip-row">
+          <view
+            wx:for="{{item.items}}"
+            wx:key="*this"
+            class="quick-chip"
+            data-question="{{item}}"
+            bindtap="handleQuickQuestion"
+          >
+            {{item}}
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="status-text" style="margin-top: 16rpx;">{{statusText}}</view>
+    <button class="primary-button" style="margin-top: 20rpx; width: 100%;" loading="{{loading}}" bindtap="handleSubmit">检索资料</button>
+  </view>
+
+  <view class="panel" style="margin-top: 24rpx;">
+    <view class="section-title">现场使用建议</view>
+    <view class="empty-tip" wx:for="{{helperTips}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+    <view class="status-inline">{{apiStatus}}</view>
+  </view>
+
+  <view class="panel" style="margin-top: 24rpx;">
+    <view class="section-title">适合这样用</view>
+    <view class="status-text" style="margin-top: 16rpx;">先输故障码、车型加系统，或直接输你要找的页图类型。第一版更适合现场快查，不适合后台资料管理。</view>
+  </view>
+</view>

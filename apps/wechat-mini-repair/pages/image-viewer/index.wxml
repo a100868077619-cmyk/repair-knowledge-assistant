@@ -1,0 +1,29 @@
+<view class="page-shell">
+  <view class="panel" wx:if="{{images.length}}">
+    <view class="section-title">{{title}}</view>
+    <view class="status-text" style="margin-top: 10rpx;">{{metaText}}</view>
+    <view class="button-row">
+      <button class="secondary-button compact-button" bindtap="backToResults">返回结果</button>
+      <button class="secondary-button compact-button" bindtap="previewCurrent">放大查看</button>
+    </view>
+    <swiper
+      class="viewer-swiper"
+      current="{{current}}"
+      bindchange="handleSwiperChange"
+    >
+      <swiper-item wx:for="{{images}}" wx:key="url">
+        <image src="{{item.url}}" mode="aspectFit" class="viewer-image" />
+      </swiper-item>
+    </swiper>
+    <view class="button-row" style="margin-top: 20rpx;">
+      <button class="secondary-button compact-button" bindtap="goPrev">上一张</button>
+      <button class="secondary-button compact-button" bindtap="goNext">下一张</button>
+    </view>
+  </view>
+
+  <view class="panel" wx:else>
+    <view class="section-title">暂无可查看页图</view>
+    <view class="status-text" style="margin-top: 16rpx;">请先从查询结果进入。</view>
+    <button class="secondary-button" style="margin-top: 18rpx;" bindtap="backToResults">返回结果</button>
+  </view>
+</view>

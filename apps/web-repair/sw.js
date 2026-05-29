@@ -1,4 +1,4 @@
-const CACHE_NAME = "repair-web-shell-20260524";
+const CACHE_NAME = "repair-web-shell-20260528-fix-api-links-v2";
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -33,7 +33,19 @@ self.addEventListener("fetch", (event) => {
   }
 
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/query") || url.pathname.startsWith("/upload") || url.pathname.startsWith("/sync") || url.pathname.startsWith("/parse-latest")) {
+  if (
+    url.pathname.startsWith("/query") ||
+    url.pathname.startsWith("/upload") ||
+    url.pathname.startsWith("/sync") ||
+    url.pathname.startsWith("/parse-latest") ||
+    url.pathname.startsWith("/tasks") ||
+    url.pathname.startsWith("/catalog/") ||
+    url.pathname.startsWith("/kb/api/") ||
+    url.pathname.startsWith("/manual-viewer/") ||
+    url.pathname.startsWith("/manual-open/") ||
+    url.pathname.startsWith("/manuals/") ||
+    url.pathname.startsWith("/documents/")
+  ) {
     return;
   }
 

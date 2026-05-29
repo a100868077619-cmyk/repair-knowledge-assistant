@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concept 1 Manual Tokens</title>
+  <style>
+    :root {
+      --bg: #f4f2ec;
+      --panel: #fbfaf6;
+      --panel-strong: #efe9dc;
+      --ink: #1f252b;
+      --muted: #5e6a73;
+      --line: #d7d4cc;
+      --primary: #315e72;
+      --accent: #c7682d;
+      --success: #4e6b57;
+      --danger: #a54436;
+      --shadow: 0 22px 48px rgba(42, 45, 47, 0.09);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Noto Sans SC", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(199, 104, 45, 0.08), transparent 24%),
+        linear-gradient(180deg, #efebe2 0%, var(--bg) 38%, #eeece6 100%);
+      color: var(--ink);
+    }
+
+    .frame {
+      width: 1440px;
+      min-height: 960px;
+      margin: 0 auto;
+      padding: 42px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 26px;
+    }
+
+    .card {
+      background: rgba(251, 250, 246, 0.92);
+      border: 1px solid rgba(215, 212, 204, 0.95);
+      box-shadow: var(--shadow);
+      border-radius: 28px;
+      padding: 28px;
+      backdrop-filter: blur(10px);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-strong);
+      color: var(--primary);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      font-size: 54px;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+    }
+
+    .lead {
+      margin: 0;
+      max-width: 680px;
+      color: var(--muted);
+      font-size: 19px;
+      line-height: 1.7;
+    }
+
+    .palette {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .swatch {
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid rgba(31, 37, 43, 0.08);
+      background: white;
+    }
+
+    .tone {
+      height: 112px;
+      padding: 16px;
+      display: flex;
+      align-items: flex-end;
+      font-size: 14px;
+      font-weight: 700;
+      color: white;
+    }
+
+    .meta {
+      padding: 14px 16px 18px;
+    }
+
+    .meta strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    .meta span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .sample-shell {
+      margin-top: 26px;
+      border-radius: 26px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      background: #f9f7f1;
+    }
+
+    .sample-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.8), rgba(239,233,220,0.72));
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .brand small {
+      display: block;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .pill-row { display: flex; gap: 10px; }
+    .pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: white;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .sample-body {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 18px;
+      padding: 20px;
+    }
+
+    .paper, .result {
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 18px;
+    }
+
+    .paper-sheet {
+      height: 280px;
+      border-radius: 18px;
+      background:
+        linear-gradient(180deg, rgba(49, 94, 114, 0.1), transparent 18%),
+        repeating-linear-gradient(180deg, transparent 0 29px, rgba(31, 37, 43, 0.05) 29px 30px),
+        white;
+      border: 1px solid rgba(49, 94, 114, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .paper-sheet::before {
+      content: "第 148 页 / 扭矩规格";
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      padding: 7px 10px;
+      background: rgba(49, 94, 114, 0.1);
+      color: var(--primary);
+      font-size: 12px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .result h2 {
+      margin: 0 0 10px;
+      font-size: 28px;
+    }
+
+    .result p {
+      color: var(--muted);
+      line-height: 1.7;
+      margin: 0 0 18px;
+    }
+
+    .status-row {
+      display: grid;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: white;
+      border: 1px solid var(--line);
+    }
+
+    .status b { font-size: 15px; }
+    .status span { color: var(--muted); font-size: 13px; }
+
+    .status .tag {
+      padding: 7px 10px;
+      border-radius: 999px;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .side-stack {
+      display: grid;
+      gap: 22px;
+    }
+
+    .type-spec {
+      display: grid;
+      gap: 14px;
+    }
+
+    .type-card {
+      border-radius: 22px;
+      padding: 18px;
+      background: white;
+      border: 1px solid var(--line);
+      display: grid;
+      gap: 8px;
+    }
+
+    .type-card h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .type-card p,
+    .type-card span {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <div class="grid">
+      <section class="card">
+        <span class="eyebrow">Concept 01 / Manual Mode</span>
+        <h1>维修手册型<br />证据检索界面</h1>
+        <p class="lead">
+          用浅底纸张感承载页面证据、图纸预览和维修摘录，让技师第一眼看到的是来源、页码、风险提示和整本手册入口，而不是聊天气泡。
+        </p>
+
+        <div class="palette">
+          <article class="swatch">
+            <div class="tone" style="background:#315e72;">#315E72</div>
+            <div class="meta"><strong>工业蓝</strong><span>主按钮 / 页签 / 可信操作</span></div>
+          </article>
+          <article class="swatch">
+            <div class="tone" style="background:#c7682d;">#C7682D</div>
+            <div class="meta"><strong>警示橙</strong><span>关键注意事项 / 风险步骤</span></div>
+          </article>
+          <article class="swatch">
+            <div class="tone" style="background:#4e6b57;">#4E6B57</div>
+            <div class="meta"><strong>工序绿</strong><span>已验证 / 可继续操作</span></div>
+          </article>
+          <article class="swatch">
+            <div class="tone" style="background:#a54436;">#A54436</div>
+            <div class="meta"><strong>故障红</strong><span>缺证据 / 高风险 / 错误</span></div>
+          </article>
+          <article class="swatch">
+            <div class="tone" style="background:#f4f2ec;color:#1f252b;">#F4F2EC</div>
+            <div class="meta"><strong>纸张底色</strong><span>长时间阅读更稳，支持 PDF 对照</span></div>
+          </article>
+          <article class="swatch">
+            <div class="tone" style="background:#1f252b;">#1F252B</div>
+            <div class="meta"><strong>深炭文字</strong><span>故障码、页码、扭矩值更清晰</span></div>
+          </article>
+        </div>
+
+        <div class="sample-shell">
+          <div class="sample-top">
+            <div class="brand">Repair Knowledge
+              <small>Evidence First Interface</small>
+            </div>
+            <div class="pill-row">
+              <div class="pill">比亚迪 · 秦</div>
+              <div class="pill">防盗系统</div>
+              <div class="pill">页码证据</div>
+            </div>
+          </div>
+          <div class="sample-body">
+            <div class="paper">
+              <div class="paper-sheet"></div>
+            </div>
+            <div class="result">
+              <h2>C113486 查询结果</h2>
+              <p>优先呈现原始证据页、页码上下文和整本手册入口，摘要只做导读，不替代来源。</p>
+              <div class="status-row">
+                <div class="status">
+                  <div><b>证据完整</b><span> 原文 + 页图 + 手册入口</span></div>
+                  <div class="tag" style="background:var(--success);">PASS</div>
+                </div>
+                <div class="status">
+                  <div><b>高风险步骤</b><span> 断电前需确认低压蓄电池状态</span></div>
+                  <div class="tag" style="background:var(--accent);">WARN</div>
+                </div>
+                <div class="status">
+                  <div><b>缺证据时拒答</b><span> 不展示弱相关页面</span></div>
+                  <div class="tag" style="background:var(--danger);">STRICT</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-stack">
+        <section class="card">
+          <span class="eyebrow">Typography</span>
+          <div class="type-spec">
+            <div class="type-card">
+              <h3 style="font-size:32px; letter-spacing:-0.04em;">Noto Sans SC + IBM Plex Mono</h3>
+              <p>标题稳定、正文清楚，故障码和扭矩数据用等宽字更像专业维修终端。</p>
+            </div>
+            <div class="type-card">
+              <h3>C113486 / B1FCD17 / 5.25 L</h3>
+              <span style="font-family:'IBM Plex Mono','Consolas',monospace; font-size:26px; color:var(--primary);">
+                ECU-A17 · Page 148 · Torque 32 N·m
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <span class="eyebrow">Component Language</span>
+          <div class="type-spec">
+            <div class="type-card">
+              <h3>证据卡</h3>
+              <p>纸张感卡片、页码角标、整本手册按钮永远固定在首屏。</p>
+            </div>
+            <div class="type-card">
+              <h3>风险条</h3>
+              <p>橙色用于“注意事项”，红色只用于“危险/证据不足/操作阻断”。</p>
+            </div>
+            <div class="type-card">
+              <h3>筛选器</h3>
+              <p>品牌、年份、系统保持低对比，避免抢走证据内容的主视觉。</p>
+            </div>
+          </div>
+          <p class="footer-note">适合当前 MVP 默认主题，最稳，最像真正的维修资料系统。</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

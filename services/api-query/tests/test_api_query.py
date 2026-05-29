@@ -20,6 +20,7 @@ from api_query import create_handler
 from api_query.app import (
     DEFAULT_UPLOAD_TIMEOUT_SECONDS,
     _attach_document_registry,
+    _mini_query_response,
     _aliyun_cli_path,
     _build_upload_object_key,
     _clean_upload_metadata,
@@ -169,6 +170,68 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(payload["answer_mode"], "evidence_only")
         self.assertEqual(payload["evidence"][0]["chunk_type"], "fluid_spec")
         self.assertIn("5.25 L", payload["evidence"][0]["text"])
+
+    def test_mini_health(self) -> None:
+        conn = HTTPConnection(self.host, self.port)
+        conn.request("GET", "/mini/health")
+        response = conn.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["mode"], "mini")
+        self.assertEqual(payload["chunk_count"], EXPECTED_CHUNK_COUNT)
+
+    def test_mini_query_returns_lightweight_payload(self) -> None:
+        conn = HTTPConnection(self.host, self.port)
+        body = json.dumps(
+            {
+                "question": "2020 BMW B48 oil capacity",
+                "filters": {"brand": "BMW", "year": "2020", "engine": "B48"},
+                "top_k": 1,
+            }
+        )
+        conn.request("POST", "/mini/query", body=body, headers={"Content-Type": "application/json"})
+        response = conn.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["answer_mode"], "evidence_only")
+        self.assertIn("verification", payload)
+        self.assertIn("evidence", payload)
+        self.assertNotIn("material_units", payload)
+        self.assertNotIn("query_intent", payload)
+        self.assertTrue(payload["evidence"])
+        evidence = payload["evidence"][0]
+        self.assertIn("title", evidence)
+        self.assertIn("document", evidence)
+        self.assertIn("text", evidence)
+
+    def test_mini_query_response_shapes_page_images(self) -> None:
+        payload = _mini_query_response(
+            {
+                "question": "test",
+                "trace_id": "trace-1",
+                "answer_mode": "evidence_only",
+                "verification": {"status": "ok", "confidence": 0.9, "evidence_count": 1, "issues": []},
+                "evidence": [
+                    {
+                        "source_file": "manual.pdf",
+                        "source_uri": "oss://bucket/raw/manual.pdf",
+                        "page_start": 7,
+                        "page_end": 7,
+                        "text": "摘要",
+                        "page_images": [
+                            {"page": 7, "url": "/page-images/demo/page-0007.png", "label": "Page 7"}
+                        ],
+                    }
+                ],
+            }
+        )
+
+        self.assertEqual(payload["question"], "test")
+        self.assertEqual(payload["evidence"][0]["page_images"][0]["url"], "/page-images/demo/page-0007.png")
+        self.assertEqual(payload["evidence"][0]["document"]["title"], "manual")
 
     def test_query_response_includes_query_intent(self) -> None:
         conn = HTTPConnection(self.host, self.port)

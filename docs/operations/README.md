@@ -25,6 +25,10 @@ This folder is the entry point for runtime, WSL, Aliyun, and local operations.
 - OSS bucket: `repair-knowledge-dev`
 - FC service: `repair-knowledge`
 - FC function: `process-materials`
+- Public ECS/Nginx repair-web runbook:
+  `docs/operations/ecs-nginx-repair-web-runbook.md`
+- WeChat/mobile public-entry runbook:
+  `docs/operations/wechat-public-entry.md`
 
 Do not paste secrets into docs or commits. Confirm remote/GitHub network access
 before running remote Git operations.
