@@ -44,4 +44,15 @@
     <view class="section-title">适合这样用</view>
     <view class="status-text" style="margin-top: 16rpx;">先输故障码、车型加系统，或直接输你要找的页图类型。第一版更适合现场快查，不适合后台资料管理。</view>
   </view>
+
+  <view class="panel" wx:if="{{queryHistory.length > 0}}" style="margin-top: 24rpx;">
+    <view style="display:flex;justify-content:space-between;align-items:center;">
+      <view class="section-title">查询历史</view>
+      <text style="font-size:24rpx;color:#999;" bindtap="clearHistory">清空</text>
+    </view>
+    <view class="history-item" wx:for="{{queryHistory}}" wx:key="time"
+          bindtap="handleQuickQuestion" data-question="{{item.question}}">
+      <text class="history-text">{{item.question}}</text>
+    </view>
+  </view>
 </view>

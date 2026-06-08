@@ -1,6 +1,6 @@
 const { health, queryRepair } = require("../../lib/api");
 const { compactQueryResult } = require("../../lib/format");
-const { saveLatestPayload, saveLatestResult } = require("../../lib/state");
+const { saveLatestPayload, saveLatestResult, getQueryHistory, clearQueryHistory } = require("../../lib/state");
 
 Page({
   data: {
@@ -28,6 +28,7 @@ Page({
       "页图类问题尽量带上车型和系统。",
       "没结果时，回去补品牌、车型或系统。",
     ],
+    queryHistory: [],
   },
 
   onLoad(options) {
@@ -38,10 +39,12 @@ Page({
         recentQuestion: presetQuestion,
       });
     }
+    this.loadHistory();
     this.checkHealth();
   },
 
   onShow() {
+    this.loadHistory();
     this.checkHealth(true);
   },
 
@@ -51,6 +54,15 @@ Page({
       title: question,
       path: `/pages/query/index?q=${encodeURIComponent(question)}`,
     };
+  },
+
+  loadHistory() {
+    this.setData({ queryHistory: getQueryHistory() });
+  },
+
+  clearHistory() {
+    clearQueryHistory();
+    this.setData({ queryHistory: [] });
   },
 
   async checkHealth(quiet = false) {
