@@ -1,10 +1,10 @@
-const CACHE_NAME = "repair-web-shell-20260528-fix-api-links-v2";
+const CACHE_NAME = "repair-web-shell-20260606-recent-queries-collapsed-v13";
 const SHELL_URLS = [
   "./",
   "./index.html",
   "./config.js",
-  "./styles.css",
-  "./app.js",
+  "./styles.css?v=20260606-recent-queries-collapsed-v13",
+  "./app.js?v=20260606-recent-queries-collapsed-v13",
   "./duplicate-upload.js",
   "./manifest.webmanifest",
   "./icon.svg",

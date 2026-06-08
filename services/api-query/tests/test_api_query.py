@@ -20,6 +20,7 @@ from api_query import create_handler
 from api_query.app import (
     DEFAULT_UPLOAD_TIMEOUT_SECONDS,
     _attach_document_registry,
+    _delete_document,
     _mini_query_response,
     _aliyun_cli_path,
     _build_upload_object_key,
@@ -170,6 +171,313 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(payload["answer_mode"], "evidence_only")
         self.assertEqual(payload["evidence"][0]["chunk_type"], "fluid_spec")
         self.assertIn("5.25 L", payload["evidence"][0]["text"])
+
+    def test_find_local_source_file_downloads_registered_manual_when_cache_missing(self) -> None:
+        from api_query.app import _find_local_source_file
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            registry_path = temp_root / "document_registry.jsonl"
+            manual_cache_dir = temp_root / "data" / "web-parse-latest" / "manual-cache"
+            manual_cache_dir.mkdir(parents=True, exist_ok=True)
+            record = {
+                "document_id": "doc_dl_qin",
+                "title": "DL秦-电路图识图",
+                "source_file": "DL秦-电路图识图.pdf",
+                "source_uri": "oss://repair-knowledge-dev/raw/inbox/DL秦-电路图识图.pdf",
+                "canonical_source_uri": "oss://repair-knowledge-dev/raw/inbox/DL秦-电路图识图.pdf",
+                "original_source_uri": "oss://repair-knowledge-dev/raw/inbox/DL秦-电路图识图.pdf",
+                "manual_link": "oss://repair-knowledge-dev/raw/inbox/DL秦-电路图识图.pdf",
+            }
+            registry_path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+
+            def fake_run(command, check=False, capture_output=True, text=True, **kwargs):
+                target_path = Path(command[4])
+                target_path.write_bytes(b"%PDF-1.4 cached")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch.dict(os.environ, {"DOCUMENT_REGISTRY_PATH": str(registry_path)}), patch(
+                "api_query.app.subprocess.run",
+                side_effect=fake_run,
+            ):
+                found = _find_local_source_file(temp_root, "DL秦-电路图识图.pdf")
+
+            self.assertIsNotNone(found)
+            self.assertTrue(found.is_file())
+            self.assertEqual(found.name, "DL秦-电路图识图.pdf")
+
+    def test_find_local_source_file_fuzzy_matches_registry_title_when_filename_differs(self) -> None:
+        from api_query.app import _find_local_source_file
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            registry_path = temp_root / "document_registry.jsonl"
+            record = {
+                "document_id": "doc_dl_qin_timestamped",
+                "title": "DL秦-电路图识图",
+                "source_file": "dl秦-电路图识图-20260606175400-a0d73295.pdf",
+                "source_uri": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606175400-a0d73295.pdf",
+                "canonical_source_uri": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606175400-a0d73295.pdf",
+                "original_source_uri": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606175400-a0d73295.pdf",
+                "manual_link": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606175400-a0d73295.pdf",
+            }
+            registry_path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+
+            def fake_run(command, check=False, capture_output=True, text=True, **kwargs):
+                target_path = Path(command[4])
+                target_path.write_bytes(b"%PDF-1.4 cached")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch.dict(os.environ, {"DOCUMENT_REGISTRY_PATH": str(registry_path)}), patch(
+                "api_query.app.subprocess.run",
+                side_effect=fake_run,
+            ):
+                found = _find_local_source_file(temp_root, "DL秦-电路图识图.pdf")
+
+            self.assertIsNotNone(found)
+            self.assertTrue(found.is_file())
+            self.assertEqual(found.name, "DL秦-电路图识图.pdf")
+
+    def test_delete_document_removes_registry_and_local_indexes(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            registry_path = temp_root / "document_registry.jsonl"
+            combined_chunks_path = temp_root / "combined_chunks.jsonl"
+            combined_materials_path = temp_root / "combined_material_mappings.jsonl"
+            web_parse_dir = temp_root / "data" / "web-parse-latest"
+            cloud_chunks_dir = temp_root / "data" / "cloud-search" / "chunks"
+            cloud_mappings_dir = temp_root / "data" / "cloud-search" / "material-mappings"
+            for path in (web_parse_dir, cloud_chunks_dir, cloud_mappings_dir):
+                path.mkdir(parents=True, exist_ok=True)
+
+            registry_record = {
+                "document_id": "doc_registry_a",
+                "title": "测试资料",
+                "source_file": "test-manual.pdf",
+                "source_uri": "oss://repair-knowledge-dev/raw/inbox/test-manual.pdf",
+                "original_source_uri": "oss://repair-knowledge-dev/raw/inbox/test-manual.pdf",
+                "canonical_source_uri": "oss://repair-knowledge-dev/raw/inbox/test-manual.pdf",
+                "manual_link": "oss://repair-knowledge-dev/raw/inbox/test-manual.pdf",
+            }
+            registry_path.write_text(json.dumps(registry_record, ensure_ascii=False) + "\n", encoding="utf-8")
+
+            parsed_document_id = "doc_test_manual_20260606"
+            normalized_payload = {
+                "document_id": parsed_document_id,
+                "source_uri": registry_record["source_uri"],
+                "source_file": registry_record["source_file"],
+            }
+            (web_parse_dir / f"{parsed_document_id}.normalized.json").write_text(
+                json.dumps(normalized_payload, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            (web_parse_dir / f"{parsed_document_id}.chunks.jsonl").write_text(
+                json.dumps(
+                    {
+                        "chunk_id": "chk_1",
+                        "document_id": parsed_document_id,
+                        "source_uri": registry_record["source_uri"],
+                        "source_file": registry_record["source_file"],
+                        "text": "删除目标",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (web_parse_dir / f"{parsed_document_id}.material-mappings.jsonl").write_text(
+                json.dumps(
+                    {
+                        "material_unit_id": "mu_1",
+                        "source_document_id": parsed_document_id,
+                        "source_uri": registry_record["source_uri"],
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            combined_chunks_path.write_text(
+                json.dumps(
+                    {
+                        "chunk_id": "chk_1",
+                        "document_id": parsed_document_id,
+                        "source_uri": registry_record["source_uri"],
+                        "text": "删除目标",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "chunk_id": "chk_keep",
+                        "document_id": "doc_keep",
+                        "source_uri": "oss://repair-knowledge-dev/raw/inbox/keep.pdf",
+                        "text": "保留内容",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            combined_materials_path.write_text(
+                json.dumps(
+                    {
+                        "material_unit_id": "mu_1",
+                        "source_document_id": parsed_document_id,
+                        "source_uri": registry_record["source_uri"],
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "material_unit_id": "mu_keep",
+                        "source_document_id": "doc_keep",
+                        "source_uri": "oss://repair-knowledge-dev/raw/inbox/keep.pdf",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (cloud_chunks_dir / f"{parsed_document_id}.jsonl").write_text("temp\n", encoding="utf-8")
+            (cloud_mappings_dir / f"{parsed_document_id}.jsonl").write_text("temp\n", encoding="utf-8")
+
+            with patch.dict(
+                os.environ,
+                {
+                    "DOCUMENT_REGISTRY_PATH": str(registry_path),
+                    "MATERIAL_MAPPINGS_PATH": str(combined_materials_path),
+                },
+                clear=False,
+            ), patch("api_query.app._delete_oss_uri", return_value=(True, None)):
+                result = _delete_document(
+                    document_id="doc_registry_a",
+                    chunks_path=combined_chunks_path,
+                    root=temp_root,
+                    purge_oss=True,
+                )
+
+            self.assertEqual(result["status"], "deleted")
+            self.assertFalse((web_parse_dir / f"{parsed_document_id}.normalized.json").exists())
+            self.assertFalse((web_parse_dir / f"{parsed_document_id}.chunks.jsonl").exists())
+            self.assertFalse((web_parse_dir / f"{parsed_document_id}.material-mappings.jsonl").exists())
+            self.assertFalse((cloud_chunks_dir / f"{parsed_document_id}.jsonl").exists())
+            self.assertFalse((cloud_mappings_dir / f"{parsed_document_id}.jsonl").exists())
+            self.assertNotIn("doc_registry_a", registry_path.read_text(encoding="utf-8"))
+            self.assertNotIn(parsed_document_id, combined_chunks_path.read_text(encoding="utf-8"))
+            self.assertIn("doc_keep", combined_chunks_path.read_text(encoding="utf-8"))
+            self.assertNotIn(parsed_document_id, combined_materials_path.read_text(encoding="utf-8"))
+            self.assertIn("mu_keep", combined_materials_path.read_text(encoding="utf-8"))
+
+    def test_delete_document_also_removes_same_file_unclassified_registry_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            registry_path = temp_root / "document_registry.jsonl"
+            combined_chunks_path = temp_root / "combined_chunks.jsonl"
+            combined_materials_path = temp_root / "combined_material_mappings.jsonl"
+            registry_records = [
+                {
+                    "document_id": "doc_classified",
+                    "title": "DL秦-电路图识图",
+                    "source_file": "DL秦-电路图识图.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/other_system/doc_type/repair_manual/dl秦-电路图识图-20260606120832-cf2bb6f4.pdf",
+                    "original_source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/other_system/doc_type/repair_manual/dl秦-电路图识图-20260606120832-cf2bb6f4.pdf",
+                    "canonical_source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/other_system/doc_type/repair_manual/dl秦-电路图识图-20260606120832-cf2bb6f4.pdf",
+                    "manual_link": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/other_system/doc_type/repair_manual/dl秦-电路图识图-20260606120832-cf2bb6f4.pdf",
+                },
+                {
+                    "document_id": "doc_inbox",
+                    "title": "DL秦-电路图识图",
+                    "source_file": "DL秦-电路图识图.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606171033-0676370b.pdf",
+                    "original_source_uri": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606171033-0676370b.pdf",
+                    "canonical_source_uri": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606171033-0676370b.pdf",
+                    "manual_link": "oss://repair-knowledge-dev/raw/inbox/dl秦-电路图识图-20260606171033-0676370b.pdf",
+                    "review_status": "uploaded_unclassified",
+                    "classification_source": "none",
+                },
+            ]
+            registry_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in registry_records),
+                encoding="utf-8",
+            )
+            combined_chunks_path.write_text("", encoding="utf-8")
+            combined_materials_path.write_text("", encoding="utf-8")
+
+            with patch.dict(
+                os.environ,
+                {
+                    "DOCUMENT_REGISTRY_PATH": str(registry_path),
+                    "MATERIAL_MAPPINGS_PATH": str(combined_materials_path),
+                },
+                clear=False,
+            ), patch("api_query.app._delete_oss_uri", return_value=(True, None)):
+                _delete_document(
+                    document_id="doc_classified",
+                    chunks_path=combined_chunks_path,
+                    root=temp_root,
+                    purge_oss=True,
+                )
+
+            remaining = registry_path.read_text(encoding="utf-8")
+            self.assertNotIn("doc_classified", remaining)
+            self.assertNotIn("doc_inbox", remaining)
+
+    def test_documents_endpoint_groups_registry_by_brand_model_system(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            registry_path = Path(temp_dir) / "document_registry.jsonl"
+            records = [
+                {
+                    "document_id": "doc_a",
+                    "title": "唐底盘资料A",
+                    "source_file": "a.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/a.pdf",
+                    "original_source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/a.pdf",
+                    "canonical_source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/a.pdf",
+                    "manual_link": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/a.pdf",
+                    "brand": "比亚迪",
+                    "model": "唐 DM",
+                    "system": "chassis_general",
+                    "system_label": "底盘",
+                    "doc_type": "repair_manual",
+                    "doc_type_label": "维修手册",
+                },
+                {
+                    "document_id": "doc_b",
+                    "title": "唐底盘资料B",
+                    "source_file": "b.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/b.pdf",
+                    "original_source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/b.pdf",
+                    "canonical_source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/b.pdf",
+                    "manual_link": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/b.pdf",
+                    "brand": "比亚迪",
+                    "model": "唐 DM",
+                    "system": "chassis_general",
+                    "system_label": "底盘",
+                    "doc_type": "repair_manual",
+                    "doc_type_label": "维修手册",
+                },
+            ]
+            registry_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in records),
+                encoding="utf-8",
+            )
+
+            with patch.dict(os.environ, {"DOCUMENT_REGISTRY_PATH": str(registry_path)}, clear=False):
+                conn = HTTPConnection(self.host, self.port)
+                conn.request("GET", "/documents")
+                response = conn.getresponse()
+                payload = json.loads(response.read().decode("utf-8"))
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["document_count"], 2)
+            self.assertEqual(len(payload["groups"]), 1)
+            self.assertEqual(payload["groups"][0]["brand"], "比亚迪")
+            self.assertEqual(payload["groups"][0]["model"], "唐 DM")
+            self.assertEqual(payload["groups"][0]["system"], "底盘")
+            self.assertEqual(payload["groups"][0]["document_count"], 2)
 
     def test_mini_health(self) -> None:
         conn = HTTPConnection(self.host, self.port)
@@ -322,6 +630,162 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual(filtered, evidence)
 
+    def test_core_entity_filter_blocks_wrong_battery_family(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "component.high_voltage_traction_battery",
+                    "entity_type": "component",
+                    "canonical_name": "动力电池",
+                    "synonyms": ["动力电池", "高压蓄电池", "电池包"],
+                    "broad_terms": ["电池", "蓄电池", "混合动力"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("动力电池", registry)
+        evidence = [
+            {
+                "text": "铁电池是起动型铁电池及电池管理器（BMS）的简称。",
+                "source_file": "hac-铁电池.pdf",
+                "page_start": 3,
+                "page_end": 3,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_high_voltage_battery_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "component.high_voltage_traction_battery",
+                    "entity_type": "component",
+                    "canonical_name": "动力电池",
+                    "synonyms": ["动力电池", "高压蓄电池", "电池包"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("动力电池", registry)
+        evidence = [
+            {
+                "text": "比亚迪唐动力电池介绍，动力电池特性，保养维护介绍。",
+                "source_file": "比亚迪-唐动力电池介绍.pdf",
+                "page_start": 2,
+                "page_end": 2,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
+    def test_core_entity_filter_blocks_weak_can_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "communication.can_bus",
+                    "entity_type": "communication_bus",
+                    "canonical_name": "CAN通信",
+                    "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN线"],
+                    "broad_terms": ["CAN", "通信", "总线"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("CAN通信", registry)
+        evidence = [
+            {
+                "text": "车身网络包含 CAN 线束与供电检查步骤。",
+                "source_file": "general-body-network.pdf",
+                "page_start": 6,
+                "page_end": 6,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_can_communication_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "communication.can_bus",
+                    "entity_type": "communication_bus",
+                    "canonical_name": "CAN通信",
+                    "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN线"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("CAN通信", registry)
+        evidence = [
+            {
+                "text": "秦防盗 CAN通信 故障诊断，检查 CAN通信 线路与节点状态。",
+                "source_file": "ha-16--防盗系统.pdf",
+                "page_start": 14,
+                "page_end": 14,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
+    def test_core_entity_filter_blocks_weak_terminal_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.ecu_terminal_diagram",
+                    "entity_type": "reference",
+                    "canonical_name": "ECU端子图",
+                    "synonyms": ["ECU端子图", "ECU端子表", "ECU端子", "端子图", "端子表"],
+                    "broad_terms": ["ECU", "端子", "针脚"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("ECU端子图", registry)
+        evidence = [
+            {
+                "text": "门锁控制器端子电压检查步骤，检查端子是否松动。",
+                "source_file": "door-lock-check.pdf",
+                "page_start": 4,
+                "page_end": 4,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_terminal_reference_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.ecu_terminal_diagram",
+                    "entity_type": "reference",
+                    "canonical_name": "ECU端子图",
+                    "synonyms": ["ECU端子图", "ECU端子表", "ECU端子", "端子图", "端子表"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("ECU端子图", registry)
+        evidence = [
+            {
+                "text": "防盗系统 ECU端子图 端子号 线色 端子描述 条件 正常值。",
+                "source_file": "ha-16--防盗系统.pdf",
+                "page_start": 11,
+                "page_end": 12,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
     def test_query_blocks_weak_match_when_core_entity_is_missing(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
@@ -389,7 +853,276 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(payload["answer_mode"], "insufficient_evidence")
         self.assertEqual(payload["evidence"], [])
+        self.assertEqual(payload["verification"]["status"], "insufficient_evidence")
+        self.assertIn(
+            "core_entity_not_found_in_evidence",
+            [item["code"] for item in payload["verification"]["issues"]],
+        )
         self.assertEqual(payload["query_clarification"]["reason"], "core_entity_not_found")
+        self.assertIn("精准资料", payload["query_clarification"]["message"])
+
+    def test_query_prefers_anti_theft_can_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_anti_theft_can",
+                    "document_id": "doc_anti_theft_can",
+                    "chunk_type": "wiring",
+                    "text": "秦防盗 CAN通信 故障诊断，检查 CAN通信 线路与节点状态。",
+                    "source_file": "ha-16--防盗系统.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/anti_theft/doc_type/repair_manual/anti-theft.pdf",
+                    "page_start": 14,
+                    "page_end": 14,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "anti_theft",
+                },
+                {
+                    "chunk_id": "chk_general_can",
+                    "document_id": "doc_general_can",
+                    "chunk_type": "wiring",
+                    "text": "车身网络包含 CAN 线束与供电检查步骤。",
+                    "source_file": "general-body-network.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/general-body-network.pdf",
+                    "page_start": 6,
+                    "page_end": 6,
+                    "brand": "奥迪",
+                    "model": "Q5",
+                    "system": "electrical",
+                },
+            ]
+            chunks_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks),
+                encoding="utf-8",
+            )
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "communication.can_bus",
+                                "entity_type": "communication_bus",
+                                "canonical_name": "CAN通信",
+                                "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN线"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "秦防盗CAN通信", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["answer_mode"], "evidence_only")
+        self.assertTrue(payload["evidence"])
+        self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_anti_theft_can")
+
+    def test_query_prefers_terminal_reference_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_terminal_reference",
+                    "document_id": "doc_terminal_reference",
+                    "chunk_type": "system_diagram",
+                    "text": "防盗系统 ECU端子图 端子号 线色 端子描述 条件 正常值。",
+                    "source_file": "ha-16--防盗系统.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/anti_theft/doc_type/repair_manual/anti-theft.pdf",
+                    "page_start": 11,
+                    "page_end": 12,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "anti_theft",
+                },
+                {
+                    "chunk_id": "chk_terminal_check",
+                    "document_id": "doc_terminal_check",
+                    "chunk_type": "procedure",
+                    "text": "门锁控制器端子电压检查步骤，检查端子是否松动。",
+                    "source_file": "door-lock-check.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/door-lock-check.pdf",
+                    "page_start": 4,
+                    "page_end": 4,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "door_system",
+                },
+            ]
+            chunks_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks),
+                encoding="utf-8",
+            )
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "reference.ecu_terminal_diagram",
+                                "entity_type": "reference",
+                                "canonical_name": "ECU端子图",
+                                "synonyms": ["ECU端子图", "ECU端子表", "ECU端子", "端子图", "端子表"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "2018年比亚迪秦防盗系统ECU端子图", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["answer_mode"], "evidence_only")
+        self.assertTrue(payload["evidence"])
+        self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_terminal_reference")
+
+    def test_query_trace_records_core_entity_gate(self) -> None:
+        trace_path = Path(os.environ["RETRIEVAL_TRACE_PATH"])
+        trace_path.unlink(missing_ok=True)
+
+        conn = HTTPConnection(self.host, self.port)
+        body = json.dumps({"question": "起动型铁电池", "top_k": 3}, ensure_ascii=False)
+        conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+        response = conn.getresponse()
+        response.read()
+
+        self.assertEqual(response.status, 200)
+        trace = json.loads(trace_path.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(
+            trace["retrieval"]["core_entities"][0]["canonical_name"],
+            "起动型铁电池",
+        )
+        self.assertEqual(trace["retrieval"]["core_entity_gate"]["matched_query_entities"], 1)
+        self.assertIn("blocked_all_candidates", trace["retrieval"]["core_entity_gate"])
+
+    def test_query_prefers_tang_constant_deceleration_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_tang_constant_deceleration",
+                    "document_id": "doc_tang_chassis",
+                    "chunk_type": "repair_manual",
+                    "text": "车辆速度大于5KM/H，EPB发出制动请求及恒定减速度，ESP接到后执行恒定减速度制动。",
+                    "source_file": "比亚迪-唐车身底盘技术培训教材.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/chassis_general/doc_type/repair_manual/tang-chassis.pdf",
+                    "page_start": 18,
+                    "page_end": 19,
+                    "brand": "比亚迪",
+                    "model": "唐",
+                    "system": "chassis_general",
+                },
+                {
+                    "chunk_id": "chk_tang_battery",
+                    "document_id": "doc_tang_battery",
+                    "chunk_type": "system_overview",
+                    "text": "比亚迪唐动力电池介绍，动力电池特性，保养维护介绍。",
+                    "source_file": "比亚迪-唐动力电池介绍.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/tang-battery.pdf",
+                    "page_start": 2,
+                    "page_end": 2,
+                    "brand": "比亚迪",
+                    "model": "唐",
+                    "system": "traction_battery",
+                },
+            ]
+            chunks_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks),
+                encoding="utf-8",
+            )
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "concept.constant_deceleration_braking",
+                                "entity_type": "concept",
+                                "canonical_name": "恒定减速度",
+                                "synonyms": ["恒定减速度", "恒定减速度制动", "减速度控制"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "唐恒定减速度", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["answer_mode"], "evidence_only")
+            self.assertTrue(payload["evidence"])
+            self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_tang_constant_deceleration")
+            self.assertIn("恒定减速度", payload["evidence"][0]["text"])
 
     def test_suggest_filters_from_query_intent_does_not_fabricate_vehicle(self) -> None:
         suggestions = _suggest_filters_from_query_intent(

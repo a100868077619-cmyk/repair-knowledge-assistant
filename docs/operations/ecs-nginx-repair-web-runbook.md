@@ -79,6 +79,9 @@ The public frontend must keep same-origin API config:
 - service worker changes should preserve cache busting for new shells
 - dynamic routes such as `/kb/api/`, `/manual-viewer/`, `/manuals/`,
   `/documents/`, and `/page-images/` must not be cached as static shell assets
+- if `apps/web-repair/app.js`, `styles.css`, or `sw.js` changed, also bump the
+  visible static asset version strings / cache key so browsers cannot keep an
+  older shell that points at outdated API behavior
 
 Sync the built/static frontend to ECS web root:
 
@@ -172,14 +175,28 @@ After any public patch, re-check the smallest live loop in this order:
    curl -I http://repair.xinhangjia.cn/manual-viewer/
    ```
 
-4. One real query in browser on `repair.xinhangjia.cn`
+4. Upload classification/schema route:
 
-5. Confirm returned evidence includes:
+   ```bash
+   curl -fsS http://repair.xinhangjia.cn/kb/api/catalog/upload-schema | head
+   ```
+
+5. One real query in browser on `repair.xinhangjia.cn`
+
+6. Confirm returned evidence includes:
    - evidence text
    - source/manual title
    - page context
    - `page_images`
    - no stale `page_image_notice`
+
+7. In browser, open the upload panel and confirm "资料归属声明" is populated:
+   - brand origin
+   - brand
+   - family
+   - model
+   - system
+   - doc type
 
 ## If Manual Preview Breaks
 
@@ -218,9 +235,20 @@ Check:
 - `apps/web-repair/config.js` still uses `/kb/api`
 - service-worker cache key changed if shell assets changed
 - service worker excludes dynamic routes from cache
+- the deployed `index.html` points at the newest `app.js` / `styles.css`
+  version strings
+- `/kb/api/catalog/upload-schema` is reachable from the public site
 
 Then hard-refresh in browser and verify the visible placeholder text no longer
 shows `127.0.0.1:8080`.
+
+If query works but upload classification is empty, treat it as a frontend/API
+linkage regression first, not as missing catalog data. Verify in this order:
+
+1. `curl -fsS http://repair.xinhangjia.cn/kb/api/catalog/upload-schema`
+2. deployed `config.js` still points to `/kb/api`
+3. the current shell is using the newest `app.js` and `sw.js`
+4. browser cache/service-worker has picked up the new shell version
 
 ## If Query API Is Healthy But Results Look Wrong
 

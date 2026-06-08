@@ -129,6 +129,56 @@ launcher. It now waits for `/health` and prints recent logs on failure:
 ./scripts/start_local_web_loop.sh
 ```
 
+## Upload Classification Panel Is Empty
+
+Symptoms:
+
+- "资料归属声明" expands but brand/family/model/system/doc-type selects are empty
+- query area may also show `API 未连接` or `Failed to fetch`
+
+Check the local page/API pair first. On this machine there are two common local
+entry pairs:
+
+```text
+http://127.0.0.1:8000  ->  http://127.0.0.1:8080
+http://127.0.0.1:8010  ->  http://127.0.0.1:8081
+```
+
+Verify the intended API responds:
+
+```bash
+curl -fsS http://127.0.0.1:8080/catalog/upload-schema | head
+curl -fsS http://127.0.0.1:8081/catalog/upload-schema | head
+```
+
+If `8000` is occupied by another local project, start the repair web on the
+alternate pair:
+
+```bash
+WEB_PORT=8010 API_PORT=8081 ./scripts/start_local_web_loop.sh
+```
+
+If the API is healthy but the panel is still empty, treat it as a frontend
+bundle/cache issue before changing catalog data:
+
+1. verify the page fetched the newest `app.js` and `sw.js` asset versions
+2. reload using a fresh query parameter such as:
+
+   ```text
+   http://127.0.0.1:8010/?reload=20260606v7
+   ```
+
+3. if needed, bump the static asset version strings in:
+   - `apps/web-repair/index.html`
+   - `apps/web-repair/sw.js`
+   - `apps/web-repair/app.js`
+
+Known local root causes already seen:
+
+- `loadUploadSchema()` missing from frontend initialization
+- wrong local port inference, especially `8010` not mapping to `8081`
+- stale service-worker cache preserving an older frontend shell
+
 ## Upstream API Returns 503
 
 When an external proxy or model gateway reports errors like

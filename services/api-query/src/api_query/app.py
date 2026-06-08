@@ -146,6 +146,16 @@ def create_handler(chunks_path: Path):
                     )
                 return
 
+            if parsed.path == "/documents":
+                try:
+                    self._send_json(HTTPStatus.OK, _document_library_payload())
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load document library failed: {exc}"},
+                    )
+                return
+
             if parsed.path.startswith("/page-images/"):
                 self._serve_page_image(parsed.path, root)
                 return
@@ -209,6 +219,10 @@ def create_handler(chunks_path: Path):
 
             if parsed.path == "/catalog/vehicles/match":
                 self._handle_vehicle_match()
+                return
+
+            if parsed.path == "/documents/delete":
+                self._handle_delete_document()
                 return
 
             if parsed.path == "/mini/query":
@@ -416,6 +430,42 @@ def create_handler(chunks_path: Path):
                     {"error": f"Parse latest failed: {exc}"},
                 )
 
+        def _handle_delete_document(self) -> None:
+            try:
+                payload = self._read_json()
+                document_id = str(payload.get("document_id", "")).strip()
+                source_uri = str(payload.get("source_uri", "")).strip()
+                if not document_id and not source_uri:
+                    self._send_json(
+                        HTTPStatus.BAD_REQUEST,
+                        {"error": "Field 'document_id' or 'source_uri' is required."},
+                    )
+                    return
+                result = _delete_document(
+                    document_id=document_id,
+                    source_uri=source_uri,
+                    chunks_path=chunks_path,
+                    root=root,
+                    purge_oss=bool(payload.get("purge_oss", True)),
+                )
+                retriever_holder["document_registry"] = _load_document_registry(_document_registry_path())
+                retriever_holder["retriever"] = _load_retriever_with_registry(
+                    chunks_path,
+                    retriever_holder["document_registry"],
+                )
+                retriever_holder["chunk_index"] = _load_chunk_index(chunks_path)
+                retriever_holder["material_index"] = _load_material_mapping_index(material_mappings_path)
+                self._send_json(HTTPStatus.OK, result)
+            except FileNotFoundError as exc:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": f"Delete document failed: {exc}"},
+                )
+
         def log_message(self, format: str, *args: Any) -> None:
             return
 
@@ -447,7 +497,7 @@ def create_handler(chunks_path: Path):
 
         def _serve_manual_viewer(self, request_path: str, root: Path, query: str = "") -> None:
             source_file = unquote(request_path.removeprefix("/manual-viewer/")).strip()
-            source_path = _find_local_source_pdf(root, source_file)
+            source_path = _find_local_display_pdf(root, source_file)
             if source_path is None:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Manual PDF not found in local cache."})
                 return
@@ -521,7 +571,7 @@ def create_handler(chunks_path: Path):
 
         def _serve_manual_open(self, request_path: str, root: Path) -> None:
             source_file = unquote(request_path.removeprefix("/manual-open/")).strip()
-            source_path = _find_local_source_pdf(root, source_file)
+            source_path = _find_local_display_pdf(root, source_file)
             if source_path is None:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Manual PDF not found in local cache."})
                 return
@@ -570,7 +620,7 @@ def create_handler(chunks_path: Path):
 
         def _serve_manual(self, request_path: str, root: Path, query: str = "") -> None:
             source_file = unquote(request_path.removeprefix("/manuals/")).strip()
-            source_path = _find_local_source_pdf(root, source_file)
+            source_path = _find_local_display_pdf(root, source_file)
             if source_path is None:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Manual PDF not found in local cache."})
                 return
@@ -711,7 +761,9 @@ def create_handler(chunks_path: Path):
             for result in results
         ]
         evidence = _dedupe_evidence_results(evidence, limit=top_k)
+        pre_entity_filter_evidence = list(evidence)
         evidence = _filter_evidence_by_core_entities(evidence, core_entities)
+        core_entity_blocked = bool(core_entities and pre_entity_filter_evidence and not evidence)
         evidence = _expand_diagnostic_page_group(
             evidence,
             retriever_holder["chunk_index"],
@@ -731,6 +783,21 @@ def create_handler(chunks_path: Path):
             min_source_priority=_min_source_priority(payload),
         )
         verification_payload = verification.to_dict()
+        if core_entity_blocked:
+            verification_payload = {
+                **verification_payload,
+                "status": "insufficient_evidence",
+                "confidence": 0.0,
+                "evidence_count": 0,
+                "issues": [
+                    *verification_payload.get("issues", []),
+                    {
+                        "code": "core_entity_not_found_in_evidence",
+                        "message": "Retrieved candidates only matched broad terms and were blocked by the core-entity gate.",
+                        "severity": "error",
+                    },
+                ],
+            }
         if _should_suppress_relaxed_vehicle_mismatch(
             filters=filters,
             relaxed_from_filters=relaxed_from_filters,
@@ -763,6 +830,13 @@ def create_handler(chunks_path: Path):
             duration_ms=(time.perf_counter() - started_at) * 1000,
             query_intent=query_intent,
             material_units=material_units,
+            core_entities=core_entities,
+            core_entity_gate={
+                "matched_query_entities": len(core_entities),
+                "pre_filter_candidate_count": len(pre_entity_filter_evidence),
+                "post_filter_candidate_count": len(evidence),
+                "blocked_all_candidates": core_entity_blocked,
+            },
         )
         _write_query_trace(trace, write_query_trace)
         return {
@@ -1012,10 +1086,65 @@ def _document_registry_summary(record: dict[str, Any]) -> dict[str, Any]:
         "doc_type_label": record.get("doc_type_label"),
         "version": record.get("version"),
         "review_status": record.get("review_status"),
+        "classification_source": record.get("classification_source"),
+        "created_at": record.get("created_at"),
         "manual_link": record.get("manual_link") or record.get("canonical_source_uri") or record.get("source_uri"),
         "canonical_source_uri": record.get("canonical_source_uri"),
         "original_source_uri": record.get("original_source_uri"),
+        "source_uri": record.get("source_uri"),
     }
+
+
+def _document_library_payload() -> dict[str, Any]:
+    registry = _load_document_registry(_document_registry_path())
+    documents = [
+        _document_registry_summary(record)
+        for record in registry.get("records", [])
+        if isinstance(record, dict)
+    ]
+    documents.sort(
+        key=lambda item: (
+            str(item.get("brand") or ""),
+            str(item.get("model") or ""),
+            str(item.get("system_label") or item.get("system") or ""),
+            str(item.get("created_at") or ""),
+        ),
+        reverse=False,
+    )
+    return {
+        "document_count": len(documents),
+        "groups": _group_documents_for_library(documents),
+        "documents": documents,
+    }
+
+
+def _group_documents_for_library(documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for document in documents:
+        brand = str(document.get("brand") or "未分类品牌")
+        model = str(document.get("model") or "未分类车系")
+        system = str(document.get("system_label") or document.get("system") or "未分类系统")
+        grouped.setdefault((brand, model, system), []).append(document)
+
+    groups: list[dict[str, Any]] = []
+    for (brand, model, system), items in sorted(grouped.items(), key=lambda item: item[0]):
+        ordered_items = sorted(
+            items,
+            key=lambda doc: (
+                str(doc.get("title") or ""),
+                str(doc.get("created_at") or ""),
+            ),
+        )
+        groups.append(
+            {
+                "brand": brand,
+                "model": model,
+                "system": system,
+                "document_count": len(ordered_items),
+                "documents": ordered_items,
+            }
+        )
+    return groups
 
 
 def _document_summary_from_evidence(evidence: dict[str, Any]) -> dict[str, Any] | None:
@@ -1040,7 +1169,7 @@ def _document_summary_from_evidence(evidence: dict[str, Any]) -> dict[str, Any] 
         "doc_type": evidence.get("doc_type") or metadata.get("doc_type"),
         "manual_link": source_uri,
         "canonical_source_uri": source_uri,
-        "original_source_uri": source_uri,
+        "original_source_uri": evidence.get("original_source_uri") or source_uri,
     }
 
 
@@ -2051,7 +2180,14 @@ def _find_local_source_pdf(root: Path, source_file: str) -> Path | None:
         fuzzy_match = _find_local_source_pdf_by_title(safe_name, (data_dir,))
         if fuzzy_match:
             return fuzzy_match
+    downloaded = _download_registered_source_file(root, safe_name)
+    if downloaded and downloaded.suffix.lower() == ".pdf":
+        return downloaded
     return None
+
+
+def _find_local_display_pdf(root: Path, source_file: str) -> Path | None:
+    return _find_local_source_pdf(root, source_file)
 
 
 def _find_local_source_file(root: Path, source_file: str) -> Path | None:
@@ -2072,6 +2208,9 @@ def _find_local_source_file(root: Path, source_file: str) -> Path | None:
         for candidate in data_dir.rglob(safe_name):
             if candidate.is_file():
                 return candidate
+    downloaded = _download_registered_source_file(root, safe_name)
+    if downloaded:
+        return downloaded
     return None
 
 
@@ -2095,6 +2234,95 @@ def _find_local_source_pdf_by_title(source_file: str, directories: tuple[Path, .
     if not scored:
         return None
     return sorted(scored, key=lambda item: item[0])[0][1]
+
+
+def _download_registered_source_file(root: Path, source_file: str) -> Path | None:
+    record = _find_document_registry_record_by_source_file(source_file)
+    if not record:
+        return None
+    uris = [
+        str(record.get("canonical_source_uri") or "").strip(),
+        str(record.get("source_uri") or "").strip(),
+        str(record.get("manual_link") or "").strip(),
+        str(record.get("original_source_uri") or "").strip(),
+    ]
+    target_dir = root / "data" / "web-parse-latest" / "manual-cache"
+    for uri in uris:
+        if not uri.startswith("oss://"):
+            continue
+        cached = _download_oss_uri_to_local(uri, target_dir, preferred_name=source_file)
+        if cached is not None:
+            return cached
+    return None
+
+
+def _find_document_registry_record_by_source_file(source_file: str) -> dict[str, Any] | None:
+    target_names = {
+        Path(source_file).name,
+    }
+    target_keys = {
+        _source_file_family_key(Path(source_file).name),
+        _manual_title_key(Path(source_file).stem),
+    }
+    registry = _load_document_registry(_document_registry_path())
+    best_fuzzy_match: tuple[int, dict[str, Any]] | None = None
+    for record in registry.get("records", []):
+        if not isinstance(record, dict):
+            continue
+        candidate_names = {
+            Path(str(record.get("source_file") or "")).name,
+        }
+        for key in ("source_uri", "canonical_source_uri", "manual_link", "original_source_uri"):
+            value = str(record.get(key) or "").strip()
+            if value:
+                candidate_names.add(Path(unquote(value.rstrip("/").split("/")[-1])).name)
+        if target_names & candidate_names:
+            return record
+        candidate_title_values = {
+            str(record.get("title") or "").strip(),
+            *(Path(name).stem for name in candidate_names if name),
+        }
+        candidate_keys = {
+            key
+            for value in candidate_title_values
+            for key in (_source_file_family_key(value), _manual_title_key(value))
+            if key
+        }
+        overlap = {key for key in target_keys if key and key in candidate_keys}
+        if overlap:
+            score = max(len(key) for key in overlap)
+            if best_fuzzy_match is None or score > best_fuzzy_match[0]:
+                best_fuzzy_match = (score, record)
+    if best_fuzzy_match is not None:
+        return best_fuzzy_match[1]
+    return None
+
+
+def _download_oss_uri_to_local(uri: str, target_dir: Path, *, preferred_name: str = "") -> Path | None:
+    aliyun = _aliyun_cli_path()
+    region = os.environ.get("ALIYUN_REGION", "cn-beijing")
+    filename = Path(preferred_name).name or Path(unquote(uri.rstrip("/").split("/")[-1])).name
+    if not filename:
+        return None
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target_path = target_dir / filename
+    if target_path.is_file():
+        return target_path
+
+    command = [
+        aliyun,
+        "oss",
+        "cp",
+        uri,
+        str(target_path),
+        "--region",
+        region,
+        "--force",
+    ]
+    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    if completed.returncode != 0 or not target_path.is_file():
+        return None
+    return target_path
 
 
 def _manual_title_key(value: str) -> str:
@@ -2637,6 +2865,353 @@ def _sync_cloud_chunks(chunks_path: Path) -> None:
                 for line in path.read_text(encoding="utf-8").splitlines():
                     if line.strip():
                         handle.write(line + "\n")
+
+
+def _delete_document(
+    *,
+    document_id: str = "",
+    source_uri: str = "",
+    chunks_path: Path,
+    root: Path,
+    purge_oss: bool = True,
+) -> dict[str, Any]:
+    registry_path = _document_registry_path()
+    registry = _load_document_registry(registry_path)
+    record = None
+    resolved_document_id = document_id
+    if document_id:
+        record = registry.get("by_document_id", {}).get(document_id)
+    if not record and source_uri:
+        record = registry.get("by_source_uri", {}).get(source_uri)
+        if record:
+            resolved_document_id = str(record.get("document_id") or "")
+    if not record:
+        lookup = document_id or source_uri
+        raise FileNotFoundError(f"Document not found for {lookup}.")
+
+    material_mappings_path = _material_mappings_path_for_chunks(chunks_path)
+    delete_state = _collect_document_delete_state(
+        record=record,
+        root=root,
+        chunks_path=chunks_path,
+        material_mappings_path=material_mappings_path,
+    )
+
+    removed_files: list[str] = []
+    for file_path in sorted(delete_state["local_files"]):
+        path = Path(file_path)
+        if not path.exists():
+            continue
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink()
+        removed_files.append(str(path))
+
+    _rewrite_document_registry_without_document(registry_path, delete_state["document_ids"])
+    _filter_combined_chunk_index(
+        chunks_path=chunks_path,
+        document_ids=delete_state["document_ids"],
+        source_uris=delete_state["source_uris"],
+    )
+    _filter_combined_material_mapping_index(
+        path=material_mappings_path,
+        document_ids=delete_state["document_ids"],
+        source_uris=delete_state["source_uris"],
+    )
+
+    oss_deleted: list[str] = []
+    warnings: list[str] = []
+    if purge_oss:
+        for uri in sorted(delete_state["oss_uris"]):
+            deleted, warning = _delete_oss_uri(uri)
+            if deleted:
+                oss_deleted.append(uri)
+            elif warning:
+                warnings.append(warning)
+
+    return {
+        "status": "deleted_with_warnings" if warnings else "deleted",
+        "document_id": resolved_document_id,
+        "deleted_document_ids": sorted(delete_state["document_ids"]),
+        "deleted_source_uris": sorted(delete_state["source_uris"]),
+        "removed_local_files": removed_files,
+        "removed_oss_uris": oss_deleted,
+        "warnings": warnings,
+    }
+
+
+def _collect_document_delete_state(
+    *,
+    record: dict[str, Any],
+    root: Path,
+    chunks_path: Path,
+    material_mappings_path: Path,
+) -> dict[str, set[str]]:
+    document_ids = {
+        str(value)
+        for value in (
+            record.get("document_id"),
+        )
+        if str(value or "").strip()
+    }
+    source_files = {
+        str(record.get("source_file") or "").strip(),
+        str(record.get("title") or "").strip(),
+    }
+    source_uris = {
+        str(value)
+        for key in ("source_uri", "original_source_uri", "canonical_source_uri", "manual_link")
+        for value in (record.get(key),)
+        if str(value or "").strip().startswith("oss://")
+    }
+    local_files: set[str] = set()
+    task_ids: set[str] = set()
+    registry = _load_document_registry(_document_registry_path())
+    for candidate in registry.get("records", []):
+        if not isinstance(candidate, dict):
+            continue
+        candidate_source_file = str(candidate.get("source_file") or "").strip()
+        candidate_title = str(candidate.get("title") or "").strip()
+        candidate_source_uri = str(candidate.get("source_uri") or "").strip()
+        if (
+            candidate_source_file
+            and candidate_source_file in source_files
+        ) or (
+            candidate_title
+            and candidate_title in source_files
+        ):
+            candidate_document_id = str(candidate.get("document_id") or "").strip()
+            if candidate_document_id:
+                document_ids.add(candidate_document_id)
+            if candidate_source_uri.startswith("oss://"):
+                source_uris.add(candidate_source_uri)
+
+    candidate_paths = [
+        root / "data" / "web-parse-latest",
+        root / "data" / "cloud-parse-worker",
+        root / "data" / "cloud-search" / "chunks",
+        root / "data" / "cloud-search" / "material-mappings",
+    ]
+    suffixes = (
+        ".normalized.json",
+        ".chunks.jsonl",
+        ".material-mappings.jsonl",
+        ".parse-status.json",
+        ".jsonl",
+    )
+
+    changed = True
+    while changed:
+        changed = False
+        for directory in candidate_paths:
+            if not directory.exists():
+                continue
+            for path in directory.rglob("*"):
+                if not path.is_file():
+                    continue
+                if not any(str(path.name).endswith(suffix) for suffix in suffixes):
+                    continue
+                metadata = _document_artifact_metadata(path)
+                if not metadata:
+                    continue
+                matched = bool(metadata["document_ids"] & document_ids) or bool(metadata["source_uris"] & source_uris)
+                if not matched:
+                    continue
+                local_files.add(str(path))
+                previous_doc_count = len(document_ids)
+                previous_uri_count = len(source_uris)
+                document_ids.update(metadata["document_ids"])
+                source_uris.update(metadata["source_uris"])
+                if metadata["task_id"]:
+                    task_ids.add(metadata["task_id"])
+                if len(document_ids) != previous_doc_count or len(source_uris) != previous_uri_count:
+                    changed = True
+
+    for source_uri in list(source_uris):
+        local_source = _find_local_source_file(root, Path(urlparse(source_uri).path).name)
+        if local_source is not None:
+            local_files.add(str(local_source))
+
+    for parsed_document_id in list(document_ids):
+        for path in (
+            root / "data" / "cloud-search" / "chunks" / f"{parsed_document_id}.jsonl",
+            root / "data" / "cloud-search" / "material-mappings" / f"{parsed_document_id}.jsonl",
+        ):
+            if path.exists():
+                local_files.add(str(path))
+
+    for source_uri in source_uris:
+        cache_key = _page_image_cache_key(str(record.get("source_file") or ""), source_uri)
+        page_cache_dir = root / "data" / "page-images" / cache_key
+        if page_cache_dir.exists():
+            local_files.add(str(page_cache_dir))
+
+    oss_uris = set(source_uris)
+    bucket = os.environ.get("OSS_BUCKET", "repair-knowledge-dev")
+    for parsed_document_id in document_ids:
+        oss_uris.update(
+            {
+                f"oss://{bucket}/normalized/{parsed_document_id}.json",
+                f"oss://{bucket}/chunks/{parsed_document_id}.jsonl",
+                f"oss://{bucket}/material-mappings/{parsed_document_id}.jsonl",
+            }
+        )
+    for task_id in task_ids:
+        oss_uris.add(f"oss://{bucket}/reports/parse-status/{task_id}.json")
+
+    return {
+        "document_ids": document_ids,
+        "source_uris": source_uris,
+        "local_files": local_files,
+        "oss_uris": oss_uris,
+    }
+
+
+def _document_artifact_metadata(path: Path) -> dict[str, Any] | None:
+    try:
+        if path.name.endswith(".jsonl"):
+            first_line = next(
+                (line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()),
+                "",
+            )
+            if not first_line:
+                return None
+            payload = json.loads(first_line)
+        else:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, StopIteration):
+        return None
+
+    document_ids = {
+        str(value)
+        for key in ("document_id", "source_document_id")
+        for value in (_deep_get(payload, key),)
+        if str(value or "").strip()
+    }
+    source_uris = {
+        str(value)
+        for value in _deep_collect_values(payload, "source_uri")
+        if str(value or "").strip().startswith("oss://")
+    }
+    source_uris.update(
+        str(value)
+        for key in ("original_source_uri", "canonical_source_uri", "manual_link")
+        for value in _deep_collect_values(payload, key)
+        if str(value or "").strip().startswith("oss://")
+    )
+    task_id = str(_deep_get(payload, "task_id") or "").strip()
+    return {
+        "document_ids": document_ids,
+        "source_uris": source_uris,
+        "task_id": task_id,
+    }
+
+
+def _deep_get(payload: Any, key: str) -> Any:
+    values = _deep_collect_values(payload, key)
+    return values[0] if values else None
+
+
+def _deep_collect_values(payload: Any, key: str) -> list[Any]:
+    values: list[Any] = []
+    if isinstance(payload, dict):
+        for current_key, current_value in payload.items():
+            if current_key == key:
+                values.append(current_value)
+            values.extend(_deep_collect_values(current_value, key))
+    elif isinstance(payload, list):
+        for item in payload:
+            values.extend(_deep_collect_values(item, key))
+    return values
+
+
+def _rewrite_document_registry_without_document(path: Path, document_ids: set[str]) -> None:
+    if not path.exists():
+        return
+    records = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    filtered = [item for item in records if str(item.get("document_id") or "") not in document_ids]
+    path.write_text(
+        "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in filtered),
+        encoding="utf-8",
+    )
+
+
+def _filter_combined_chunk_index(
+    *,
+    chunks_path: Path,
+    document_ids: set[str],
+    source_uris: set[str],
+) -> None:
+    if not chunks_path.exists():
+        return
+    kept_lines: list[str] = []
+    for line in chunks_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        if str(record.get("document_id") or "") in document_ids:
+            continue
+        if str(record.get("source_uri") or "") in source_uris:
+            continue
+        kept_lines.append(json.dumps(record, ensure_ascii=False))
+    chunks_path.write_text("".join(line + "\n" for line in kept_lines), encoding="utf-8")
+
+
+def _filter_combined_material_mapping_index(
+    *,
+    path: Path,
+    document_ids: set[str],
+    source_uris: set[str],
+) -> None:
+    if not path.exists():
+        return
+    kept_lines: list[str] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        if str(record.get("source_document_id") or "") in document_ids:
+            continue
+        if str(record.get("source_uri") or "") in source_uris:
+            continue
+        kept_lines.append(json.dumps(record, ensure_ascii=False))
+    path.write_text("".join(line + "\n" for line in kept_lines), encoding="utf-8")
+
+
+def _delete_oss_uri(uri: str) -> tuple[bool, str | None]:
+    aliyun = _aliyun_cli_path()
+    region = os.environ.get("ALIYUN_REGION", "cn-beijing")
+    command = [
+        aliyun,
+        "oss",
+        "rm",
+        uri,
+        "--region",
+        region,
+    ]
+    try:
+        completed = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"Delete OSS object failed for {uri}: {exc}"
+    if completed.returncode == 0:
+        return True, None
+    output = (completed.stderr or completed.stdout or "").strip()
+    if "NoSuchKey" in output or "not found" in output.lower():
+        return False, None
+    return False, f"Delete OSS object failed for {uri}: {output or f'code {completed.returncode}'}"
 
 
 def _latest_ingest_report_uri() -> str:

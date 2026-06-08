@@ -18,51 +18,21 @@
     </script>
     <script src="./config.js"></script>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=20260608-task-open-v24" />
   </head>
   <body>
     <div class="workspace-shell">
       <aside class="side-panels">
         <div class="workspace-label">
-          <strong>汽修资料检索</strong>
-          <span>左侧控制，右侧结果。减少跳转和装饰干扰。</span>
+          <strong>内部测试台</strong>
+          <span>上传测试资料，解析同步后在右侧看检索结果。</span>
         </div>
 
-        <form id="query-form" class="query-panel-card" autocomplete="off">
-          <label class="panel-label" for="question">检索问题</label>
-          <textarea
-            id="question"
-            name="question"
-            rows="4"
-            autocomplete="off"
-            placeholder="输入维修问题，如：2018年比亚迪秦防盗系统ECU端子图"
-          ></textarea>
-          <div class="actions">
-            <button type="submit" id="query-button">开始检索</button>
-            <span id="status" class="status">API 状态检查中...</span>
+        <section class="query-panel-card upload-card">
+          <div class="card-head">
+            <label class="panel-label" for="material-file">1. 上传资料</label>
+            <span class="panel-note">PDF/TXT/图片等</span>
           </div>
-          <div class="query-examples" aria-hidden="true">
-            <span>C113486</span>
-            <span>起动型铁电池</span>
-            <span>比亚迪秦窗控系统</span>
-            <span>AION Y 识别信息</span>
-          </div>
-          <details class="advanced-filters filter-section">
-            <summary>筛选条件</summary>
-            <div class="filters">
-              <label>品牌<input name="brand" placeholder="比亚迪 / BMW" /></label>
-              <label>年份<input name="year" placeholder="2018" /></label>
-              <label>车型<input name="model" placeholder="秦 / Model Y" /></label>
-              <label>发动机<input name="engine" placeholder="B48" /></label>
-              <label>系统<input name="system" placeholder="engine / electrical" /></label>
-              <label>文档类型<input name="doc_type" placeholder="repair_manual" /></label>
-              <label>故障码<input name="dtc" placeholder="P0171" /></label>
-            </div>
-          </details>
-        </form>
-
-        <details class="tool-section" open>
-          <summary>上传 / 解析 / 同步</summary>
           <form id="upload-form" class="upload-form" autocomplete="off">
             <input id="material-file" name="file" type="file" accept=".pdf,.txt,.md,.docx,.csv,.tsv,.xlsx,.jpg,.jpeg,.png,.tif,.tiff,application/pdf,text/plain,image/png,image/jpeg,image/tiff" />
             <div id="selected-file" class="file-meta">尚未选择文件。</div>
@@ -101,10 +71,72 @@
             </div>
             <p id="upload-status" class="status">支持 PDF/TXT/MD/DOCX/图片，限制 100MB</p>
           </form>
-        </details>
+        </section>
+
+        <form id="query-form" class="query-panel-card search-card" autocomplete="off">
+          <div class="card-head">
+            <label class="panel-label" for="question">2. 查询验证</label>
+            <span id="status" class="status">API 状态检查中...</span>
+          </div>
+          <textarea
+            id="question"
+            name="question"
+            rows="5"
+            autocomplete="off"
+            placeholder="输入测试查询，例如：2018年比亚迪秦防盗系统ECU端子图"
+          ></textarea>
+          <details id="recent-queries" class="recent-queries" hidden>
+            <summary id="recent-queries-summary">最近查询</summary>
+            <div class="recent-queries-head">
+              <strong>点击即可回填到查询框</strong>
+              <button type="button" id="clear-recent-queries" class="btn-outline btn-sm">清空</button>
+            </div>
+            <div id="recent-query-chips" class="query-examples"></div>
+          </details>
+          <details class="advanced-filters filter-section hidden-filters">
+            <summary>筛选条件</summary>
+            <div class="filters">
+              <label>品牌<input name="brand" placeholder="比亚迪 / BMW" /></label>
+              <label>年份<input name="year" placeholder="2018" /></label>
+              <label>车型<input name="model" placeholder="秦 / Model Y" /></label>
+              <label>发动机<input name="engine" placeholder="B48" /></label>
+              <label>系统<input name="system" placeholder="engine / electrical" /></label>
+              <label>文档类型<input name="doc_type" placeholder="repair_manual" /></label>
+              <label>故障码<input name="dtc" placeholder="P0171" /></label>
+            </div>
+          </details>
+          <div class="actions">
+            <button type="submit" id="query-button">开始检索</button>
+          </div>
+        </form>
 
         <details class="tool-section">
-          <summary>筛选建议 / 任务状态</summary>
+          <summary>状态 / 建议 / 上下文（含删除）</summary>
+          <section class="task-panel">
+            <div class="task-head">
+              <strong>资料目录</strong>
+              <button type="button" id="documents-button" class="btn-outline btn-sm">刷新</button>
+            </div>
+            <div id="documents-summary" class="task-summary">正在读取资料目录...</div>
+            <details class="advanced-filters document-library-panel" open>
+              <summary>资料归属筛选</summary>
+              <div class="filters document-library-filters">
+                <label class="wide-field">关键词检索<input id="documents-search" placeholder="例如：比亚迪 秦 L DM-i / 唐 底盘 / HAC-EPB" /></label>
+                <label>品牌<select id="documents-brand"><option value="">全部品牌</option></select></label>
+                <label>车系<select id="documents-model"><option value="">全部车系</option></select></label>
+                <label>系统<select id="documents-system"><option value="">全部系统</option></select></label>
+                <label>文档类型<select id="documents-doc-type"><option value="">全部文档类型</option></select></label>
+              </div>
+              <div class="document-library-actions">
+                <button type="button" id="documents-reset" class="btn-outline btn-sm">重置筛选</button>
+              </div>
+            </details>
+            <div class="document-library-result-head">
+              <strong>整本资料列表</strong>
+            </div>
+            <div id="documents-list" class="documents-list">正在读取资料目录...</div>
+          </section>
+
           <section class="task-panel">
             <div class="task-head">
               <strong>任务状态</strong>
@@ -147,7 +179,7 @@
       <main class="results-area">
         <div class="result-head">
           <div>
-            <h2>查询结果</h2>
+            <h2>3. 检索结果</h2>
           </div>
           <span id="result-count">等待查询</span>
         </div>
@@ -179,6 +211,6 @@
       </footer>
     </section>
 
-    <script type="module" src="./app.js?v=20260529-blue-service-ui-v2"></script>
+    <script type="module" src="./app.js?v=20260608-task-open-v24"></script>
   </body>
 </html>

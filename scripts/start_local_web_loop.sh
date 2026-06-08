@@ -20,6 +20,49 @@ fi
 
 mkdir -p "$(dirname "$WEB_LOG")" "$(dirname "$API_LOG")"
 
+find_listener_pids() {
+  local port="$1"
+  local listeners
+  listeners="$(ss -ltnp 2>/dev/null || true)"
+  printf '%s\n' "$listeners" \
+    | grep -E "[[:space:]]:$port[[:space:]]" \
+    | grep -o 'pid=[0-9]\+' \
+    | cut -d= -f2 \
+    | sort -u \
+    || true
+}
+
+is_pid_ours() {
+  local pid="$1"
+  local pattern="$2"
+  local cmdline
+  cmdline="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+  [[ -n "$cmdline" && "$cmdline" == *"$pattern"* ]]
+}
+
+fail_if_port_in_use_by_other() {
+  local port="$1"
+  local expected_pattern="$2"
+  local service_name="$3"
+  local pids
+  pids="$(find_listener_pids "$port")"
+
+  if [[ -z "$pids" ]]; then
+    return 0
+  fi
+
+  while IFS= read -r pid; do
+    [[ -z "$pid" ]] && continue
+    if ! is_pid_ours "$pid" "$expected_pattern"; then
+      echo "$service_name port $port is already in use by another process:" >&2
+      ps -fp "$pid" >&2 || true
+      echo "Choose another port, for example:" >&2
+      echo "  WEB_PORT=8010 API_PORT=8081 ./scripts/start_local_web_loop.sh" >&2
+      exit 1
+    fi
+  done <<< "$pids"
+}
+
 wait_for_http() {
   local url="$1"
   local name="$2"
@@ -45,6 +88,9 @@ echo "Stopping previous local web loop processes (if any)..."
 pkill -f "http.server $WEB_PORT" >/dev/null 2>&1 || true
 pkill -f "services/api-query/src/api_query/server.py" >/dev/null 2>&1 || true
 sleep 1
+
+fail_if_port_in_use_by_other "$WEB_PORT" "http.server $WEB_PORT" "Web"
+fail_if_port_in_use_by_other "$API_PORT" "services/api-query/src/api_query/server.py" "API"
 
 echo "Starting API on http://$API_HOST:$API_PORT ..."
 nohup "$PYTHON_BIN" "$ROOT_DIR/services/api-query/src/api_query/server.py" \
