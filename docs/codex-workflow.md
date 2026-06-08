@@ -84,6 +84,28 @@ For every implementation task:
 4. run the narrowest relevant checks first, then broaden only when risk requires it
 5. report changed files, checks run, and remaining risk
 
+When the task touches local manual opening, deletion, or document-library
+preview paths:
+
+1. verify whether the page is using raw filename lookup or the canonical cleaned
+   document chain
+2. check `source_uri`, `canonical_source_uri`, `manual_link`, and
+   `original_source_uri` together instead of assuming they are identical
+3. if the viewer says the manual is not in local cache, confirm whether the API
+   should rehydrate it from OSS into local cache before treating it as a broken
+   record
+4. run the narrow API tests that cover manual-viewer/document lookup behavior
+   before closing the task
+
+When the task touches PDF watermark handling:
+
+1. distinguish visual watermark removal from retrieval-text cleanup; they are not
+   the same problem
+2. do not assume that rebuilding a PDF from extracted text is an acceptable
+   reading artifact; verify whole-manual readability first
+3. unless the user explicitly reopens this architecture, keep visual watermark
+   removal out of system scope and treat it as offline preprocessing before upload
+
 For dependency changes:
 
 - first check existing dependency files and local helper modules

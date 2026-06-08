@@ -72,8 +72,9 @@ reports/
 ```
 
 For new AI sessions, start with `AGENTS.md`, `PROJECT_HANDOFF.md`,
-`NEXT_STEPS.md`, and `docs/project-system/README.md`. Treat those files as the
-project memory instead of relying on chat history.
+`NEXT_STEPS.md`, `docs/project-system/PROJECT_CONSTITUTION.md`, and
+`docs/project-system/README.md`. Treat those files as the project memory
+instead of relying on chat history.
 
 ## WSL Run
 

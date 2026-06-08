@@ -22,9 +22,9 @@ For a new session, read these files first and treat them as durable memory:
 
 1. `PROJECT_HANDOFF.md`
 2. `NEXT_STEPS.md`
-3. `docs/project-system/README.md`
-4. `docs/codex-workflow.md`
-5. `docs/project-system/README.md`
+3. `docs/project-system/PROJECT_CONSTITUTION.md`
+4. `docs/project-system/README.md`
+5. `docs/codex-workflow.md`
 6. Source files directly related to the current task
 
 Do not rely on chat history. If chat and files disagree, trust committed files

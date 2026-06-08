@@ -196,6 +196,11 @@ Verified as of 2026-05-18:
 
 - The local web flow is now fully usable for iterative testing on:
   `http://127.0.0.1:8000`
+- Additional verified local debug entry as of 2026-06-06:
+  - repair web frontend: `http://127.0.0.1:8010`
+  - local repair API: `http://127.0.0.1:8081`
+  - use this alternate pair when `127.0.0.1:8000` is occupied by another local
+    project on the user's machine
 - Verified browser loop:
   1. upload source file
   2. parse latest task
@@ -213,7 +218,39 @@ Verified as of 2026-05-18:
   - `GET /tasks`
   - `GET /tasks/{task_id}`
 - Historical parsed tasks without embedded metadata are backfilled from local cached
+- Local document deletion flow is now available in the query API:
+  - `POST /documents/delete`
+  - accepts `document_id`
+  - removes registry record, local parse artifacts, local per-document search files,
+     combined chunk/material indexes, and attempts OSS cleanup for raw/normalized/chunk/
+     material-mapping/parse-status objects
+- The local web task list now exposes a `删除资料` button for each task card:
+  - frontend resolves parsed task detail first
+  - delete request prefers `source_uri` to avoid the upload-registry-id vs parser-id mismatch
+  - current cache-bust build id: `20260606-document-delete-v14`
+- Important implementation note for deletion:
+  - upload registry `document_id` and parser output `document_id` are not guaranteed to
+     be identical
+  - deletion therefore expands by `source_uri` and discovered parse artifacts instead of
+     trusting only one id
   normalized documents when available.
+- Verified local pipeline change as of 2026-06-06:
+  - visual PDF watermark removal is no longer handled online inside this project
+  - the attempted in-system cleaned-PDF generation was reverted because it
+    damaged page layout and made whole-manual reading unusable
+  - current final rule:
+    - upload / storage / parse / whole-manual reading all stay on the original PDF
+      upload chain
+    - retrieval still keeps text-level watermark cleanup during extraction only
+    - if a visually cleaned PDF is required, process it offline first and then upload
+  - local document/manual open fallback was also verified:
+    - when `manual-viewer` or document-library `查看资料` cannot find the PDF in
+      local cache, the API now resolves the matching registry record and
+      downloads the canonical/manual/original OSS object back into
+      `data/web-parse-latest/manual-cache/` before serving the viewer
+    - this specifically fixes the local error:
+      `{"error":"Manual PDF not found in local cache."}`
+      when opening manuals from the deletion/document-library area
 - Metadata inference has been strengthened in `infra/aliyun/cloud_parse_worker.py`
   to better detect NEV taxonomy fields, `brand`, `year`, `model`, `system`,
   `dtc`, and improved `doc_type` heuristics.
@@ -221,6 +258,19 @@ Verified as of 2026-05-18:
   - `brand`
   - `year`
   - `model`
+- Verified local retrieval/API guardrail as of 2026-06-08:
+  - the core-entity gate for `起动型铁电池` is now active in the query API
+  - broad-only weak matches such as pages that mention generic battery terms but
+     not the requested starter-LFP battery entity are filtered out before
+     mechanic-facing evidence is returned
+  - when this gate blocks all candidate evidence, the API now returns
+     `insufficient_evidence`, emits verification issue
+     `core_entity_not_found_in_evidence`, and includes a clarification message
+     instead of showing unrelated pages
+  - retrieval traces now also record:
+    - matched `core_entities`
+    - pre/post core-entity filter candidate counts
+    - whether the core-entity gate blocked all candidates
   - `engine`
   - `system`
   - `doc_type`
@@ -249,6 +299,31 @@ Current WSL PDF runtime state verified as of 2026-05-19:
   - `data/web-parse-latest/2.0升汽油发动机-cvja-20260518200748-899e3221.pdf`
     currently extracts mostly garbled text and is not a good retrieval-quality
     acceptance sample.
+
+Verified local web-debug issue and fix as of 2026-06-06:
+
+- The upload classification panel ("资料归属声明") can appear empty even when
+  `catalog/upload-schema` is healthy if the local frontend bundle is stale or
+  the local page is pointing at the wrong API port.
+- Real root cause verified on this machine:
+  1. `apps/web-repair/app.js` local port inference was wrong for `8010`, so the
+     page did not actually call the intended `8081` API.
+  2. the local web shell/service-worker cache preserved older frontend bundles,
+     which hid the fix until cache-busting asset versions were bumped.
+  3. a prior frontend edit had also dropped `loadUploadSchema()` from the local
+     page initialization path, which prevented upload schema loading even when
+     the API was healthy.
+- Verified fix:
+  - restore `loadUploadSchema()` during frontend initialization
+  - restore local initialization calls for health polling, catalog status, and
+    task refresh
+  - correct local port inference so `8000 -> 8080` and `8010 -> 8081`
+  - bump `apps/web-repair/index.html`, `apps/web-repair/sw.js`, and
+    `apps/web-repair/app.js` cache/build versions to force a fresh bundle
+- When this symptom reappears, first verify:
+  - `http://127.0.0.1:8010/`
+  - `http://127.0.0.1:8081/catalog/upload-schema`
+  - whether the browser fetched the latest `app.js` / `sw.js` asset versions
 
 ## MVP Baseline Locked
 

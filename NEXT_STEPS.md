@@ -138,14 +138,40 @@ Current architecture focus before API hookup:
     `磷酸铁锂起动电池`, `12V电池`, `低压蓄电池`, `辅助蓄电池`,
     `高压蓄电池`, `动力电池`) and require a core-entity hit before showing
     mechanic-facing evidence.
+    Verified on 2026-06-08:
+    local API regression now blocks broad-only weak matches for
+    `起动型铁电池` and returns `insufficient_evidence` plus clarification when
+    no core-entity evidence remains. Next expand this pattern to more component
+    families and real browser benchmarks.
 14. Stop expanding non-MVP catalog breadth unless it directly improves a launch
     checklist item in `docs/acceptance/mvp-launch-checklist.md`.
 15. The next development cycles should prioritize only P0/P1 stabilization:
     - rerun browser smoke proof on the locked baseline
     - fix only reproducible launch-blocking whole-manual/open/query/upload issues
     - record any accepted failure as a benchmark or troubleshooting note
+    - for local browser debugging, remember that this machine may need
+      `8010/8081` instead of `8000/8080`; if "资料归属声明" is empty, verify
+      `catalog/upload-schema`, local API port inference, and frontend cache
+      versions before debugging catalog data itself
+    - if document deletion is extended to the frontend, keep the backend contract on
+      `POST /documents/delete` and do not regress the current full-chain local cleanup
+      behavior: registry + parse artifacts + per-document search files + combined indexes
+    - current local web already has task-card delete entry; if deletion UX is refined
+      later, preserve the `source_uri`-first delete request path because task id and
+      upload registry id are not a safe 1:1 mapping
+    - visual PDF watermark removal has been explicitly moved out of system scope:
+      handle it offline before upload, do not rebuild a cleaned reading PDF inside
+      this project unless a new verified pipeline can preserve page fidelity
+    - current PDF rule:
+      - upload / parse / viewer / manual-open use the original uploaded PDF
+      - retrieval-only text extraction may still apply watermark text cleanup
+    - if `查看资料` from the document deletion/library area reports
+      `Manual PDF not found in local cache`, first verify the local fallback path:
+      registry lookup by `source_file` -> canonical/manual/original OSS URI ->
+      download into `data/web-parse-latest/manual-cache/` -> reopen viewer
+      before assuming the document record itself is broken
 16. The `AION Y` upload/parse loop is now producing chunks for multiple scanned
-    manuals after canonical-path taxonomy backfill plus OCR fallback, and the
+   manuals after canonical-path taxonomy backfill plus OCR fallback, and the
     local acceptance run is green after sync. If parse work continues inside MVP,
     prefer progress/status UX and operator feedback before broader OCR
     architecture work.

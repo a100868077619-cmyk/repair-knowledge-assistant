@@ -9,11 +9,12 @@ state from files, not from memory.
 Read in this order:
 
 1. `AGENTS.md`
-2. `PROJECT_HANDOFF.md`
-3. `NEXT_STEPS.md`
-4. `docs/codex-workflow.md`
-5. This file
-6. Task-specific source files
+2. `docs/project-system/PROJECT_CONSTITUTION.md`
+3. `PROJECT_HANDOFF.md`
+4. `NEXT_STEPS.md`
+5. `docs/codex-workflow.md`
+6. This file
+7. Task-specific source files
 
 ## Repository Map
 
@@ -76,6 +77,13 @@ reports/
 ```
 
 ## Current Architectural Spine
+
+The constitutional summary for this repository is:
+
+- `docs/project-system/PROJECT_CONSTITUTION.md`
+
+Use it as the short rulebook when session context is thin or when multiple docs
+seem to overlap.
 
 The system should evolve around these contracts:
 
