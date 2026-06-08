@@ -67,6 +67,8 @@ Treat AI-generated code as untrusted until it is read, scoped, and tested.
 - Before adding a new dependency, verify the exact package name, official source,
   maintenance status, and typo-squatting risk. Do not install invented or
   unverified packages.
+- Do not delete repository files, remove existing code, or remove working logic
+  unless the user explicitly authorizes that deletion.
 - Implement only the requested behavior. Do not add unrelated features,
   configuration panels, broad abstractions, formatting churn, or opportunistic
   refactors.

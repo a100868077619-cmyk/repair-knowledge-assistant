@@ -68,6 +68,7 @@ than return a confident but unsupported answer.
 Treat generated code as untrusted until it is read, scoped, and tested.
 
 - do not hardcode secrets
+- do not delete repository files, remove existing code, or remove working logic unless the user explicitly authorizes that deletion
 - do not introduce broad fallback logic to hide uncertainty
 - do not add dependencies casually
 - do not concatenate user input into SQL, shell commands, or unsafe paths
