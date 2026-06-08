@@ -734,6 +734,58 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual(filtered, evidence)
 
+    def test_core_entity_filter_blocks_weak_high_voltage_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "safety.high_voltage_interlock",
+                    "entity_type": "safety_feature",
+                    "canonical_name": "高压互锁",
+                    "synonyms": ["高压互锁", "HVIL", "高压互锁回路", "互锁回路"],
+                    "broad_terms": ["高压", "互锁", "高压电器"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("高压互锁", registry)
+        evidence = [
+            {
+                "text": "高压电器系统分布与高压部件概览。",
+                "source_file": "tang-high-voltage-overview.pdf",
+                "page_start": 3,
+                "page_end": 3,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_high_voltage_interlock_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "safety.high_voltage_interlock",
+                    "entity_type": "safety_feature",
+                    "canonical_name": "高压互锁",
+                    "synonyms": ["高压互锁", "HVIL", "高压互锁回路", "互锁回路"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("高压互锁", registry)
+        evidence = [
+            {
+                "text": "电池包高压互锁回路，检查高压互锁输入输出状态。",
+                "source_file": "比亚迪-唐高压电器系统技术培训课件-2.pdf",
+                "page_start": 21,
+                "page_end": 21,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
     def test_core_entity_filter_blocks_weak_terminal_match(self) -> None:
         registry = {
             "entities": [
@@ -1123,6 +1175,88 @@ class ApiQueryTest(unittest.TestCase):
             self.assertTrue(payload["evidence"])
             self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_tang_constant_deceleration")
             self.assertIn("恒定减速度", payload["evidence"][0]["text"])
+
+    def test_query_prefers_high_voltage_interlock_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_tang_hvil",
+                    "document_id": "doc_tang_hvil",
+                    "chunk_type": "wiring",
+                    "text": "电池包高压互锁回路，检查高压互锁输入输出状态。",
+                    "source_file": "比亚迪-唐高压电器系统技术培训课件-2.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/traction_battery/doc_type/repair_manual/tang-hvil.pdf",
+                    "page_start": 21,
+                    "page_end": 21,
+                    "brand": "比亚迪",
+                    "model": "唐",
+                    "system": "traction_battery",
+                },
+                {
+                    "chunk_id": "chk_tang_high_voltage_overview",
+                    "document_id": "doc_tang_overview",
+                    "chunk_type": "system_overview",
+                    "text": "高压电器系统分布与高压部件概览。",
+                    "source_file": "比亚迪-唐高压电器系统技术培训课件-1.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/tang/system/traction_battery/doc_type/repair_manual/tang-high-voltage-overview.pdf",
+                    "page_start": 3,
+                    "page_end": 3,
+                    "brand": "比亚迪",
+                    "model": "唐",
+                    "system": "traction_battery",
+                },
+            ]
+            chunks_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks),
+                encoding="utf-8",
+            )
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "safety.high_voltage_interlock",
+                                "entity_type": "safety_feature",
+                                "canonical_name": "高压互锁",
+                                "synonyms": ["高压互锁", "HVIL", "高压互锁回路", "互锁回路"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "唐高压互锁", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["answer_mode"], "evidence_only")
+            self.assertTrue(payload["evidence"])
+            self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_tang_hvil")
+            self.assertIn("高压互锁", payload["evidence"][0]["text"])
 
     def test_suggest_filters_from_query_intent_does_not_fabricate_vehicle(self) -> None:
         suggestions = _suggest_filters_from_query_intent(

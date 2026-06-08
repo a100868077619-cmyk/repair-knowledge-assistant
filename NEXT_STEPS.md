@@ -147,6 +147,11 @@ Current architecture focus before API hookup:
     the same core-entity gate now has regression coverage for `CAN通信` and
     `ECU端子图/ECU端子表`; next focus should move to browser-visible benchmark
     proof and additional repair entities instead of widening weak synonyms.
+    Expanded again locally on 2026-06-08:
+    `高压互锁` / `HVIL` now has the same gate coverage, blocking broad-only
+    high-voltage overview matches while keeping exact `高压互锁回路` evidence.
+    Next priority remains browser-visible benchmark proof on the locked MVP
+    loop, not broader synonym expansion.
 14. Stop expanding non-MVP catalog breadth unless it directly improves a launch
     checklist item in `docs/acceptance/mvp-launch-checklist.md`.
 15. The next development cycles should prioritize only P0/P1 stabilization:

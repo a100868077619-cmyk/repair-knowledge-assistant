@@ -1,5 +1,5 @@
 {
-  "version": "2026-05-21",
+  "version": "2026-06-08",
   "entities": [
     {
       "entity_id": "component.low_voltage_starter_lfp_battery",
@@ -80,6 +80,23 @@
         "通信",
         "总线",
         "网络"
+      ]
+    },
+    {
+      "entity_id": "safety.high_voltage_interlock",
+      "entity_type": "safety_feature",
+      "canonical_name": "高压互锁",
+      "system_id": "traction_battery",
+      "synonyms": [
+        "高压互锁",
+        "HVIL",
+        "高压互锁回路",
+        "互锁回路"
+      ],
+      "broad_terms": [
+        "高压",
+        "互锁",
+        "高压电器"
       ]
     },
     {

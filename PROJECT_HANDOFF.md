@@ -218,6 +218,17 @@ Verified as of 2026-05-18:
   - `GET /tasks`
   - `GET /tasks/{task_id}`
 - Historical parsed tasks without embedded metadata are backfilled from local cached
+  registry/manual metadata when possible.
+
+Verified locally on 2026-06-08 for core-entity retrieval hardening:
+
+- The repair-entity synonym registry now also covers `高压互锁` / `HVIL`
+  in addition to the earlier `起动型铁电池`, `CAN通信`, `ECU端子图/端子表`,
+  and `恒定减速度` query families.
+- `services/api-query` regression coverage now proves the core-entity gate:
+  - blocks broad-only `高压` overview matches for `高压互锁`
+  - keeps exact `高压互锁回路` evidence pages
+  - preserves prior `CAN通信` gate behavior and retrieval trace recording
 - Local document deletion flow is now available in the query API:
   - `POST /documents/delete`
   - accepts `document_id`
