@@ -348,6 +348,25 @@
                   ]
                 },
                 {
+                  "model_id": "model.dm_d8a48d4a",
+                  "name_cn": "唐 DM",
+                  "aliases": [
+                    "唐 DM",
+                    "唐DM"
+                  ],
+                  "energy_type": "PHEV",
+                  "vehicle_class": "passenger_car",
+                  "provenance": [
+                    {
+                      "source_id": "manual_catalog_patch_2026_06_05",
+                      "source_type": "manual_patch",
+                      "source_path": "config/catalog/vehicle_catalog.cn.nev.seed.json",
+                      "confidence": 0.75,
+                      "note": "Manual patch to expose a generic Tang DM series option for local catalog/upload flows."
+                    }
+                  ]
+                },
+                {
                   "model_id": "model.dm_i_9a347736",
                   "name_cn": "唐 DM-i",
                   "aliases": [

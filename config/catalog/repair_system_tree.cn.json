@@ -438,6 +438,15 @@
       ],
       "systems": [
         {
+          "system_id": "chassis_general",
+          "name_cn": "底盘",
+          "aliases": [
+            "底盘",
+            "底盘系统"
+          ],
+          "subsystems": []
+        },
+        {
           "system_id": "brake",
           "name_cn": "制动系统",
           "aliases": [

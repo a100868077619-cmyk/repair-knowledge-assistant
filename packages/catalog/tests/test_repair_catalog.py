@@ -53,6 +53,17 @@ class RepairCatalogTest(unittest.TestCase):
             "repair_manual",
         )
 
+    def test_repair_tree_contains_general_chassis_system_option(self) -> None:
+        catalog = load_repair_catalog(self.tree_path)
+        systems = {
+            system["system_id"]: system["name_cn"]
+            for group in catalog.data["system_groups"]
+            for system in group["systems"]
+        }
+
+        self.assertIn("chassis_general", systems)
+        self.assertEqual(systems["chassis_general"], "底盘")
+
     def test_material_mapping_example_validates(self) -> None:
         mapping = json.loads(self.mapping_path.read_text(encoding="utf-8"))
 

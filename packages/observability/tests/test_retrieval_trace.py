@@ -48,6 +48,21 @@ class RetrievalTraceTest(unittest.TestCase):
                 }
             ],
             material_units=[{"material_unit_id": "material_1"}],
+            core_entities=[
+                {
+                    "entity_id": "component.low_voltage_starter_lfp_battery",
+                    "entity_type": "component",
+                    "canonical_name": "起动型铁电池",
+                    "matched_terms": ["起动型铁电池"],
+                    "system_id": "traction_battery",
+                }
+            ],
+            core_entity_gate={
+                "matched_query_entities": 1,
+                "pre_filter_candidate_count": 2,
+                "post_filter_candidate_count": 1,
+                "blocked_all_candidates": False,
+            },
             verification={"status": "verified", "confidence": 0.9},
             duration_ms=12.3456,
         )
@@ -60,6 +75,9 @@ class RetrievalTraceTest(unittest.TestCase):
         self.assertEqual(payload["question"], "2020 BMW B48 oil capacity")
         self.assertEqual(payload["retrieval"]["retrieved_count"], 1)
         self.assertEqual(payload["retrieval"]["candidate_counts"]["sparse"], 3)
+        self.assertEqual(payload["retrieval"]["core_entities"][0]["canonical_name"], "起动型铁电池")
+        self.assertEqual(payload["retrieval"]["core_entity_gate"]["pre_filter_candidate_count"], 2)
+        self.assertFalse(payload["retrieval"]["core_entity_gate"]["blocked_all_candidates"])
         self.assertEqual(payload["retrieval"]["top_chunks"][0]["chunk_id"], "chk_1")
         self.assertEqual(payload["retrieval"]["top_chunks"][0]["material_unit_id"], "material_1")
         self.assertIn("repair_intent_match", payload["retrieval"]["top_chunks"][0]["rerank_reasons"])

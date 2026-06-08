@@ -46,6 +46,23 @@
         "蓄电池",
         "混合动力"
       ]
+    },
+    {
+      "entity_id": "concept.constant_deceleration_braking",
+      "entity_type": "concept",
+      "canonical_name": "恒定减速度",
+      "system_id": "chassis_general",
+      "synonyms": [
+        "恒定减速度",
+        "减速度控制",
+        "恒定减速度制动"
+      ],
+      "broad_terms": [
+        "减速度",
+        "制动",
+        "EPB",
+        "ESP"
+      ]
     }
   ]
 }

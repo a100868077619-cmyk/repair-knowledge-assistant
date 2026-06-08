@@ -18,6 +18,8 @@ def build_query_trace(
     query_intent: dict[str, Any] | None = None,
     candidate_counts: dict[str, int] | None = None,
     material_units: list[dict[str, Any]] | None = None,
+    core_entities: list[dict[str, Any]] | None = None,
+    core_entity_gate: dict[str, Any] | None = None,
     status: str = "ok",
     error: str | None = None,
 ) -> dict[str, Any]:
@@ -33,6 +35,8 @@ def build_query_trace(
             "top_k": top_k,
             "retrieved_count": len(evidence),
             "candidate_counts": _candidate_counts(candidate_counts),
+            "core_entities": _core_entity_summaries(core_entities),
+            "core_entity_gate": _core_entity_gate_summary(core_entity_gate),
             "top_chunks": [_chunk_summary(chunk) for chunk in evidence],
         },
         "verification": verification,
@@ -83,3 +87,28 @@ def _candidate_counts(candidate_counts: dict[str, int] | None) -> dict[str, int]
         for key in counts:
             counts[key] = int(candidate_counts.get(key, 0))
     return counts
+
+
+def _core_entity_summaries(core_entities: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    summaries: list[dict[str, Any]] = []
+    for entity in core_entities or []:
+        summaries.append(
+            {
+                "entity_id": entity.get("entity_id"),
+                "entity_type": entity.get("entity_type"),
+                "canonical_name": entity.get("canonical_name"),
+                "system_id": entity.get("system_id"),
+                "matched_terms": entity.get("matched_terms", []),
+            }
+        )
+    return summaries
+
+
+def _core_entity_gate_summary(core_entity_gate: dict[str, Any] | None) -> dict[str, Any]:
+    gate = core_entity_gate or {}
+    return {
+        "matched_query_entities": int(gate.get("matched_query_entities", 0)),
+        "pre_filter_candidate_count": int(gate.get("pre_filter_candidate_count", 0)),
+        "post_filter_candidate_count": int(gate.get("post_filter_candidate_count", 0)),
+        "blocked_all_candidates": bool(gate.get("blocked_all_candidates", False)),
+    }

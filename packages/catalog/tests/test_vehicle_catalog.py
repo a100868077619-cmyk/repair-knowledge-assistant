@@ -32,6 +32,17 @@ class VehicleCatalogTest(unittest.TestCase):
         self.assertEqual(result["best"]["brand_name_cn"], "比亚迪")
         self.assertEqual(result["best"]["series_name_cn"], "秦")
 
+    def test_query_matches_generic_tang_dm_model(self) -> None:
+        catalog = load_catalog(self.catalog_path)
+
+        result = catalog.match("比亚迪唐DM 制动系统")
+
+        self.assertTrue(result["matched"])
+        self.assertEqual(result["best_level"], "model")
+        self.assertEqual(result["best"]["brand_name_cn"], "比亚迪")
+        self.assertEqual(result["best"]["series_name_cn"], "唐")
+        self.assertEqual(result["best"]["model_name_cn"], "唐 DM")
+
     def test_brand_alias_conflicts_are_rejected(self) -> None:
         bad_catalog = json.loads(self.catalog_path.read_text(encoding="utf-8"))
         bad_catalog["groups"][0]["brands"].append(
