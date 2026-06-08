@@ -271,6 +271,11 @@ Verified as of 2026-05-18:
     - matched `core_entities`
     - pre/post core-entity filter candidate counts
     - whether the core-entity gate blocked all candidates
+  - the same guardrail pattern is now locally covered for:
+    - `CAN通信`
+    - `ECU端子图` / `ECU端子表`
+  - `CAN线` was intentionally rejected as a core synonym because it was too broad
+    and matched generic line-harness pages
   - `engine`
   - `system`
   - `doc_type`
