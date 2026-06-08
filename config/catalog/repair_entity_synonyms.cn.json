@@ -63,6 +63,45 @@
         "EPB",
         "ESP"
       ]
+    },
+    {
+      "entity_id": "communication.can_bus",
+      "entity_type": "communication_bus",
+      "canonical_name": "CAN通信",
+      "system_id": "anti_theft",
+      "synonyms": [
+        "CAN通信",
+        "CAN总线",
+        "通信总线",
+        "CAN网络"
+      ],
+      "broad_terms": [
+        "CAN",
+        "通信",
+        "总线",
+        "网络"
+      ]
+    },
+    {
+      "entity_id": "reference.ecu_terminal_diagram",
+      "entity_type": "reference",
+      "canonical_name": "ECU端子图",
+      "system_id": "anti_theft",
+      "synonyms": [
+        "ECU端子图",
+        "ECU端子表",
+        "ECU端子",
+        "端子图",
+        "端子表",
+        "针脚图",
+        "针脚定义"
+      ],
+      "broad_terms": [
+        "ECU",
+        "端子",
+        "针脚",
+        "插头"
+      ]
     }
   ]
 }

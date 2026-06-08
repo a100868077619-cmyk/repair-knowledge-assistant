@@ -689,7 +689,7 @@ class ApiQueryTest(unittest.TestCase):
                     "entity_id": "communication.can_bus",
                     "entity_type": "communication_bus",
                     "canonical_name": "CAN通信",
-                    "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN线"],
+                    "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN网络"],
                     "broad_terms": ["CAN", "通信", "总线"],
                 }
             ]
@@ -716,7 +716,7 @@ class ApiQueryTest(unittest.TestCase):
                     "entity_id": "communication.can_bus",
                     "entity_type": "communication_bus",
                     "canonical_name": "CAN通信",
-                    "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN线"],
+                    "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN网络"],
                 }
             ]
         }
@@ -905,7 +905,7 @@ class ApiQueryTest(unittest.TestCase):
                                 "entity_id": "communication.can_bus",
                                 "entity_type": "communication_bus",
                                 "canonical_name": "CAN通信",
-                                "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN线"],
+                                "synonyms": ["CAN通信", "CAN总线", "通信总线", "CAN网络"],
                             }
                         ]
                     },
