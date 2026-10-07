@@ -133,6 +133,25 @@ class RetrievalResult:
 class LocalRetriever:
     def __init__(self, chunks: list[dict[str, Any]]) -> None:
         self.chunks = chunks
+        # Per-chunk searchable text and tokenizations are query-invariant;
+        # caching them removes two full-text tokenization passes per chunk
+        # per query. The cache is invalidated when the chunks list is
+        # replaced (e.g. registry enrichment in the query service).
+        # token index entries: (text, tokens, terms, compact_text, normalized_text)
+        self._token_index: list[tuple[str, set[str], list[str], str, str]] | None = None
+        self._token_index_owner: list[dict[str, Any]] | None = None
+
+    def _ensure_token_index(self) -> list[tuple[str, set[str], list[str], str, str]]:
+        if self._token_index is not None and self._token_index_owner is self.chunks:
+            return self._token_index
+        index: list[tuple[str, set[str], list[str], str, str]] = []
+        for chunk in self.chunks:
+            text = _searchable_text(chunk)
+            terms = _tokenize_in_order(text)
+            index.append((text, set(terms), terms, _compact_match_text(text), " ".join(terms)))
+        self._token_index = index
+        self._token_index_owner = self.chunks
+        return index
 
     @classmethod
     def from_jsonl(cls, path: str | Path) -> "LocalRetriever":
@@ -151,13 +170,15 @@ class LocalRetriever:
     ) -> list[RetrievalResult]:
         query_tokens = _tokenize(query)
         query_terms = _tokenize_in_order(query)
-        filtered_chunks = [
-            chunk for chunk in self.chunks if _matches_filters(chunk, filters or {})
-        ]
-
+        query_normalized = " ".join(query_terms)
+        token_index = self._ensure_token_index()
         results = [
-            self._score_chunk(chunk, query, query_tokens, query_terms)
-            for chunk in filtered_chunks
+            self._score_chunk(
+                chunk, query, query_tokens, query_terms,
+                text, text_tokens, text_terms, compact_text, normalized_text, query_normalized,
+            )
+            for chunk, (text, text_tokens, text_terms, compact_text, normalized_text) in zip(self.chunks, token_index)
+            if _matches_filters(chunk, filters or {})
         ]
         useful_results = [result for result in results if result.score > 0]
         return sorted(useful_results, key=lambda item: item.score, reverse=True)[:top_k]
@@ -168,14 +189,29 @@ class LocalRetriever:
         query: str,
         query_tokens: set[str],
         query_terms: list[str],
+        cached_text: str | None = None,
+        cached_text_tokens: set[str] | None = None,
+        cached_text_terms: list[str] | None = None,
+        cached_compact_text: str | None = None,
+        cached_normalized_text: str | None = None,
+        cached_query_normalized: str | None = None,
     ) -> RetrievalResult:
-        text = _searchable_text(chunk)
-        text_tokens = _tokenize(text)
-        text_terms = _tokenize_in_order(text)
+        text = cached_text if cached_text is not None else _searchable_text(chunk)
+        text_tokens = cached_text_tokens if cached_text_tokens is not None else _tokenize(text)
+        text_terms = cached_text_terms if cached_text_terms is not None else _tokenize_in_order(text)
+        compact_text = cached_compact_text if cached_compact_text is not None else _compact_match_text(text)
+        normalized_text = cached_normalized_text if cached_normalized_text is not None else " ".join(text_terms)
+        query_normalized = cached_query_normalized if cached_query_normalized is not None else " ".join(_tokenize_in_order(query))
         matched_terms = sorted(query_tokens & text_tokens)
 
         lexical_score = _lexical_recall_score(query_tokens, text_tokens, query_terms, text_terms)
-        rerank_score = _rerank_score(query, chunk, text, query_tokens, query_terms, text_tokens)
+        rerank_score = _rerank_score(
+            query, chunk, text, query_tokens, query_terms, text_tokens,
+            query_normalized=query_normalized,
+            text_terms=text_terms,
+            compact_text=compact_text,
+            normalized_text=normalized_text,
+        )
         intent_bonus = _intent_bonus(query, chunk.get("chunk_type", ""))
         exact_bonus = _exact_value_bonus(query, text)
         score = round(lexical_score + rerank_score + intent_bonus + exact_bonus, 4)
@@ -320,6 +356,11 @@ def _tokenize(text: str) -> set[str]:
     return set(_tokenize_in_order(text))
 
 
+_CJK_LONG_TOKEN_PATTERN = re.compile(r"[\u4e00-\u9fff]{4,}")
+_YEAR_PATTERN = re.compile(r"(19\d{2}|20\d{2}|21\d{2})年?")
+_COMPACT_MATCH_PATTERN = re.compile(r"[^a-z0-9\u4e00-\u9fff]+")
+
+
 def _tokenize_in_order(text: str) -> list[str]:
     tokens = [token.lower() for token in TOKEN_PATTERN.findall(text)]
     tokens.extend(_chinese_subterms(tokens))
@@ -327,7 +368,7 @@ def _tokenize_in_order(text: str) -> list[str]:
     for term in DOMAIN_TERMS:
         if term.lower() in lowered:
             tokens.append(term.lower())
-    for year in re.findall(r"(19\d{2}|20\d{2}|21\d{2})年?", text):
+    for year in _YEAR_PATTERN.findall(text):
         tokens.append(year.lower())
     return tokens
 
@@ -335,7 +376,7 @@ def _tokenize_in_order(text: str) -> list[str]:
 def _chinese_subterms(tokens: list[str]) -> list[str]:
     subterms: list[str] = []
     for token in tokens:
-        if not re.fullmatch(r"[\u4e00-\u9fff]{4,}", token):
+        if not _CJK_LONG_TOKEN_PATTERN.fullmatch(token):
             continue
         for size in (2, 3, 4):
             for index in range(0, len(token) - size + 1):
@@ -381,20 +422,24 @@ def _rerank_score(
     query_tokens: set[str],
     query_terms: list[str],
     text_tokens: set[str],
+    query_normalized: str | None = None,
+    text_terms: list[str] | None = None,
+    compact_text: str | None = None,
+    normalized_text: str | None = None,
 ) -> float:
     return round(
         _metadata_query_affinity(query, chunk)
         + _keyword_field_bonus(query_tokens, chunk)
         + _detected_value_bonus(query, chunk)
         + _identifier_family_bonus(query, chunk)
-        + _whole_query_substring_bonus(query, text)
+        + _whole_query_substring_bonus(query, text, query_normalized=query_normalized, normalized_text=normalized_text)
         + _compact_chunk_bonus(query_terms, text_tokens)
         + _content_unit_bonus(query_tokens, chunk)
         + _repair_phrase_bonus(query_tokens, text_tokens)
         + _body_phrase_bonus(query_tokens, chunk)
         + _system_entry_page_bonus(query_tokens, chunk)
         + _flow_fragment_penalty(query_tokens, chunk)
-        + _local_phrase_similarity_bonus(query, chunk, text)
+        + _local_phrase_similarity_bonus(query, chunk, text, compact_text=compact_text)
         + _sparse_text_penalty(chunk),
         4,
     )
@@ -535,9 +580,10 @@ def _is_system_level_query(query_tokens: set[str]) -> bool:
     return bool(query_tokens & system_terms) and not bool(query_tokens & action_terms) and not bool(query_tokens & specific_terms)
 
 
-def _local_phrase_similarity_bonus(query: str, chunk: dict[str, Any], text: str) -> float:
+def _local_phrase_similarity_bonus(query: str, chunk: dict[str, Any], text: str, compact_text: str | None = None) -> float:
     compact_query = _compact_match_text(query)
-    compact_text = _compact_match_text(text)
+    if compact_text is None:
+        compact_text = _compact_match_text(text)
     if not compact_query or not compact_text:
         return 0.0
 
@@ -574,7 +620,7 @@ def _query_similarity_phrases(query: str) -> list[str]:
 
 
 def _compact_match_text(value: str) -> str:
-    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(value or "").casefold())
+    return _COMPACT_MATCH_PATTERN.sub("", str(value or "").casefold())
 
 
 def _sparse_text_penalty(chunk: dict[str, Any]) -> float:
@@ -676,13 +722,13 @@ def _query_matches_detected_value(query: str, value: str) -> bool:
     return normalized_value in normalized_query
 
 
-def _whole_query_substring_bonus(query: str, text: str) -> float:
+def _whole_query_substring_bonus(query: str, text: str, *, query_normalized: str | None = None, normalized_text: str | None = None) -> float:
     compact_query = re.sub(r"[^A-Za-z0-9]+", "", str(query or ""))
     if compact_query and compact_query == str(query or "").strip() and len(compact_query) < 5:
         return 0.0
-    normalized_query = " ".join(_tokenize_in_order(query))
-    normalized_text = " ".join(_tokenize_in_order(text))
-    if normalized_query and normalized_query in normalized_text:
+    normalized_query = query_normalized if query_normalized is not None else " ".join(_tokenize_in_order(query))
+    normalized_target = normalized_text if normalized_text is not None else " ".join(_tokenize_in_order(text))
+    if normalized_query and normalized_query in normalized_target:
         return 1.25
     return 0.0
 

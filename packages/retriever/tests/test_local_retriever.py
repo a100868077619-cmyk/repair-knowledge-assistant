@@ -39,6 +39,28 @@ class LocalRetrieverTest(unittest.TestCase):
 
         self.assertEqual(results, [])
 
+    def test_token_index_cache_keeps_results_identical(self) -> None:
+        retriever = LocalRetriever.from_jsonl(CHUNKS_PATH)
+
+        first = retriever.search("2020 BMW B48 oil capacity", top_k=5)
+        second = retriever.search("2020 BMW B48 oil capacity", top_k=5)
+
+        self.assertEqual(
+            [(result.chunk["chunk_id"], result.score) for result in first],
+            [(result.chunk["chunk_id"], result.score) for result in second],
+        )
+
+    def test_token_index_rebuilds_when_chunks_list_is_replaced(self) -> None:
+        retriever = LocalRetriever.from_jsonl(CHUNKS_PATH)
+        retriever.search("oil capacity", top_k=3)
+        # registry enrichment in the query service reassigns the list
+        retriever.chunks = [dict(chunk) for chunk in retriever.chunks]
+
+        rebuilt = retriever.search("2020 BMW B48 oil capacity", top_k=3)
+
+        self.assertGreaterEqual(len(rebuilt), 1)
+        self.assertIn("5.25 L", rebuilt[0].chunk["text"])
+
     def test_year_range_filter_matches_applicable_chunk(self) -> None:
         chunks = [
             {
