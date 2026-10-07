@@ -472,7 +472,12 @@ async function loadVehicleCatalogStatus() {
       throw new Error(data.error || "读取车型目录失败。");
     }
     const counts = data.counts || {};
-    const scopeLabel = data.scope === "all_fuel_types" ? "CN 全品牌目录" : "CN 新能源目录";
+    const isFullScope = data.scope === "all_fuel_types";
+    const scopeLabel = isFullScope ? "CN 全品牌目录" : "CN 新能源目录";
+    const catalogTitleEl = document.querySelector("#vehicle-catalog-title");
+    if (catalogTitleEl) {
+      catalogTitleEl.textContent = isFullScope ? "车型目录（全品牌）" : "新能源车型目录";
+    }
     const vehicleSource = sourceData && sourceData.vehicle_catalog ? sourceData.vehicle_catalog.source : "unknown";
     const repairSource = sourceData && sourceData.repair_catalog ? sourceData.repair_catalog.source : "unknown";
     vehicleCatalogStatusEl.textContent = `${scopeLabel}：${counts.brands || 0} 个品牌，${counts.series || 0} 个车系，${counts.models || 0} 个车型。来源：vehicle=${vehicleSource} / repair=${repairSource}`;
