@@ -171,9 +171,11 @@ def create_handler(chunks_path: Path):
                 return
 
             if parsed.path == "/raw-docs/open":
-                open_key = (parse_qs(parsed.query).get("key") or [""])[0]
+                open_query = parse_qs(parsed.query)
+                open_key = (open_query.get("key") or [""])[0]
+                open_base = _validate_asset_base((open_query.get("base") or [""])[0])
                 try:
-                    self._serve_raw_doc(open_key)
+                    self._serve_raw_doc(open_key, open_base)
                 except LookupError:
                     self._send_json(
                         HTTPStatus.NOT_FOUND,
@@ -185,6 +187,21 @@ def create_handler(chunks_path: Path):
                     self._send_json(
                         HTTPStatus.INTERNAL_SERVER_ERROR,
                         {"error": f"Open raw doc failed: {exc}"},
+                    )
+                return
+
+            if parsed.path == "/raw-docs/asset":
+                asset_query = parse_qs(parsed.query)
+                asset_key = (asset_query.get("key") or [""])[0]
+                asset_src = (asset_query.get("src") or [""])[0]
+                try:
+                    self._serve_raw_doc_asset(asset_key, asset_src)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Serve asset failed: {exc}"},
                     )
                 return
 
@@ -816,13 +833,13 @@ def create_handler(chunks_path: Path):
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Range")
             self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length")
 
-        def _serve_raw_doc(self, oss_key: str) -> None:
+        def _serve_raw_doc(self, oss_key: str, base: str = "") -> None:
             """Serve one stored original from OSS (cached locally, unmodified).
 
             文档直查 criterion (2026-10-07): direct document lookup over the
             catalog-tree-stored originals - no parsing, no chunking. The local
-            cache keeps original bytes; the HTML <base> injection happens at
-            serve time only so relative assets resolve against the source site.
+            cache keeps original bytes; HTML rewrites happen at serve time only
+            (per-brand <base>, images routed through our asset endpoint).
             """
             key = _validate_raw_doc_key(oss_key)
             suffix = Path(key).suffix.lower()
@@ -845,7 +862,57 @@ def create_handler(chunks_path: Path):
             body = cache_path.read_bytes()
             content_type = "application/pdf" if suffix == ".pdf" else "text/html; charset=utf-8"
             if suffix == ".html":
-                body = _inject_base_href(body)
+                body = _rewrite_raw_doc_html(body, key, base)
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _serve_raw_doc_asset(self, oss_key: str, src: str) -> None:
+            """Serve an in-document image: local cache -> our OSS _assets ->
+            honest placeholder (assets are harvested alongside docs once the
+            vendor account recovers; until then no broken-image icons)."""
+            key = _validate_raw_doc_key(oss_key)
+            rel = _resolve_asset_path(src, key.split("/")[2] if len(key.split("/")) > 2 else "")
+            suffix = Path(rel).suffix.lower()
+            if suffix not in {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}:
+                raise ValueError("unsupported asset type")
+            cache_path = (
+                RAW_DOCS_CACHE_DIR / "assets"
+                / f"{hashlib.sha1((key + '|' + rel).encode('utf-8')).hexdigest()}{suffix}"
+            )
+            body = None
+            if cache_path.exists():
+                body = cache_path.read_bytes()
+            else:
+                doc_type_index = key.find("/doc_type/")
+                if doc_type_index > 0:
+                    assets_key = key[:doc_type_index + len("/doc_type/")] + (
+                        key[doc_type_index + len("/doc_type/"):].split("/", 1)[0]
+                    ) + "/_assets/" + rel
+                    RAW_DOCS_CACHE_DIR.joinpath("assets").mkdir(parents=True, exist_ok=True)
+                    completed = subprocess.run(
+                        [
+                            _aliyun_cli_path(), "oss", "cp",
+                            f"oss://{os.environ.get('OSS_BUCKET', 'repair-knowledge-dev')}/{assets_key}",
+                            str(cache_path),
+                            "--region", os.environ.get("ALIYUN_REGION", "cn-beijing"),
+                        ],
+                        check=False, capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=60,
+                    )
+                    if completed.returncode == 0 and cache_path.exists():
+                        body = cache_path.read_bytes()
+            content_type = "image/svg+xml"
+            if body is None:
+                body = _RAW_DOC_PLACEHOLDER_SVG
+            else:
+                content_type = {
+                    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                    ".gif": "image/gif", ".svg": "image/svg+xml", ".webp": "image/webp",
+                }[suffix]
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
@@ -2138,6 +2205,108 @@ def _raw_doc_search(query: str, rows: list[dict[str, Any]] | None = None) -> dic
     }
 
 
+RAW_DOC_SOURCE_BASE_BY_BRAND = {
+    # harvested manuals reference assets relatively (../graphics/...);
+    # the source directory is per-brand on the vendor site
+    "aion": "https://www.aimcbd.cn/CarHtml/AION/html/",
+}
+_RAW_DOC_PLACEHOLDER_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120">'
+    b'<rect width="100%" height="100%" fill="#f0f3f7"/>'
+    b'<text x="50%" y="46%" font-family="sans-serif" font-size="15" fill="#54565a" text-anchor="middle">'
+    b"\xe5\x9b\xbe\xe7\x89\x87\xe8\xb5\x84\xe4\xba\xa7\xe6\x9c\xaa\xe6\x94\xb6\xe5\xbd\x95"
+    b"</text>"
+    b'<text x="50%" y="62%" font-family="sans-serif" font-size="12" fill="#98a3b0" text-anchor="middle">'
+    b"\xe8\xb4\xa6\xe5\x8f\xb7\xe6\x81\xa2\xe5\xa4\x8d\xe5\x90\x8e\xe8\xa1\xa5\xe9\x87\x87\xe5\x90\x8e\xe8\x87\xaa\xe5\x8a\xa8\xe6\x98\xbe\xe7\xa4\xba"
+    b"</text></svg>"
+)
+
+
+def _raw_doc_source_base(oss_key: str) -> str:
+    parts = oss_key.split("/")
+    if len(parts) >= 2 and parts[1] == "brand" and len(parts) >= 3:
+        return RAW_DOC_SOURCE_BASE_BY_BRAND.get(parts[2], "https://www.aimcbd.cn/")
+    return "https://www.aimcbd.cn/"
+
+
+def _validate_asset_base(base: str) -> str:
+    text = str(base or "").strip()
+    if not text:
+        return ""
+    if not text.startswith("/") or text.startswith("//") or len(text) > 64:
+        raise ValueError("invalid base")
+    if any(ch in text for ch in ":?#&="):
+        raise ValueError("invalid base")
+    return text.rstrip("/")
+
+
+_ASSET_BRAND_DIRS = {"aion": "AION"}
+
+
+def _resolve_asset_path(src: str, brand: str) -> str:
+    """Resolve a doc-relative asset ref against the vendor doc directory
+    (/CarHtml/<Brand>/html/) and return the brand-relative asset key
+    ('../graphics/x.jpg' -> 'graphics/x.jpg')."""
+    text = str(src or "").replace("\\", "/")
+    if not text or text.startswith(("/", "http://", "https://", "data:")):
+        raise ValueError("invalid asset path")
+    brand_dir = _ASSET_BRAND_DIRS.get(brand, str(brand or "x").title() or "X")
+    root = ["CarHtml", brand_dir]
+    parts = [*root, "html"]
+    for segment in text.split("/"):
+        if not segment or segment == ".":
+            continue
+        if segment == "..":
+            if len(parts) <= len(root):
+                raise ValueError("asset escapes document root")
+            parts.pop()
+            continue
+        if segment == "...":
+            raise ValueError("invalid asset segment")
+        parts.append(segment)
+    resolved = "/".join(parts)
+    prefix = "/".join(root) + "/"
+    if not resolved.startswith(prefix):
+        raise ValueError("asset escapes brand root")
+    return resolved[len(prefix):]
+
+
+def _asset_endpoint_url(oss_key: str, src: str, base: str) -> str:
+    return (
+        f"{base}/raw-docs/asset?key={quote(oss_key)}"
+        f"&src={quote(str(src), safe='')}"
+    )
+
+
+def _rewrite_raw_doc_html(body: bytes, oss_key: str, base: str = "") -> bytes:
+    """Serve-time rewrites for harvested HTML: correct <base> per brand and
+    route in-document relative images through our asset endpoint (cache ->
+    our OSS -> placeholder), so pages no longer depend on vendor availability."""
+    text = body.decode("utf-8", "replace")
+
+    source_base = _raw_doc_source_base(oss_key)
+    base_tag = f'<base href="{source_base}" />'
+    if "<base " not in text[:4096]:
+        marker = "<head>"
+        index = text.find(marker)
+        if index >= 0:
+            text = text[: index + len(marker)] + base_tag + text[index + len(marker):]
+
+    def replace_img(match: "re.Match[str]") -> str:
+        src = match.group(2)
+        if src.startswith(("http://", "https://", "data:", "#")):
+            return match.group(0)
+        brand = oss_key.split("/")[2] if len(oss_key.split("/")) > 2 else ""
+        try:
+            _resolve_asset_path(src, brand)
+        except ValueError:
+            return match.group(0)
+        return f'{match.group(1)}{_asset_endpoint_url(oss_key, src, base)}"'
+
+    text = re.sub(r'(<img[^>]*?src=")([^"]+)"', replace_img, text)
+    return text.encode("utf-8")
+
+
 def _validate_raw_doc_key(oss_key: str) -> str:
     key = str(oss_key or "").strip()
     if not key.startswith("raw/brand/"):
@@ -2149,18 +2318,6 @@ def _validate_raw_doc_key(oss_key: str) -> str:
     if len(key) > 512:
         raise ValueError("key too long")
     return key
-
-
-def _inject_base_href(body: bytes) -> bytes:
-    """Point relative assets at the source site; keep original bytes cached."""
-    head = b"<base href=\"https://www.aimcbd.cn/\" />"
-    if b"<base " in body[:4096]:
-        return body
-    marker = b"<head>"
-    index = body.find(marker)
-    if index < 0:
-        return body
-    return body[: index + len(marker)] + head + body[index + len(marker):]
 
 
 def _vehicle_catalog_summary() -> dict[str, Any]:

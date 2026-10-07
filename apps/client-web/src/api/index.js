@@ -37,6 +37,12 @@ export function apiUrl(path) {
   return `${resolveBase()}${path}`;
 }
 
+/** API base prefix ("/api" in dev, "" or "/kb/api" in prod), for rewrites
+ * inside API-served documents (e.g. harvested-HTML image routing). */
+export function apiBase() {
+  return resolveBase();
+}
+
 export function getCatalogTree() {
   return request("/catalog/tree");
 }

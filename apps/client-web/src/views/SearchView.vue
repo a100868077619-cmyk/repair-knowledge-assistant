@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { apiUrl, matchVehicle, rawDocSearch, runQuery } from "../api";
+import { apiBase, apiUrl, matchVehicle, rawDocSearch, runQuery } from "../api";
 import { addRecentQuery, saveSearchContext } from "../store";
 
 const route = useRoute();
@@ -52,7 +52,11 @@ async function search() {
 }
 
 function openRawDoc(ossKey) {
-  window.open(apiUrl(`/raw-docs/open?key=${encodeURIComponent(ossKey)}`), "_blank", "noopener");
+  window.open(
+    apiUrl(`/raw-docs/open?key=${encodeURIComponent(ossKey)}&base=${encodeURIComponent(apiBase())}`),
+    "_blank",
+    "noopener",
+  );
 }
 
 function switchMode(next) {

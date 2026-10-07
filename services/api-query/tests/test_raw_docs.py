@@ -10,9 +10,12 @@ sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
 
 from api_query.app import (  # noqa: E402
-    _inject_base_href,
-    _raw_doc_search,
+    _raw_doc_source_base,
+    _resolve_asset_path,
+    _rewrite_raw_doc_html,
+    _validate_asset_base,
     _validate_raw_doc_key,
+    _raw_doc_search,
 )
 
 FIXTURE_ROWS = [
@@ -94,19 +97,66 @@ class RawDocKeyValidationTest(unittest.TestCase):
 
 
 class BaseHrefInjectionTest(unittest.TestCase):
-    def test_injects_after_head_when_missing(self) -> None:
+    DOC_KEY = (
+        "raw/brand/aion/series/aion-y/year/2021/system/whole-vehicle/"
+        "doc_type/repair_manual/保养操作/维护保养/制动液.html"
+    )
+
+    def test_injects_brand_aware_base(self) -> None:
         body = b"<html><head><title>x</title></head></html>"
-        out = _inject_base_href(body)
-        self.assertIn(b'<base href="https://www.aimcbd.cn/" />', out)
+        out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="/api")
+        self.assertIn(b'<base href="https://www.aimcbd.cn/CarHtml/AION/html/" />', out)
         self.assertIn(b"<title>x</title>", out)
+
+    def test_rewrites_relative_images_to_asset_endpoint(self) -> None:
+        body = (
+            b'<html><head></head><body>'
+            b'<img src="../graphics/gentext/G_note.png">'
+            b'<img src="https://cos.aimcbd.cn/assets/logo.png">'
+            b"</body></html>"
+        )
+        out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="/api")
+        text = out.decode("utf-8")
+        self.assertIn("/api/raw-docs/asset?key=", text)
+        self.assertIn("src=..%2Fgraphics%2Fgentext%2FG_note.png", text)
+        # absolute urls stay untouched
+        self.assertIn('src="https://cos.aimcbd.cn/assets/logo.png"', text)
 
     def test_keeps_existing_base(self) -> None:
         body = b"<html><head><base href='https://x/' /></head></html>"
-        self.assertEqual(_inject_base_href(body), body)
+        out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="")
+        self.assertNotIn("aimcbd.cn/CarHtml", out.decode("utf-8"))
 
-    def test_no_head_returns_unchanged(self) -> None:
-        body = b"<html><body>plain</body></html>"
-        self.assertEqual(_inject_base_href(body), body)
+
+class AssetPathTest(unittest.TestCase):
+    def test_resolves_relative_segments_against_vendor_doc_dir(self) -> None:
+        self.assertEqual(_resolve_asset_path("../graphics/a.jpg", "aion"), "graphics/a.jpg")
+        self.assertEqual(_resolve_asset_path("graphics/a.jpg", "aion"), "html/graphics/a.jpg")
+        self.assertEqual(_resolve_asset_path("./a/./b.png", "aion"), "html/a/b.png")
+        self.assertEqual(_resolve_asset_path("a/../b.png", "aion"), "html/b.png")
+
+    def test_rejects_escape_and_absolute(self) -> None:
+        for bad in ("../../../../../etc/passwd", "/abs.png", "http://x/y.png", "", "..."):
+            with self.assertRaises(ValueError, msg=bad):
+                _resolve_asset_path(bad, "aion")
+
+    def test_source_base_by_brand(self) -> None:
+        self.assertEqual(
+            _raw_doc_source_base("raw/brand/aion/series/x/doc_type/repair_manual/a.html"),
+            "https://www.aimcbd.cn/CarHtml/AION/html/",
+        )
+        self.assertEqual(
+            _raw_doc_source_base("raw/brand/byd/doc_type/repair_manual/a.html"),
+            "https://www.aimcbd.cn/",
+        )
+
+    def test_validate_asset_base(self) -> None:
+        self.assertEqual(_validate_asset_base("/api"), "/api")
+        self.assertEqual(_validate_asset_base(""), "")
+        self.assertEqual(_validate_asset_base("/kb/api/"), "/kb/api")
+        for bad in ("http://evil", "//x", "javascript:1", "/a?b"):
+            with self.assertRaises(ValueError, msg=bad):
+                _validate_asset_base(bad)
 
 
 if __name__ == "__main__":
