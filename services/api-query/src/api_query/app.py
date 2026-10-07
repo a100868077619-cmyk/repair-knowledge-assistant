@@ -128,6 +128,32 @@ def create_handler(chunks_path: Path):
                     )
                 return
 
+            if parsed.path == "/catalog/tree":
+                try:
+                    self._send_json(HTTPStatus.OK, _catalog_tree_brands())
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load catalog tree failed: {exc}"},
+                    )
+                return
+
+            if parsed.path.startswith("/catalog/tree/"):
+                tree_brand_id = parsed.path[len("/catalog/tree/"):].strip("/")
+                try:
+                    self._send_json(HTTPStatus.OK, _catalog_tree_brand(tree_brand_id))
+                except LookupError:
+                    self._send_json(
+                        HTTPStatus.NOT_FOUND,
+                        {"error": f"brand not found: {tree_brand_id}"},
+                    )
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load brand tree failed: {exc}"},
+                    )
+                return
+
             if parsed.path == "/catalog/source-status":
                 try:
                     self._send_json(HTTPStatus.OK, _catalog_source_status())
@@ -1725,6 +1751,106 @@ def _relaxed_filters_for_empty_results(
     if vehicle.get("matched") and relaxed.get("brand"):
         return {"brand": relaxed["brand"]}
     return {}
+
+
+OWNERSHIP_ORDER = {
+    "domestic_passenger": 0,
+    "joint_venture": 1,
+    "import": 2,
+    "commercial": 3,
+}
+OWNERSHIP_LABELS = {
+    "domestic_passenger": "国产品牌",
+    "joint_venture": "合资品牌",
+    "import": "进口品牌",
+    "commercial": "商用车品牌",
+}
+
+
+def _catalog_tree_brands() -> dict[str, Any]:
+    """Brand layer of the browse tree for the mechanic client."""
+    catalog = _load_vehicle_catalog()
+    brands: list[dict[str, Any]] = []
+    for group in catalog.data.get("groups", []):
+        ownership = str(group.get("ownership") or "")
+        for brand in group.get("brands", []):
+            brands.append(
+                {
+                    "brand_id": brand["brand_id"],
+                    "name_cn": brand["name_cn"],
+                    "name_en": str(brand.get("name_en") or ""),
+                    "initial": str(brand.get("initial") or ""),
+                    "ownership": ownership,
+                    "group_name": group["name_cn"],
+                    "drill_config": list(brand.get("drill_config") or []),
+                    "series_count": len(brand.get("series", [])),
+                }
+            )
+    brands.sort(
+        key=lambda item: (
+            OWNERSHIP_ORDER.get(item["ownership"], 9),
+            item["initial"],
+            item["name_cn"],
+        )
+    )
+    return {
+        "market": catalog.data.get("market"),
+        "scope": catalog.data.get("scope"),
+        "ownership_labels": OWNERSHIP_LABELS,
+        "brands": brands,
+    }
+
+
+def _catalog_tree_brand(brand_id: str) -> dict[str, Any]:
+    """Series + model layer of the browse tree for one brand."""
+    catalog = _load_vehicle_catalog()
+    for group in catalog.data.get("groups", []):
+        for brand in group.get("brands", []):
+            if brand["brand_id"] != brand_id:
+                continue
+            series_list: list[dict[str, Any]] = []
+            for series in brand.get("series", []):
+                variants = series.get("variants") or {}
+                years = [str(year) for year in (variants.get("years") or [])]
+                series_list.append(
+                    {
+                        "series_id": series["series_id"],
+                        "name_cn": series["name_cn"],
+                        "aliases": series.get("aliases", []),
+                        "years": years,
+                        "year_range": [years[0], years[-1]] if years else [],
+                        "fuel_types": variants.get("fuel_types") or [],
+                        "engines": variants.get("engines") or [],
+                        "chassis_codes": variants.get("chassis_codes") or [],
+                        "factories": variants.get("factories") or [],
+                        "driving_modes": variants.get("driving_modes") or [],
+                        "variant_count": int(variants.get("variant_count") or 0),
+                        "models": [
+                            {
+                                "model_id": model.get("model_id"),
+                                "name_cn": model.get("name_cn"),
+                                "energy_type": model.get("energy_type"),
+                                "vehicle_class": model.get("vehicle_class"),
+                            }
+                            for model in series.get("models", [])
+                        ],
+                    }
+                )
+            series_list.sort(key=lambda item: item["name_cn"])
+            return {
+                "brand": {
+                    "brand_id": brand["brand_id"],
+                    "name_cn": brand["name_cn"],
+                    "name_en": str(brand.get("name_en") or ""),
+                    "initial": str(brand.get("initial") or ""),
+                    "ownership": str(group.get("ownership") or ""),
+                    "group_name": group["name_cn"],
+                    "drill_config": list(brand.get("drill_config") or []),
+                    "series_count": len(series_list),
+                },
+                "series": series_list,
+            }
+    raise LookupError(brand_id)
 
 
 def _vehicle_catalog_summary() -> dict[str, Any]:
