@@ -16,6 +16,14 @@ function submitSearch() {
     router.push({ name: "search", query: { q } });
   }
 }
+
+function focusSearch() {
+  window.scrollTo({ top: 0 });
+  const input = document.querySelector(".search input");
+  if (input) {
+    input.focus();
+  }
+}
 </script>
 
 <template>
@@ -52,6 +60,15 @@ function submitSearch() {
   <main class="page-wrap">
     <router-view />
   </main>
+
+  <nav class="bottom-nav" aria-label="主导航">
+    <router-link to="/"><span class="ico">⌂</span>首页</router-link>
+    <router-link to="/brands"><span class="ico">☰</span>品牌库</router-link>
+    <button type="button" class="nav-search" @click="focusSearch">
+      <span class="ico">⌕</span>搜索
+    </button>
+    <router-link to="/"><span class="ico">★</span>最近</router-link>
+  </nav>
 </template>
 
 <style scoped>
@@ -128,8 +145,42 @@ function submitSearch() {
   place-items: center;
   font-size: 13px;
 }
+.bottom-nav {
+  display: none;
+}
 @media (max-width: 860px) {
   .search { display: none; }
   .top-right .muted { display: none; }
+  .tabs { display: none; }
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #fff;
+    border-top: 1px solid var(--line);
+    z-index: 20;
+    padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+  }
+  .bottom-nav a,
+  .bottom-nav .nav-search {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 6px 0;
+    min-height: 52px;
+    justify-content: center;
+    background: none;
+    border: 0;
+    text-decoration: none;
+  }
+  .bottom-nav a.router-link-exact-active { color: var(--primary); font-weight: 700; }
+  .bottom-nav .ico { font-size: 18px; }
+  :global(.page-wrap) { padding-bottom: 80px; }
 }
 </style>

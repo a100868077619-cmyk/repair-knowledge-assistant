@@ -32,6 +32,11 @@ async function request(path, options = {}) {
   return payload;
 }
 
+/** Absolute URL for API-served assets (page images, manual-open wrappers). */
+export function apiUrl(path) {
+  return `${resolveBase()}${path}`;
+}
+
 export function getCatalogTree() {
   return request("/catalog/tree");
 }

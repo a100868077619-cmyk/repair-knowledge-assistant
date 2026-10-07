@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { matchVehicle, runQuery } from "../api";
+import { addRecentQuery, saveSearchContext } from "../store";
 
 const route = useRoute();
 const router = useRouter();
@@ -28,10 +29,23 @@ async function search() {
     results.value = queryResult;
     verification.value = queryResult.verification || null;
     intent.value = matchResult;
+    saveSearchContext({
+      question: q,
+      evidence: queryResult.evidence || [],
+      verification: verification.value,
+      materialUnits: queryResult.material_units || [],
+    });
+    addRecentQuery(q);
   } catch (err) {
     error.value = err.message;
   } finally {
     loading.value = false;
+  }
+}
+
+function openReader(item) {
+  if (item && item.chunk_id) {
+    router.push(`/reader/${encodeURIComponent(item.chunk_id)}`);
   }
 }
 
@@ -93,7 +107,15 @@ watch(
         </b>
         <span v-if="verification" class="muted small">置信度 {{ verification.confidence }}</span>
       </div>
-      <article v-for="(item, index) in results.evidence" :key="item.chunk_id || index" class="result-card">
+      <article
+        v-for="(item, index) in results.evidence"
+        :key="item.chunk_id || index"
+        class="result-card"
+        role="button"
+        tabindex="0"
+        @click="openReader(item)"
+        @keyup.enter="openReader(item)"
+      >
         <h3>{{ item.section_title || item.doc_type || "证据片段" }}</h3>
         <div class="src">
           📄 {{ item.source_file || item.document_title || "来源文档" }}
@@ -147,7 +169,9 @@ watch(
   background: #fff;
   padding: 14px;
   margin-bottom: 12px;
+  cursor: pointer;
 }
+.result-card:hover { border-color: var(--primary); background: var(--primary-soft); }
 .result-card h3 { margin: 0 0 6px; color: var(--primary); font-size: 16px; }
 .src { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
 .evi-text {

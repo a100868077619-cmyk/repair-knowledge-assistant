@@ -4,6 +4,7 @@ import BrandsView from "../views/BrandsView.vue";
 import SeriesView from "../views/SeriesView.vue";
 import ModelView from "../views/ModelView.vue";
 import SearchView from "../views/SearchView.vue";
+import ReaderView from "../views/ReaderView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -13,5 +14,6 @@ export const router = createRouter({
     { path: "/library/:brandId", name: "series", component: SeriesView },
     { path: "/library/:brandId/:seriesId", name: "model", component: ModelView },
     { path: "/search", name: "search", component: SearchView },
+    { path: "/reader/:chunkId", name: "reader", component: ReaderView },
   ],
 });
