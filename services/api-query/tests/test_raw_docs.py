@@ -10,7 +10,6 @@ sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
 
 from api_query.app import (  # noqa: E402
-    _raw_doc_source_base,
     _resolve_asset_path,
     _rewrite_raw_doc_html,
     _validate_asset_base,
@@ -102,11 +101,28 @@ class BaseHrefInjectionTest(unittest.TestCase):
         "doc_type/repair_manual/保养操作/维护保养/制动液.html"
     )
 
-    def test_injects_brand_aware_base(self) -> None:
-        body = b"<html><head><title>x</title></head></html>"
+    def test_strips_base_and_vendor_resources(self) -> None:
+        """A vendor <base> poisons root-relative asset URLs (images get
+        requested from the vendor origin) and lets vendor viewer scripts
+        load (watermark + image hijack) - both must go at serve time."""
+        body = (
+            b"<html><head>"
+            b'<base href="https://www.aimcbd.cn/CarHtml/AION/html/" />'
+            b'<script src="https://cos.aimcbd.cn/assets/script/jquery-3.0.0.min.js" type="text/javascript"></script>'
+            b'<script src="../assets/js/imp-aimcbd.js" type="text/javascript"></script>'
+            b'<link rel="stylesheet" href="../assets/css/viewer.css">'
+            b'<script src="/our/own.js"></script>'
+            b'</head><body><img alt="Graphic" src="../graphics/img00064030.jpg"></body></html>'
+        )
         out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="/api")
-        self.assertIn(b'<base href="https://www.aimcbd.cn/CarHtml/AION/html/" />', out)
-        self.assertIn(b"<title>x</title>", out)
+        text = out.decode("utf-8")
+        self.assertNotIn("<base", text.lower())
+        self.assertNotIn("imp-aimcbd", text)
+        self.assertNotIn("cos.aimcbd.cn", text)
+        self.assertNotIn("../assets/", text)
+        # non-vendor scripts survive; images route through our endpoint
+        self.assertIn("/our/own.js", text)
+        self.assertIn("/api/raw-docs/asset?key=", text)
 
     def test_rewrites_relative_images_to_asset_endpoint(self) -> None:
         body = (
@@ -122,10 +138,10 @@ class BaseHrefInjectionTest(unittest.TestCase):
         # absolute urls stay untouched
         self.assertIn('src="https://cos.aimcbd.cn/assets/logo.png"', text)
 
-    def test_keeps_existing_base(self) -> None:
+    def test_removes_existing_base(self) -> None:
         body = b"<html><head><base href='https://x/' /></head></html>"
         out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="")
-        self.assertNotIn("aimcbd.cn/CarHtml", out.decode("utf-8"))
+        self.assertNotIn("<base", out.decode("utf-8").lower())
 
 
 class AssetPathTest(unittest.TestCase):
@@ -139,16 +155,6 @@ class AssetPathTest(unittest.TestCase):
         for bad in ("../../../../../etc/passwd", "/abs.png", "http://x/y.png", "", "..."):
             with self.assertRaises(ValueError, msg=bad):
                 _resolve_asset_path(bad, "aion")
-
-    def test_source_base_by_brand(self) -> None:
-        self.assertEqual(
-            _raw_doc_source_base("raw/brand/aion/series/x/doc_type/repair_manual/a.html"),
-            "https://www.aimcbd.cn/CarHtml/AION/html/",
-        )
-        self.assertEqual(
-            _raw_doc_source_base("raw/brand/byd/doc_type/repair_manual/a.html"),
-            "https://www.aimcbd.cn/",
-        )
 
     def test_validate_asset_base(self) -> None:
         self.assertEqual(_validate_asset_base("/api"), "/api")

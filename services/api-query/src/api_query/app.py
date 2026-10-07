@@ -173,8 +173,8 @@ def create_handler(chunks_path: Path):
             if parsed.path == "/raw-docs/open":
                 open_query = parse_qs(parsed.query)
                 open_key = (open_query.get("key") or [""])[0]
-                open_base = _validate_asset_base((open_query.get("base") or [""])[0])
                 try:
+                    open_base = _validate_asset_base((open_query.get("base") or [""])[0])
                     self._serve_raw_doc(open_key, open_base)
                 except LookupError:
                     self._send_json(
@@ -839,7 +839,8 @@ def create_handler(chunks_path: Path):
             文档直查 criterion (2026-10-07): direct document lookup over the
             catalog-tree-stored originals - no parsing, no chunking. The local
             cache keeps original bytes; HTML rewrites happen at serve time only
-            (per-brand <base>, images routed through our asset endpoint).
+            (images routed through our asset endpoint, vendor scripts and
+            <base> tags stripped).
             """
             key = _validate_raw_doc_key(oss_key)
             suffix = Path(key).suffix.lower()
@@ -865,6 +866,12 @@ def create_handler(chunks_path: Path):
                 body = _rewrite_raw_doc_html(body, key, base)
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
+            if suffix == ".html":
+                # defense in depth: nothing executes inside served originals
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
+                )
             self.send_header("Content-Length", str(len(body)))
             self._send_cors_headers()
             self.end_headers()
@@ -2205,11 +2212,6 @@ def _raw_doc_search(query: str, rows: list[dict[str, Any]] | None = None) -> dic
     }
 
 
-RAW_DOC_SOURCE_BASE_BY_BRAND = {
-    # harvested manuals reference assets relatively (../graphics/...);
-    # the source directory is per-brand on the vendor site
-    "aion": "https://www.aimcbd.cn/CarHtml/AION/html/",
-}
 _RAW_DOC_PLACEHOLDER_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120">'
     b'<rect width="100%" height="100%" fill="#f0f3f7"/>'
@@ -2220,13 +2222,6 @@ _RAW_DOC_PLACEHOLDER_SVG = (
     b"\xe8\xb4\xa6\xe5\x8f\xb7\xe6\x81\xa2\xe5\xa4\x8d\xe5\x90\x8e\xe8\xa1\xa5\xe9\x87\x87\xe5\x90\x8e\xe8\x87\xaa\xe5\x8a\xa8\xe6\x98\xbe\xe7\xa4\xba"
     b"</text></svg>"
 )
-
-
-def _raw_doc_source_base(oss_key: str) -> str:
-    parts = oss_key.split("/")
-    if len(parts) >= 2 and parts[1] == "brand" and len(parts) >= 3:
-        return RAW_DOC_SOURCE_BASE_BY_BRAND.get(parts[2], "https://www.aimcbd.cn/")
-    return "https://www.aimcbd.cn/"
 
 
 def _validate_asset_base(base: str) -> str:
@@ -2279,18 +2274,36 @@ def _asset_endpoint_url(oss_key: str, src: str, base: str) -> str:
 
 
 def _rewrite_raw_doc_html(body: bytes, oss_key: str, base: str = "") -> bytes:
-    """Serve-time rewrites for harvested HTML: correct <base> per brand and
-    route in-document relative images through our asset endpoint (cache ->
-    our OSS -> placeholder), so pages no longer depend on vendor availability."""
+    """Serve-time rewrites for harvested HTML: route in-document relative
+    images through our asset endpoint (cache -> our OSS -> placeholder) and
+    remove <base> tags plus vendor scripts/stylesheets. A <base> pointing at
+    the vendor site poisons root-relative URLs (rewritten images get requested
+    from the vendor origin) and lets the vendor viewer script load - that
+    script renders the vendor watermark and takes over <img> loading, so the
+    page must resolve against our own origin only."""
     text = body.decode("utf-8", "replace")
 
-    source_base = _raw_doc_source_base(oss_key)
-    base_tag = f'<base href="{source_base}" />'
-    if "<base " not in text[:4096]:
-        marker = "<head>"
-        index = text.find(marker)
-        if index >= 0:
-            text = text[: index + len(marker)] + base_tag + text[index + len(marker):]
+    text = re.sub(r"<base\b[^>]*>", "", text, flags=re.IGNORECASE)
+
+    def is_vendor_resource(url: str) -> bool:
+        normalized = url.strip().lower()
+        return "aimcbd" in normalized or normalized.startswith("../assets/")
+
+    def drop_if_vendor(match: "re.Match[str]") -> str:
+        return "" if is_vendor_resource(match.group(1)) else match.group(0)
+
+    text = re.sub(
+        r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>(?:\s*</script\s*>)?',
+        drop_if_vendor,
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r'<link\b[^>]*\bhref="([^"]+)"[^>]*>',
+        drop_if_vendor,
+        text,
+        flags=re.IGNORECASE,
+    )
 
     def replace_img(match: "re.Match[str]") -> str:
         src = match.group(2)
