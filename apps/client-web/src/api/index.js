@@ -1,0 +1,72 @@
+/* Unified API adapter — the ONLY place that talks to the backend.
+ * P2 (auth/tenant) will extend this layer; views must never call fetch. */
+
+function resolveBase() {
+  if (typeof window !== "undefined" && window.CLIENT_API_BASE !== undefined && window.CLIENT_API_BASE !== null) {
+    return String(window.CLIENT_API_BASE).replace(/\/$/, "");
+  }
+  return import.meta.env.DEV ? "/api" : "";
+}
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(`${resolveBase()}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok) {
+    throw new ApiError((payload && payload.error) || `HTTP ${response.status}`, response.status);
+  }
+  return payload;
+}
+
+export function getCatalogTree() {
+  return request("/catalog/tree");
+}
+
+const brandDetailCache = new Map();
+
+export async function getBrandDetail(brandId) {
+  if (brandDetailCache.has(brandId)) {
+    return brandDetailCache.get(brandId);
+  }
+  const data = await request(`/catalog/tree/${encodeURIComponent(brandId)}`);
+  brandDetailCache.set(brandId, data);
+  return data;
+}
+
+let uploadSchemaCache = null;
+
+export async function getUploadSchema() {
+  if (uploadSchemaCache) {
+    return uploadSchemaCache;
+  }
+  uploadSchemaCache = await request("/catalog/upload-schema");
+  return uploadSchemaCache;
+}
+
+export function matchVehicle(query) {
+  return request("/catalog/vehicles/match", {
+    method: "POST",
+    body: JSON.stringify({ query }),
+  });
+}
+
+export function runQuery(question, filters = {}) {
+  return request("/query", {
+    method: "POST",
+    body: JSON.stringify({ question, filters, top_k: 5 }),
+  });
+}

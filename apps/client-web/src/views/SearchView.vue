@@ -1,0 +1,161 @@
+<script setup>
+import { onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { matchVehicle, runQuery } from "../api";
+
+const route = useRoute();
+const router = useRouter();
+const question = ref("");
+const intent = ref(null);
+const results = ref(null);
+const verification = ref(null);
+const loading = ref(false);
+const error = ref("");
+
+async function search() {
+  const q = question.value.trim();
+  if (!q) return;
+  router.replace({ name: "search", query: { ...route.query, q } });
+  loading.value = true;
+  error.value = "";
+  results.value = null;
+  intent.value = null;
+  try {
+    const [queryResult, matchResult] = await Promise.all([
+      runQuery(q),
+      matchVehicle(q),
+    ]);
+    results.value = queryResult;
+    verification.value = queryResult.verification || null;
+    intent.value = matchResult;
+  } catch (err) {
+    error.value = err.message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => {
+  question.value = String(route.query.q || "");
+  if (question.value) {
+    search();
+  }
+});
+
+watch(
+  () => route.query.q,
+  (value) => {
+    question.value = String(value || "");
+  },
+);
+</script>
+
+<template>
+  <section class="panel">
+    <div class="search-row">
+      <input
+        v-model="question"
+        placeholder="输入问题，例：宝马1系 保养灯复位"
+        @keyup.enter="search"
+      />
+      <button class="btn btn-cta" @click="search">搜索</button>
+    </div>
+
+    <div v-if="intent && intent.vehicle_intent && intent.vehicle_intent.matched" class="intent-bar">
+      已识别：
+      <span class="tag">{{ intent.vehicle_intent.best.brand_name_cn }}</span>
+      <span v-if="intent.vehicle_intent.best.series_name_cn" class="tag">
+        {{ intent.vehicle_intent.best.series_name_cn }}
+      </span>
+      <span v-if="intent.vehicle_intent.best.model_name_cn" class="tag">
+        {{ intent.vehicle_intent.best.model_name_cn }}
+      </span>
+      <span class="muted small">识别仅作排序建议，不改写你的过滤条件</span>
+    </div>
+
+    <p v-if="loading" class="muted">检索中…（证据链验证可能需要数秒）</p>
+    <p v-if="error" class="error">查询失败：{{ error }}</p>
+
+    <template v-if="verification && verification.status === 'insufficient_evidence'">
+      <div class="refuse">
+        <b>未找到精准资料</b>
+        <p class="muted">
+          检索到的候选未能通过核心实体门控，系统不返回弱相关页面凑数。
+          建议补充具体车系/系统/故障码后重试。
+        </p>
+      </div>
+    </template>
+
+    <template v-if="results && results.evidence && results.evidence.length">
+      <div class="veri">
+        验证状态：<b :class="verification && verification.status === 'verified' ? 'ok' : 'warn'">
+          {{ verification ? verification.status : "unknown" }}
+        </b>
+        <span v-if="verification" class="muted small">置信度 {{ verification.confidence }}</span>
+      </div>
+      <article v-for="(item, index) in results.evidence" :key="item.chunk_id || index" class="result-card">
+        <h3>{{ item.section_title || item.doc_type || "证据片段" }}</h3>
+        <div class="src">
+          📄 {{ item.source_file || item.document_title || "来源文档" }}
+          <template v-if="item.page_start"> · P.{{ item.page_start }}<template v-if="item.page_end && item.page_end !== item.page_start">–{{ item.page_end }}</template></template>
+        </div>
+        <p class="evi-text">{{ (item.text || "").slice(0, 320) }}<span v-if="(item.text || '').length > 320">…</span></p>
+      </article>
+    </template>
+    <p v-else-if="results && !results.evidence" class="muted">未检索到相关证据。</p>
+  </section>
+</template>
+
+<style scoped>
+.search-row { display: flex; gap: 8px; }
+.search-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  padding: 9px 12px;
+  font: inherit;
+  min-height: 42px;
+}
+.intent-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  padding: 10px 14px;
+  margin: 14px 0 4px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.small { font-size: 12.5px; }
+.veri { margin: 14px 0 10px; font-size: 14px; }
+.ok { color: var(--success); }
+.warn { color: var(--warning); }
+.refuse {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-btn);
+  padding: 14px;
+  margin-top: 14px;
+  background: #fff;
+}
+.result-card {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-btn);
+  background: #fff;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.result-card h3 { margin: 0 0 6px; color: var(--primary); font-size: 16px; }
+.src { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+.evi-text {
+  background: var(--bg-alt);
+  border-radius: var(--radius-btn);
+  padding: 12px;
+  line-height: 1.7;
+  margin: 8px 0 0;
+}
+.error { color: var(--danger); }
+</style>

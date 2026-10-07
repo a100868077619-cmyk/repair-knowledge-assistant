@@ -1,0 +1,15 @@
+{
+  "name": "维修知识库 · 技工客户端",
+  "short_name": "维修知识库",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f9fa",
+  "theme_color": "#1b3d6e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

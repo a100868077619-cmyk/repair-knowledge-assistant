@@ -1,0 +1,86 @@
+/* Design tokens — canonical spec: docs/design/design-tokens.md (ALLDATA-based).
+ * Any change here must be mirrored in the spec and vice versa. */
+:root {
+  /* core palette (extracted from ALLDATA live CSS 2026-10-07) */
+  --primary: #1b3d6e;
+  --primary-light: #004987;
+  --primary-dark: #1d3359;
+  --secondary: #f16824; /* CTA only, at most one per screen */
+  --accent-blue: #0071b3;
+  --ink: #3b3b3b;
+  --muted: #54565a;
+  --gray-dark: #35363a;
+  --charcoal: #292929;
+  --bg: #ffffff;
+  --bg-alt: #f8f9fa;
+  --primary-soft: #e8f0f8;
+  --line: #e2e7ee;
+  --border: #ced4da;
+
+  /* semantic */
+  --success: #28a745;
+  --info: #17a2b8;
+  --warning: #ffc107;
+  --danger: #dc3545;
+  --gap: #98a3b0;
+
+  /* shape & type */
+  --radius-btn: 4px;
+  --radius-card: 6px;
+  --radius-panel: 8px;
+  --shadow: 0 1px 3px rgba(27, 61, 110, 0.08);
+  --font-stack: "Montserrat", "Noto Sans SC", -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font-stack);
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--bg-alt);
+}
+
+button { font: inherit; cursor: pointer; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { color: var(--primary-light); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  background: var(--bg);
+  border-radius: var(--radius-btn);
+  padding: 8px 14px;
+  min-height: 38px;
+  font-weight: 600;
+}
+.btn:hover { background: var(--primary-soft); }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-light); color: #fff; }
+.btn-cta { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+.btn-cta:hover { filter: brightness(0.94); }
+
+.panel {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+
+.tag {
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--primary);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.muted { color: var(--muted); }
+.page-wrap { max-width: 1200px; margin: 0 auto; padding: 16px 22px 40px; }
