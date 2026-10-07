@@ -1,14 +1,16 @@
 <script setup>
 import { onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { matchVehicle, runQuery } from "../api";
+import { apiUrl, matchVehicle, rawDocSearch, runQuery } from "../api";
 import { addRecentQuery, saveSearchContext } from "../store";
 
 const route = useRoute();
 const router = useRouter();
 const question = ref("");
+const mode = ref("evidence"); // evidence = 证据检索 / docs = 文档直查
 const intent = ref(null);
 const results = ref(null);
+const docResults = ref(null);
 const verification = ref(null);
 const loading = ref(false);
 const error = ref("");
@@ -16,12 +18,18 @@ const error = ref("");
 async function search() {
   const q = question.value.trim();
   if (!q) return;
-  router.replace({ name: "search", query: { ...route.query, q } });
+  router.replace({ name: "search", query: { ...route.query, q, mode: mode.value } });
   loading.value = true;
   error.value = "";
   results.value = null;
+  docResults.value = null;
   intent.value = null;
   try {
+    if (mode.value === "docs") {
+      docResults.value = await rawDocSearch(q);
+      addRecentQuery(q);
+      return;
+    }
     const [queryResult, matchResult] = await Promise.all([
       runQuery(q),
       matchVehicle(q),
@@ -43,6 +51,18 @@ async function search() {
   }
 }
 
+function openRawDoc(ossKey) {
+  window.open(apiUrl(`/raw-docs/open?key=${encodeURIComponent(ossKey)}`), "_blank", "noopener");
+}
+
+function switchMode(next) {
+  if (mode.value === next) return;
+  mode.value = next;
+  if (question.value.trim()) {
+    search();
+  }
+}
+
 function openReader(item) {
   if (item && item.chunk_id) {
     router.push(`/reader/${encodeURIComponent(item.chunk_id)}`);
@@ -51,6 +71,7 @@ function openReader(item) {
 
 onMounted(() => {
   question.value = String(route.query.q || "");
+  mode.value = route.query.mode === "docs" ? "docs" : "evidence";
   if (question.value) {
     search();
   }
@@ -66,14 +87,43 @@ watch(
 
 <template>
   <section class="panel">
+    <div class="mode-tabs">
+      <button :class="{ on: mode === 'evidence' }" @click="switchMode('evidence')">证据检索</button>
+      <button :class="{ on: mode === 'docs' }" @click="switchMode('docs')">文档直查</button>
+    </div>
     <div class="search-row">
       <input
         v-model="question"
-        placeholder="输入问题，例：宝马1系 保养灯复位"
+        :placeholder="mode === 'docs' ? '文档标题或关键词，例：制动液 / 唐电路' : '输入问题，例：宝马1系 保养灯复位'"
         @keyup.enter="search"
       />
       <button class="btn btn-cta" @click="search">搜索</button>
     </div>
+
+    <!-- 文档直查模式 -->
+    <template v-if="mode === 'docs'">
+      <p v-if="loading" class="muted">检索中…</p>
+      <p v-if="error" class="error">查询失败：{{ error }}</p>
+      <template v-if="docResults">
+        <p class="muted small">
+          命中 {{ docResults.total }} 个文档（直接定位原件，不经过证据链验证）
+        </p>
+        <article v-for="doc in docResults.results" :key="doc.oss_key" class="doc-card" @click="openRawDoc(doc.oss_key)">
+          <h3>{{ doc.title }}</h3>
+          <div class="src">
+            {{ doc.brand }} · {{ doc.series }}<template v-if="doc.year"> · {{ doc.year }}款</template> · {{ doc.doc_type }}
+            <template v-if="doc.chapters.length"> · {{ doc.chapters.slice(0, -1).join(' / ') }}</template>
+          </div>
+          <button class="btn btn-sm" @click.stop="openRawDoc(doc.oss_key)">打开文档</button>
+        </article>
+        <p v-if="docResults.total === 0 && !loading" class="muted">
+          未命中存储的原文档。当前索引仅覆盖已按目录树存入 OSS 的原件。
+        </p>
+      </template>
+    </template>
+
+    <!-- 证据检索模式 -->
+    <template v-else>
 
     <div v-if="intent && intent.vehicle_intent && intent.vehicle_intent.matched" class="intent-bar">
       已识别：
@@ -125,6 +175,7 @@ watch(
       </article>
     </template>
     <p v-else-if="results && !results.evidence" class="muted">未检索到相关证据。</p>
+    </template>
   </section>
 </template>
 
@@ -182,4 +233,26 @@ watch(
   margin: 8px 0 0;
 }
 .error { color: var(--danger); }
+.mode-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.mode-tabs button {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  border-radius: var(--radius-btn);
+  padding: 7px 14px;
+  min-height: 36px;
+}
+.mode-tabs button.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.doc-card {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent-blue);
+  border-radius: var(--radius-btn);
+  background: #fff;
+  padding: 14px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.doc-card:hover { border-color: var(--accent-blue); background: var(--primary-soft); }
+.doc-card h3 { margin: 0 0 6px; color: var(--primary); font-size: 16px; }
+.btn-sm { min-height: 32px; padding: 5px 12px; margin-top: 8px; }
 </style>

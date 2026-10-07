@@ -83,3 +83,7 @@ export function getManualOutline(sourceFile) {
 export function getChunkDetail(chunkId) {
   return request(`/chunks/${encodeURIComponent(chunkId)}`);
 }
+
+export function rawDocSearch(query) {
+  return request(`/raw-docs/search?q=${encodeURIComponent(query)}`);
+}
