@@ -75,3 +75,11 @@ export function runQuery(question, filters = {}) {
     body: JSON.stringify({ question, filters, top_k: 5 }),
   });
 }
+
+export function getManualOutline(sourceFile) {
+  return request(`/manuals/outline?source_file=${encodeURIComponent(sourceFile)}`);
+}
+
+export function getChunkDetail(chunkId) {
+  return request(`/chunks/${encodeURIComponent(chunkId)}`);
+}
