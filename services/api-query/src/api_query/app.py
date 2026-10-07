@@ -44,6 +44,8 @@ DEFAULT_UPLOAD_TIMEOUT_SECONDS = 180
 VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.nev.seed.json"
 FULL_VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.full.seed.json"
 DOC_TYPES_PATH = ROOT / "config" / "catalog" / "doc_types.cn.json"
+RAW_DOCS_INDEX_PATH = ROOT / "data" / "raw-docs" / "index.jsonl"
+RAW_DOCS_CACHE_DIR = ROOT / "data" / "raw-docs-cache"
 REPAIR_CATALOG_PATH = ROOT / "config" / "catalog" / "repair_system_tree.cn.json"
 REPAIR_ENTITY_SYNONYMS_PATH = ROOT / "config" / "catalog" / "repair_entity_synonyms.cn.json"
 DOCUMENT_REGISTRY_PATH = ROOT / "data" / "registry" / "document_registry.jsonl"
@@ -154,6 +156,35 @@ def create_handler(chunks_path: Path):
                     self._send_json(
                         HTTPStatus.INTERNAL_SERVER_ERROR,
                         {"error": f"Load chunk detail failed: {exc}"},
+                    )
+                return
+
+            if parsed.path == "/raw-docs/search":
+                raw_query = (parse_qs(parsed.query).get("q") or [""])[0]
+                try:
+                    self._send_json(HTTPStatus.OK, _raw_doc_search(raw_query))
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Raw doc search failed: {exc}"},
+                    )
+                return
+
+            if parsed.path == "/raw-docs/open":
+                open_key = (parse_qs(parsed.query).get("key") or [""])[0]
+                try:
+                    self._serve_raw_doc(open_key)
+                except LookupError:
+                    self._send_json(
+                        HTTPStatus.NOT_FOUND,
+                        {"error": f"raw doc not found: {open_key[:120]}"},
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Open raw doc failed: {exc}"},
                     )
                 return
 
@@ -784,6 +815,43 @@ def create_handler(chunks_path: Path):
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Range")
             self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length")
+
+        def _serve_raw_doc(self, oss_key: str) -> None:
+            """Serve one stored original from OSS (cached locally, unmodified).
+
+            文档直查 criterion (2026-10-07): direct document lookup over the
+            catalog-tree-stored originals - no parsing, no chunking. The local
+            cache keeps original bytes; the HTML <base> injection happens at
+            serve time only so relative assets resolve against the source site.
+            """
+            key = _validate_raw_doc_key(oss_key)
+            suffix = Path(key).suffix.lower()
+            cache_path = RAW_DOCS_CACHE_DIR / f"{hashlib.sha1(key.encode('utf-8')).hexdigest()}{suffix}"
+            if not cache_path.exists():
+                RAW_DOCS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                completed = subprocess.run(
+                    [
+                        _aliyun_cli_path(), "oss", "cp",
+                        f"oss://{os.environ.get('OSS_BUCKET', 'repair-knowledge-dev')}/{key}",
+                        str(cache_path),
+                        "--region", os.environ.get("ALIYUN_REGION", "cn-beijing"),
+                        "--force",
+                    ],
+                    check=False, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=60,
+                )
+                if completed.returncode != 0 or not cache_path.exists():
+                    raise LookupError(key)
+            body = cache_path.read_bytes()
+            content_type = "application/pdf" if suffix == ".pdf" else "text/html; charset=utf-8"
+            if suffix == ".html":
+                body = _inject_base_href(body)
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
 
     def _run_query_pipeline(payload: dict[str, Any]) -> dict[str, Any]:
         started_at = time.perf_counter()
@@ -1994,6 +2062,105 @@ def _chunk_detail(
         ),
         material_index,
     )
+
+
+_RAW_DOCS_INDEX_CACHE: dict[str, Any] = {"mtime": None, "rows": []}
+
+
+def _load_raw_docs_index() -> list[dict[str, Any]]:
+    path = RAW_DOCS_INDEX_PATH
+    if not path.exists():
+        return []
+    mtime = path.stat().st_mtime
+    if _RAW_DOCS_INDEX_CACHE["mtime"] == mtime:
+        return _RAW_DOCS_INDEX_CACHE["rows"]
+    rows = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    _RAW_DOCS_INDEX_CACHE.update({"mtime": mtime, "rows": rows})
+    return rows
+
+
+def _raw_doc_search(query: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """标题/路径直查（文档直查口径）：不走向量与验证，直接命中文档本体。"""
+    text = str(query or "").strip()
+    if not text:
+        return {"query": text, "results": [], "total": 0}
+    entries = _load_raw_docs_index() if rows is None else rows
+    lowered = text.casefold()
+    tokens = [token.casefold() for token in re.split(r"\s+", text) if token.strip()]
+
+    def haystack(row: dict[str, Any]) -> str:
+        return " ".join(
+            [
+                str(row.get("title") or ""),
+                "/".join(str(part) for part in row.get("chapters") or []),
+                str(row.get("brand") or ""),
+                str(row.get("series") or ""),
+                str(row.get("year") or ""),
+                str(row.get("doc_type") or ""),
+            ]
+        ).casefold()
+
+    ranked: list[tuple[int, dict[str, Any]]] = []
+    for row in entries:
+        hay = haystack(row)
+        if lowered in hay:
+            score = 3
+        elif tokens and all(token in hay for token in tokens):
+            score = 2
+        elif tokens and any(token in hay for token in tokens):
+            score = 1
+        else:
+            continue
+        title_hit = lowered in str(row.get("title") or "").casefold()
+        ranked.append((score + (1 if title_hit else 0), row))
+    ranked.sort(key=lambda pair: (-pair[0], pair[1].get("oss_key", "")))
+    top = ranked[:30]
+    return {
+        "query": text,
+        "total": len(ranked),
+        "results": [
+            {
+                "title": row.get("title"),
+                "brand": row.get("brand"),
+                "series": row.get("series"),
+                "year": row.get("year"),
+                "doc_type": row.get("doc_type"),
+                "chapters": row.get("chapters") or [],
+                "oss_key": row.get("oss_key"),
+                "score": score,
+            }
+            for score, row in top
+        ],
+    }
+
+
+def _validate_raw_doc_key(oss_key: str) -> str:
+    key = str(oss_key or "").strip()
+    if not key.startswith("raw/brand/"):
+        raise ValueError("key must start with raw/brand/")
+    if ".." in key or "\\" in key or "oss://" in key or "//" in key:
+        raise ValueError("invalid key")
+    if Path(key).suffix.lower() not in {".html", ".pdf"}:
+        raise ValueError("key must end with .html or .pdf")
+    if len(key) > 512:
+        raise ValueError("key too long")
+    return key
+
+
+def _inject_base_href(body: bytes) -> bytes:
+    """Point relative assets at the source site; keep original bytes cached."""
+    head = b"<base href=\"https://www.aimcbd.cn/\" />"
+    if b"<base " in body[:4096]:
+        return body
+    marker = b"<head>"
+    index = body.find(marker)
+    if index < 0:
+        return body
+    return body[: index + len(marker)] + head + body[index + len(marker):]
 
 
 def _vehicle_catalog_summary() -> dict[str, Any]:
