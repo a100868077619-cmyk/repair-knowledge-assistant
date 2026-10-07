@@ -48,6 +48,7 @@ docs/
   project-system/    project operating system and navigation
   architecture/      architecture entry points and system maps
   catalog/           vehicle catalog, repair tree, material mapping, query intent
+  design/            UI/UX and product-surface design decisions
   retrieval/         retrieval, rerank, verification, traces, truth policy
   acceptance/        real web-loop acceptance records and benchmark links
   operations/        WSL, Aliyun, local runtime and deployment notes

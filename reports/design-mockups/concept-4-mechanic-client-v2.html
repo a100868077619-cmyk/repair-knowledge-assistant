@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Concept 4 · 技工客户端 v2 原型（目录驱动 + 证据优先 + 租户上下文）</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --panel: #ffffff; --ink: #1c2430; --muted: #66707d;
+    --line: #e2e7ee; --accent: #0f5fbd; --accent-soft: #e8f1fc;
+    --ok: #1a8a5c; --warn: #b7791f; --gap: #98a3b0;
+    --radius: 12px; --shadow: 0 4px 18px rgba(24, 40, 72, 0.07);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+         background: var(--bg); color: var(--ink); font-size: 15px; }
+  button { font: inherit; cursor: pointer; }
+
+  /* ── 顶栏 ── */
+  .topbar { position: sticky; top: 0; z-index: 10; background: #10233f; color: #fff;
+            display: flex; align-items: center; gap: 18px; padding: 0 20px; height: 56px; }
+  .brandmark { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .04em; }
+  .brandmark .dot { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg,#3f8cff,#0f5fbd);
+                    display: grid; place-items: center; font-size: 13px; }
+  nav.tabs { display: flex; gap: 4px; }
+  nav.tabs button { background: none; border: 0; color: #c6d2e4; padding: 8px 14px; border-radius: 8px; min-height: 36px; }
+  nav.tabs button[aria-current="page"] { background: rgba(255,255,255,.14); color: #fff; font-weight: 600; }
+  .search { flex: 1; max-width: 520px; margin-left: auto; display: flex; }
+  .search input { flex: 1; border: 0; border-radius: 8px 0 0 8px; padding: 9px 12px; font: inherit; min-width: 120px; }
+  .search button { border: 0; background: #3f8cff; color: #fff; border-radius: 0 8px 8px 0; padding: 0 16px; min-height: 38px; }
+  .top-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .tenant-chip { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+                 border-radius: 999px; padding: 5px 12px; display: flex; gap: 8px; align-items: center; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #5a7ba6; display: grid; place-items: center; font-size: 13px; }
+
+  /* ── 面包屑/步骤 ── */
+  .crumbs { display: flex; align-items: center; gap: 8px; padding: 14px 22px 0; color: var(--muted); font-size: 13px; }
+  .crumbs b { color: var(--ink); }
+  .crumbs .step-on { color: var(--accent); font-weight: 600; }
+
+  .layout { display: flex; gap: 18px; padding: 14px 22px 30px; align-items: flex-start; }
+  .side { width: 250px; flex: none; }
+  .main { flex: 1; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+          box-shadow: var(--shadow); padding: 16px; }
+  h2.page-title { margin: 4px 0 4px; font-size: 20px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+
+  /* 品牌库 */
+  .quick-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .quick { border: 1px solid var(--line); background: var(--accent-soft); color: var(--accent);
+           border-radius: 999px; padding: 8px 16px; min-height: 40px; font-weight: 600; }
+  .origin-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .origin-tabs button { border: 1px solid var(--line); background: #fff; border-radius: 8px;
+                        padding: 7px 14px; min-height: 36px; }
+  .origin-tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .brand-flex { display: flex; gap: 16px; }
+  .letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; width: 96px; }
+  .letters button { border: 0; background: none; color: var(--accent); padding: 4px; min-height: 28px; border-radius: 6px; }
+  .letters button:hover { background: var(--accent-soft); }
+  .brand-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .brand-card { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line);
+                border-radius: 10px; padding: 10px; background: #fff; min-height: 60px; text-align: left; }
+  .brand-card:hover { border-color: var(--accent); }
+  .brand-initial { width: 38px; height: 38px; border-radius: 10px; color: #fff; display: grid;
+                   place-items: center; font-weight: 700; flex: none; }
+  .brand-card small { display: block; color: var(--muted); }
+
+  /* 车系网格 */
+  .series-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .series-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fff;
+                 text-align: left; min-height: 72px; }
+  .series-card:hover { border-color: var(--accent); }
+  .series-card .yrs { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  /* 变体分组 */
+  .group-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .variant-chip { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: #fff;
+                  text-align: left; min-height: 56px; }
+  .variant-chip b { display: block; }
+  .variant-chip small { color: var(--muted); }
+  .variant-chip.drill { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* 车型详情：doc 卡 */
+  .veh-info { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .veh-info .kv { background: #f2f6fb; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .veh-info .kv b { display: block; font-size: 14px; }
+  .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+  .doc-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fff;
+              text-align: left; min-height: 84px; }
+  .doc-card .ic { font-size: 20px; }
+  .doc-card small { display: block; color: var(--muted); margin-top: 4px; }
+  .doc-card.off { opacity: .55; }
+  .doc-card.off small { color: var(--gap); }
+
+  /* 阅读器 */
+  .tree { font-size: 14px; }
+  .tree .node { display: block; width: 100%; text-align: left; border: 0; background: none;
+                padding: 8px 10px; border-radius: 8px; color: var(--ink); }
+  .tree .node:hover { background: var(--accent-soft); }
+  .tree .node[aria-current="true"] { background: var(--accent); color: #fff; }
+  .tree .node.child { padding-left: 28px; }
+  .evi-card { border-left: 4px solid var(--accent); }
+  .evi-meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; font-size: 13px; color: var(--muted); }
+  .evi-text { background: #f8fafc; border-radius: 8px; padding: 12px; line-height: 1.7; margin: 10px 0; }
+  .pagebox { display: grid; place-items: center; background: #eef2f7; border-radius: 8px; height: 150px;
+             color: var(--muted); font-size: 13px; border: 1px dashed var(--line); }
+  .btn { border: 1px solid var(--accent); color: var(--accent); background: #fff; border-radius: 8px;
+         padding: 8px 14px; min-height: 38px; }
+  .btn.primary { background: var(--accent); color: #fff; }
+
+  /* 意图条 / 结果卡 */
+  .intent-bar { display: flex; gap: 8px; align-items: center; background: var(--accent-soft);
+                border: 1px solid #cfe0f6; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .intent-bar .tag { background: #fff; border: 1px solid #cfe0f6; color: var(--accent);
+                     border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  .result-card { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 14px; margin-bottom: 12px; }
+  .result-card h4 { margin: 0 0 6px; }
+  .result-card .src { font-size: 12.5px; color: var(--muted); }
+
+  .note { background: #fffbe9; border: 1px solid #f1e2ac; border-radius: 10px; padding: 10px 14px;
+          font-size: 13px; color: #7a5d0e; margin-bottom: 14px; }
+  .prototype-hint { position: fixed; bottom: 12px; right: 12px; background: #10233f; color: #fff;
+                    font-size: 12px; padding: 8px 12px; border-radius: 8px; opacity: .92; z-index: 20; }
+  @media (max-width: 860px) {
+    .layout { flex-direction: column; }
+    .side { width: 100%; }
+    nav.tabs { overflow-x: auto; }
+    .search { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brandmark"><span class="dot">修</span>维修知识库</div>
+  <nav class="tabs" id="mainTabs">
+    <button data-go="home" aria-current="page">首页</button>
+    <button data-go="brands">品牌库</button>
+    <button data-go="series">资料库</button>
+    <button data-go="search">故障码</button>
+    <button data-go="home">收藏</button>
+  </nav>
+  <div class="search">
+    <input placeholder="车型 / 车系 / VIN / 故障码，例：宝马1系 保养灯复位" />
+    <button data-go="search">搜索</button>
+  </div>
+  <div class="top-right">
+    <span class="tenant-chip">🏭 行家养车 · 济南旗舰店 ▾</span>
+    <span>简体中文 ▾</span>
+    <span class="avatar">王</span>
+  </div>
+</header>
+
+<!-- ============ 屏 1：首页 ============ -->
+<section class="screen" id="scr-home">
+  <div class="layout"><div class="main">
+    <div class="card">
+      <h2 class="page-title">查资料，从车开始</h2>
+      <p class="sub">目录直达或搜索皆可；所有结论都带原文出处与页码。</p>
+      <div class="search" style="max-width:none; display:flex; margin-bottom:14px;">
+        <input id="homeQ" placeholder="输入车型、系统或故障码，例：埃安AION Y 高压互锁" style="min-height:44px;" />
+        <button class="primary btn" data-go="search" style="border-radius:0 8px 8px 0;">搜索</button>
+      </div>
+      <p class="sub" style="margin:16px 0 8px;">最近浏览</p>
+      <div class="quick-row">
+        <button class="quick" data-go="variant">埃安 AION i60 · 2025 纯电</button>
+        <button class="quick" data-go="variant">宝马 1系 · 2025 B38</button>
+        <button class="quick" data-go="brands">比亚迪 秦 PLUS DM-i</button>
+      </div>
+      <p class="sub" style="margin:16px 0 8px;">常用品牌</p>
+      <div class="quick-row">
+        <button class="quick" data-go="series">宝马</button><button class="quick" data-go="series">奔驰</button>
+        <button class="quick" data-go="series">比亚迪</button><button class="quick" data-go="series">埃安</button>
+        <button class="quick" data-go="series">特斯拉</button><button class="quick" data-go="series">大众</button>
+      </div>
+    </div>
+    <div class="note" style="margin-top:14px;">原型说明：本页为静态示意（concept-4）。顶栏租户徽标、品牌范围随租户订阅过滤；全部数据样本取自本仓库真实目录（142 品牌 / 1327 车系）。</div>
+  </div></div>
+</section>
+
+<!-- ============ 屏 2：品牌库 ============ -->
+<section class="screen" id="scr-brands" hidden>
+  <div class="crumbs">品牌库 · <b>全部品牌 142</b>（本租户订阅 61）</div>
+  <div class="layout"><div class="main">
+    <div class="card">
+      <h2 class="page-title">品牌库</h2>
+      <p class="sub">按归属或首字母浏览；灰色分组 = 本租户未订阅（可在工作台申请开通）。</p>
+      <div class="origin-tabs" id="originTabs">
+        <button aria-selected="true">国产</button><button>合资</button><button>进口</button><button>商用车</button>
+      </div>
+      <div class="brand-flex">
+        <div class="letters">
+          <button>A</button><button>B</button><button>C</button><button>D</button><button>F</button>
+          <button>G</button><button>H</button><button>J</button><button>K</button><button>L</button>
+          <button>M</button><button>Q</button><button>R</button><button>S</button><button>T</button>
+          <button>W</button><button>X</button><button>Y</button><button>Z</button>
+        </div>
+        <div class="brand-grid">
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#0f5fbd;">A</span><span>埃安<small>AION · 17 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#1a8a5c;">阿维塔<small>AVATR · 5 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#b7791f;">比亚迪<small>BYD · 31 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#5f63a8;">奔腾<small>6 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#8a5f9d;">北京越野<small>4 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#2d8ba8;">长安<small>12 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#a84d2d;">长城<small>8 车系</small></span></button>
+          <button class="brand-card" data-go="series"><span class="brand-initial" style="background:#5a7ba6;">传祺<small>9 车系</small></span></button>
+          <button class="brand-card" style="opacity:.5;"><span class="brand-initial" style="background:#98a3b0;">众</span><span>众泰<small>未订阅</small></span></button>
+          <button class="brand-card" style="opacity:.5;"><span class="brand-initial" style="background:#98a3b0;">尊</span><span>尊界<small>未订阅</small></span></button>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ 屏 3：车系选择 ============ -->
+<section class="screen" id="scr-series" hidden>
+  <div class="crumbs">
+    <span class="step-on">① 选择品牌</span> → 选择车系 → 选择年款/变体 → 资料类型
+  </div>
+  <div class="layout">
+    <aside class="side card">
+      <strong>埃安 · AION</strong>
+      <p class="sub">国产 · 广汽集团<br/>本租户已订阅 · 17 车系</p>
+      <button class="btn" style="width:100%;">VIN 反查车型</button>
+    </aside>
+    <div class="main card">
+      <h2 class="page-title">选择车系</h2>
+      <p class="sub">车系卡显示年款范围（来自目录 variants 摘要）。</p>
+      <div class="series-grid">
+        <button class="series-card" data-go="variant"><b>AION i60</b><div class="yrs">2025 – 2027 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION S</b><div class="yrs">2019 – 2025 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION S PLUS</b><div class="yrs">2021 – 2024 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION Y</b><div class="yrs">2021 – 2026 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION V</b><div class="yrs">2020 – 2025 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION RT</b><div class="yrs">2024 – 2026 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION UT</b><div class="yrs">2025 – 2026 · 纯电</div></button>
+        <button class="series-card" data-go="variant"><b>AION LX</b><div class="yrs">2020 – 2023 · 纯电</div></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 屏 4：年款/变体（drill_config 驱动） ============ -->
+<section class="screen" id="scr-variant" hidden>
+  <div class="crumbs">
+    ① 选择品牌 → <span class="step-on">② 选择车系：埃安 AION i60</span> → 选择年款/变体 → 资料类型
+  </div>
+  <div class="layout">
+    <aside class="side card">
+      <strong>下钻维度</strong>
+      <p class="sub">按品牌习惯排序（drill_config）：<br/>埃安 = 年款 → 燃油类型<br/>宝马 = 年款 → 发动机 → 车型<br/>奔驰 = 底盘码 → 发动机</p>
+      <div class="variant-chip drill" style="width:100%; margin-top:8px;"><b>年款</b><small>当前维度</small></div>
+      <div class="variant-chip" style="width:100%; margin-top:6px; opacity:.6;"><b>燃油类型</b><small>下一维度</small></div>
+    </aside>
+    <div class="main card">
+      <h2 class="page-title">AION i60 · 选择年款</h2>
+      <p class="sub">分组由目录 drill_config 决定，不同品牌自动切换下钻顺序。</p>
+      <div class="group-row">
+        <button class="variant-chip" data-go="model"><b>2027 款</b><small>纯电 · 2 个变体</small></button>
+        <button class="variant-chip" data-go="model"><b>2025 款</b><small>纯电 · 3 个变体</small></button>
+      </div>
+      <p class="sub" style="margin-top:18px;">对照示例 · 宝马 1系（年款 → 发动机 → 车型）</p>
+      <div class="group-row">
+        <button class="variant-chip" data-go="model"><b>2025</b><small>B38 → 116 / 118 / 120</small></button>
+        <button class="variant-chip" data-go="model"><b>2024</b><small>B38 / B48 → 多变体</small></button>
+        <button class="variant-chip" data-go="model"><b>2023</b><small>…</small></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 屏 5：车型详情（doc_type 卡片墙） ============ -->
+<section class="screen" id="scr-model" hidden>
+  <div class="crumbs">
+    ① 品牌库 → ② 车系 → ③ 年款 <span class="step-on">④ 埃安 AION i60 · 2025 · 纯电</span>
+  </div>
+  <div class="layout"><div class="main">
+    <div class="card">
+      <h2 class="page-title">埃安 AION i60 <small style="color:var(--muted); font-weight:400;">2025 款 · 纯电</small></h2>
+      <div class="veh-info">
+        <span class="kv">能源类型<b>纯电动 BEV</b></span>
+        <span class="kv">年款<b>2025</b></span>
+        <span class="kv">驱动方式<b>前驱</b></span>
+        <span class="kv">工厂<b>广汽埃安</b></span>
+      </div>
+      <p class="sub">资料类型卡片由 38 项受控枚举驱动；"未收录"= 本库暂无该资料，诚实降级，不出伪链接。</p>
+      <div class="doc-grid">
+        <button class="doc-card" data-go="reader"><span class="ic">📖</span><b>维修手册</b><small>6 章 · 已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">🔌</span><b>电路图</b><small>已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">🛠</span><b>保养周期</b><small>快查 · 已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">🛢</span><b>油液用量</b><small>快查 · 已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">💡</span><b>保险盒</b><small>已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">📍</span><b>控制单元位置</b><small>已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">🔁</span><b>保养灯复位</b><small>快查 · 已收录</small></button>
+        <button class="doc-card" data-go="reader"><span class="ic">⚙</span><b>正时拆装</b><small>已收录</small></button>
+        <button class="doc-card off"><span class="ic">🚗</span><b>钣喷手册</b><small>未收录</small></button>
+        <button class="doc-card off"><span class="ic">🔩</span><b>大修力矩</b><small>未收录</small></button>
+      </div>
+    </div>
+    <div class="note" style="margin-top:14px;">对照名车宝典：其车型页固定三类入口（维修手册/电路图/钣喷）。我们的卡片墙由受控枚举 × 实际收录驱动，且明确标出缺口——这是"证据优先"在导航层的表达。</div>
+  </div></div>
+</section>
+
+<!-- ============ 屏 6：目录树 + 证据阅读器 ============ -->
+<section class="screen" id="scr-reader" hidden>
+  <div class="crumbs">
+    埃安 AION i60 · 2025 · <b>维修手册</b> → 保养操作
+  </div>
+  <div class="layout">
+    <aside class="side card tree">
+      <strong>目录</strong>
+      <button class="node" aria-current="true">保养操作</button>
+      <button class="node child">保养周期表</button>
+      <button class="node child">油液容量</button>
+      <button class="node">底盘</button>
+      <button class="node">故障诊断</button>
+      <button class="node">新能源 · 高压系统</button>
+      <button class="node">概述</button>
+      <button class="node">电气</button>
+    </aside>
+    <div class="main">
+      <div class="card evi-card">
+        <h3 style="margin:0;">保养操作 · 油液容量 <span style="color:var(--ok); font-size:13px;">● 证据已验证</span></h3>
+        <div class="evi-meta">
+          <span>📄 埃安-AION i60 维修手册</span><span>P.112–113（跨页成组）</span>
+          <span>材料单元 material.cn_aion_i60_maint_fluid</span>
+        </div>
+        <div class="evi-text">
+          机油更换量（含滤芯）：4.2 L；齿轮油（减速器）：1.1 L；
+          冷却液（电池回路）：6.8 L……<br/>
+          <span style="color:var(--muted); font-size:13px;">—— 原文摘录，未改写；点击"页面原图"核对原件。</span>
+        </div>
+        <div class="pagebox">页面原图 P.112（pdftoppm 渲染，点击放大）</div>
+        <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+          <button class="btn primary">查看整本手册</button>
+          <button class="btn">页面原图</button>
+          <button class="btn">复制引用</button>
+        </div>
+      </div>
+      <div class="note" style="margin-top:14px;">差异化内核：名车宝典止步于"打开 PDF"；证据卡给出原文 + 页码 + 页图 + 整本入口 + 验证状态，且跨页材料自动成组（材料单元契约）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 屏 7：搜索 / 意图结果 ============ -->
+<section class="screen" id="scr-search" hidden>
+  <div class="crumbs">搜索结果 · <b>“宝马1系 保养灯复位”</b></div>
+  <div class="layout"><div class="main">
+    <div class="intent-bar">
+      已识别：
+      <span class="tag">品牌 宝马</span><span class="tag">车系 宝马1系</span>
+      <span class="tag">资料类型 保养灯复位</span>
+      <span style="margin-left:auto; font-size:12.5px;">识别有误？点标签修改 · 不过滤结果只做排序建议</span>
+    </div>
+    <div class="result-card">
+      <h4>保养灯复位 · 机油保养周期提示复位</h4>
+      <div class="src">📄 华晨宝马 1系 维修手册 · P.431 · 证据已验证 · 材料 3 页成组</div>
+      <div class="evi-text" style="margin:8px 0;">点火开关置 ON（不启动）→ 长按仪表左侧键 10s → 出现 RESET → 短按确认……</div>
+      <button class="btn" data-go="reader">查看证据与页面原图</button>
+    </div>
+    <div class="result-card">
+      <h4>保养灯复位 · 电动车型（i4/iX 系）路径差异说明</h4>
+      <div class="src">📄 BMW NEV 补充手册 · P.77 · 证据已验证</div>
+      <button class="btn" data-go="reader">查看证据</button>
+    </div>
+    <div class="note">未达证据门槛的结果会被降级为"未找到精准资料"并给出澄清建议（核心实体门控），不会用弱相关页面凑数。</div>
+  </div></div>
+</section>
+
+<div class="prototype-hint">concept-4 原型 · 屏幕间可点击跳转 · 设计文档见 docs/design/</div>
+
+<script>
+  const screens = ["home", "brands", "series", "variant", "model", "reader", "search"];
+  function go(name) {
+    if (!screens.includes(name)) return;
+    for (const s of screens) {
+      document.getElementById("scr-" + s).hidden = s !== name;
+    }
+    window.scrollTo({ top: 0 });
+  }
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-go]");
+    if (btn) go(btn.dataset.go);
+  });
+</script>
+</body>
+</html>
