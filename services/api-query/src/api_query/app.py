@@ -108,6 +108,55 @@ def create_handler(chunks_path: Path):
                 )
                 return
 
+            if parsed.path == "/manuals/outline":
+                outline_source = (parse_qs(parsed.query).get("source_file") or [""])[0]
+                try:
+                    self._send_json(
+                        HTTPStatus.OK,
+                        _manual_outline(
+                            outline_source,
+                            retriever_holder["retriever"],
+                        ),
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except LookupError:
+                    self._send_json(
+                        HTTPStatus.NOT_FOUND,
+                        {"error": f"no chunks found for source_file: {outline_source}"},
+                    )
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load manual outline failed: {exc}"},
+                    )
+                return
+
+            if parsed.path.startswith("/chunks/"):
+                outline_chunk_id = unquote(parsed.path[len("/chunks/"):]).strip("/")
+                try:
+                    self._send_json(
+                        HTTPStatus.OK,
+                        _chunk_detail(
+                            outline_chunk_id,
+                            retriever_holder["retriever"],
+                            retriever_holder["document_registry"],
+                            retriever_holder["material_index"],
+                            root,
+                        ),
+                    )
+                except LookupError:
+                    self._send_json(
+                        HTTPStatus.NOT_FOUND,
+                        {"error": f"chunk not found: {outline_chunk_id}"},
+                    )
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Load chunk detail failed: {exc}"},
+                    )
+                return
+
             if parsed.path == "/tasks":
                 try:
                     self._send_json(HTTPStatus.OK, {"tasks": _list_tasks()})
@@ -1851,6 +1900,100 @@ def _catalog_tree_brand(brand_id: str) -> dict[str, Any]:
                 "series": series_list,
             }
     raise LookupError(brand_id)
+
+
+def _manual_outline(
+    source_file: str,
+    retriever: Any,
+) -> dict[str, Any]:
+    """Chapter outline of one manual, ordered by page, for the client reader."""
+    source = str(source_file or "").strip()
+    if not source:
+        raise ValueError("source_file query parameter is required")
+    chunks = [
+        chunk
+        for chunk in getattr(retriever, "chunks", [])
+        if str(chunk.get("source_file") or "") == source
+    ]
+    if not chunks:
+        raise LookupError(source)
+    chunks.sort(
+        key=lambda chunk: (
+            _safe_int(chunk.get("page_start")) or 0,
+            _safe_int(chunk.get("page_end")) or 0,
+        )
+    )
+
+    sections: list[dict[str, Any]] = []
+    section_by_title: dict[str, dict[str, Any]] = {}
+    last_section: dict[str, Any] | None = None
+    for chunk in chunks:
+        section_title = str(chunk.get("section_title") or "").strip()
+        entry = {
+            "chunk_id": chunk.get("chunk_id"),
+            "title": (section_title or str(chunk.get("text") or "").strip()[:40])
+            or f"P.{chunk.get('page_start')}",
+            "chunk_type": chunk.get("chunk_type"),
+            "page_start": chunk.get("page_start"),
+            "page_end": chunk.get("page_end"),
+        }
+        if section_title:
+            section = section_by_title.get(section_title)
+            if section is None:
+                section = {
+                    "title": section_title,
+                    "page_start": entry["page_start"],
+                    "page_end": entry["page_end"],
+                    "entries": [],
+                }
+                section_by_title[section_title] = section
+                sections.append(section)
+            last_section = section
+        else:
+            # untitled chunks continue the previous section instead of
+            # flooding the tree with thousands of "未命名章节" nodes
+            if last_section is None:
+                last_section = {
+                    "title": "正文",
+                    "page_start": entry["page_start"],
+                    "page_end": entry["page_end"],
+                    "entries": [],
+                }
+                sections.append(last_section)
+            section = last_section
+        section["entries"].append(entry)
+        section["page_end"] = max(
+            _safe_int(section["page_end"]) or 0, _safe_int(entry["page_end"]) or 0
+        ) or section["page_end"]
+
+    return {
+        "source_file": source,
+        "chunk_count": len(chunks),
+        "sections": sections,
+    }
+
+
+def _chunk_detail(
+    chunk_id: str,
+    retriever: Any,
+    document_registry: dict[str, dict[str, Any]],
+    material_index: dict[str, Any],
+    root: Path,
+) -> dict[str, Any]:
+    """Single chunk as reader-ready evidence (page images, doc summary, unit)."""
+    chunk = next(
+        (item for item in getattr(retriever, "chunks", []) if item.get("chunk_id") == chunk_id),
+        None,
+    )
+    if chunk is None:
+        raise LookupError(chunk_id)
+    return _attach_material_mapping(
+        _attach_document_registry(
+            _attach_page_images(dict(chunk), root),
+            document_registry,
+        ),
+        material_index,
+    )
 
 
 def _vehicle_catalog_summary() -> dict[str, Any]:
