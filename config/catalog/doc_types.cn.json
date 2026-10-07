@@ -1,0 +1,157 @@
+{
+  "version": "0.1.0",
+  "market": "CN",
+  "language": "zh-CN",
+  "display_name_cn": "维修资料类型受控枚举",
+  "source_policy": {
+    "status": "reference_seed",
+    "description": "Controlled vocabulary for doc_type metadata, aligned with common China repair-manual categories. Informed by a 2026-10-07 survey of mechanic-facing reference apps; only generic industry category names are used."
+  },
+  "doc_types": [
+    {
+      "code": "repair_manual",
+      "name_cn": "维修手册",
+      "aliases": ["维修手册", "修理手册", "service manual"]
+    },
+    {
+      "code": "wiring_diagram",
+      "name_cn": "电路图",
+      "aliases": ["电路图", "线路图", "电路图册", "wiring diagram"]
+    },
+    {
+      "code": "combined_manual",
+      "name_cn": "维修手册/电路图",
+      "aliases": ["维修手册/电路图", "维修手册电路图"]
+    },
+    {
+      "code": "body_paint_manual",
+      "name_cn": "钣喷手册",
+      "aliases": ["钣喷手册", "钣金手册", "喷漆手册", "车身钣喷"]
+    },
+    {
+      "code": "service_maintenance",
+      "name_cn": "保养手册",
+      "aliases": ["保养手册", "保养指南", "maintenance manual"]
+    },
+    {
+      "code": "technical_bulletin",
+      "name_cn": "技术通报",
+      "aliases": ["技术通报", "技术公告", "服务通报", "TSB"]
+    },
+    {
+      "code": "labor_operation",
+      "name_cn": "工时工序",
+      "aliases": ["工时工序", "工时", "工序", "维修工时"]
+    },
+    {
+      "code": "diagnostic_manual",
+      "name_cn": "诊断手册",
+      "aliases": ["诊断手册", "诊断指南", "故障诊断手册"]
+    },
+    {
+      "code": "parts_catalog",
+      "name_cn": "零件手册",
+      "aliases": ["零件手册", "零部件手册", "零件目录", "配件手册", "配件目录"]
+    },
+    {
+      "code": "owner_manual",
+      "name_cn": "用户手册",
+      "aliases": ["用户手册", "车主手册", "使用手册"]
+    },
+    {
+      "code": "operation_guide",
+      "name_cn": "操作指南",
+      "aliases": ["操作指南", "操作手册", "使用说明"]
+    },
+    {
+      "code": "fuse_box",
+      "name_cn": "保险盒",
+      "aliases": ["保险盒", "保险丝盒", "保险丝分布", "熔断器盒"]
+    },
+    {
+      "code": "ecu_location",
+      "name_cn": "控制单元位置",
+      "aliases": ["控制单元位置", "控制器位置", "ECU位置", "电脑位置"]
+    },
+    {
+      "code": "etm_location",
+      "name_cn": "ETM查位置",
+      "aliases": ["ETM查位置", "ETM位置"]
+    },
+    {
+      "code": "fluid_capacity",
+      "name_cn": "油液用量",
+      "aliases": ["油液用量", "油液容量", "油水用量", "液体容量"]
+    },
+    {
+      "code": "maintenance_schedule",
+      "name_cn": "保养周期",
+      "aliases": ["保养周期", "保养周期表", "保养计划"]
+    },
+    {
+      "code": "oil_filter",
+      "name_cn": "机油/机滤",
+      "aliases": ["机油/机滤", "机油机滤", "机油滤芯"]
+    },
+    {
+      "code": "maintenance_light_reset",
+      "name_cn": "保养灯复位",
+      "aliases": ["保养灯复位", "保养灯归零", "保养提醒复位"]
+    },
+    {
+      "code": "timing_removal",
+      "name_cn": "正时拆装",
+      "aliases": ["正时拆装", "正时校对", "正时皮带", "正时链条"]
+    },
+    {
+      "code": "overhaul_torque",
+      "name_cn": "大修力矩",
+      "aliases": ["大修力矩", "大修扭矩", "拧紧力矩", "标准力矩"]
+    },
+    {
+      "code": "accessory_belt",
+      "name_cn": "附件皮带",
+      "aliases": ["附件皮带", "皮带拆装", "正时附件皮带"]
+    },
+    {
+      "code": "air_filter",
+      "name_cn": "空气滤芯",
+      "aliases": ["空气滤芯", "空气滤清器", "空滤"]
+    },
+    {
+      "code": "cabin_filter",
+      "name_cn": "空调滤芯",
+      "aliases": ["空调滤芯", "空调滤清器", "花粉滤芯"]
+    },
+    {
+      "code": "spark_plug",
+      "name_cn": "火花塞",
+      "aliases": ["火花塞", "火花塞更换"]
+    },
+    {
+      "code": "battery",
+      "name_cn": "蓄电池",
+      "aliases": ["蓄电池", "电瓶", "电池更换"]
+    },
+    {
+      "code": "brake_pad",
+      "name_cn": "制动片",
+      "aliases": ["制动片", "刹车片", "制动摩擦片"]
+    },
+    {
+      "code": "drive_system",
+      "name_cn": "传动系统",
+      "aliases": ["传动系统", "变速箱", "驱动系统拆装"]
+    },
+    {
+      "code": "fuel_filter",
+      "name_cn": "燃油滤芯",
+      "aliases": ["燃油滤芯", "汽油滤芯", "柴油滤芯", "燃油滤清器"]
+    },
+    {
+      "code": "refrigerant_charge",
+      "name_cn": "制冷剂加注",
+      "aliases": ["制冷剂加注", "冷媒加注", "空调加氟", "制冷剂容量"]
+    }
+  ]
+}

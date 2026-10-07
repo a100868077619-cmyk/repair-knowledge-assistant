@@ -7,9 +7,35 @@ import re
 from typing import Any, Iterable
 
 
-VALID_ENERGY_TYPES = {"BEV", "PHEV", "EREV", "FCEV", "UNKNOWN"}
-VALID_SCOPES = {"new_energy_only"}
+VALID_ENERGY_TYPES = {"BEV", "PHEV", "EREV", "FCEV", "ICE_GAS", "ICE_DIESEL", "HEV", "UNKNOWN"}
+VALID_SCOPES = {"new_energy_only", "all_fuel_types"}
 VALID_MARKETS = {"CN"}
+
+# Per-brand drill-down dimension order (survey-informed, e.g. BMW uses
+# year -> engine -> model while Mercedes-Benz groups by chassis code first).
+VALID_DRILL_DIMENSIONS = {
+    "model_year",
+    "model",
+    "cc",
+    "engine_no",
+    "fuel_type",
+    "Chassis_code",
+    "transmission_detail",
+    "driving_mode",
+    "body_type",
+    "factory",
+    "notes",
+}
+
+VALID_VARIANT_LIST_FIELDS = (
+    "years",
+    "engines",
+    "chassis_codes",
+    "fuel_types",
+    "factories",
+    "model_names",
+    "driving_modes",
+)
 
 
 class CatalogValidationError(ValueError):
@@ -36,7 +62,9 @@ def validate_catalog(catalog: dict[str, Any]) -> None:
     if catalog.get("market") not in VALID_MARKETS:
         raise CatalogValidationError("vehicle catalog market must be CN")
     if catalog.get("scope") not in VALID_SCOPES:
-        raise CatalogValidationError("vehicle catalog scope must be new_energy_only")
+        raise CatalogValidationError(
+            f"vehicle catalog scope must be one of {sorted(VALID_SCOPES)}"
+        )
     if not catalog.get("groups"):
         raise CatalogValidationError("vehicle catalog must contain at least one group")
 
@@ -57,6 +85,7 @@ def validate_catalog(catalog: dict[str, Any]) -> None:
         for brand in group.get("brands", []):
             _require_fields(brand, ("brand_id", "name_cn", "series"), "brand")
             _check_id(brand["brand_id"], "brand_id", seen_ids)
+            _validate_brand_extensions(brand)
             _register_aliases(
                 brand_alias_owner,
                 brand["brand_id"],
@@ -67,6 +96,7 @@ def validate_catalog(catalog: dict[str, Any]) -> None:
                 _require_fields(series, ("series_id", "name_cn", "models"), "series")
                 _check_id(series["series_id"], "series_id", seen_ids)
                 _reject_empty_aliases(series.get("aliases", []), series["series_id"])
+                _validate_series_variants(series)
 
                 for model in series.get("models", []):
                     _require_fields(model, ("model_id", "name_cn", "energy_type", "vehicle_class"), "model")
@@ -85,6 +115,43 @@ def validate_catalog(catalog: dict[str, Any]) -> None:
                         raise CatalogValidationError(f"duplicate vehicle path: {path_key}")
                     seen_paths.add(path_key)
                     _reject_empty_aliases(model.get("aliases", []), model["model_id"])
+
+
+def _validate_brand_extensions(brand: dict[str, Any]) -> None:
+    """Validate optional v0.2 brand fields: initial, name_en, drill_config."""
+    initial = brand.get("initial")
+    if initial is not None and not re.fullmatch(r"[A-Z]", str(initial)):
+        raise CatalogValidationError(f"brand initial must be one A-Z letter: {initial!r}")
+    name_en = brand.get("name_en")
+    if name_en is not None and not str(name_en).strip():
+        raise CatalogValidationError(f"brand name_en must be non-empty: {brand.get('brand_id')}")
+    drill = brand.get("drill_config")
+    if drill is not None:
+        if not isinstance(drill, list) or not drill:
+            raise CatalogValidationError(f"brand drill_config must be a non-empty list: {brand.get('brand_id')}")
+        unknown = [dim for dim in drill if dim not in VALID_DRILL_DIMENSIONS]
+        if unknown:
+            raise CatalogValidationError(
+                f"brand drill_config has unknown dimensions {unknown} on {brand.get('brand_id')}"
+            )
+
+
+def _validate_series_variants(series: dict[str, Any]) -> None:
+    """Validate optional v0.2 series.variants summary (surveyed variant skeleton)."""
+    variants = series.get("variants")
+    if variants is None:
+        return
+    if not isinstance(variants, dict):
+        raise CatalogValidationError(f"series variants must be an object: {series['series_id']}")
+    for field in VALID_VARIANT_LIST_FIELDS:
+        values = variants.get(field)
+        if values is None:
+            continue
+        if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
+            raise CatalogValidationError(f"series variants.{field} must be a list of non-empty strings: {series['series_id']}")
+    count = variants.get("variant_count")
+    if count is not None and (not isinstance(count, int) or isinstance(count, bool) or count < 0):
+        raise CatalogValidationError(f"series variants.variant_count must be a non-negative int: {series['series_id']}")
 
 
 def build_alias_index(catalog: dict[str, Any]) -> list[dict[str, Any]]:
