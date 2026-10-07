@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "packages" / "verification"))
 sys.path.insert(0, str(ROOT / "packages" / "observability"))
 sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 
-from catalog import load_catalog, load_repair_catalog, parse_query_intent
+from catalog import load_catalog, load_doc_type_catalog, load_repair_catalog, parse_query_intent
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 SUPPORTED_UPLOAD_SUFFIXES = {
@@ -42,6 +42,8 @@ SUPPORTED_UPLOAD_SUFFIXES = {
 }
 DEFAULT_UPLOAD_TIMEOUT_SECONDS = 180
 VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.nev.seed.json"
+FULL_VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.full.seed.json"
+DOC_TYPES_PATH = ROOT / "config" / "catalog" / "doc_types.cn.json"
 REPAIR_CATALOG_PATH = ROOT / "config" / "catalog" / "repair_system_tree.cn.json"
 REPAIR_ENTITY_SYNONYMS_PATH = ROOT / "config" / "catalog" / "repair_entity_synonyms.cn.json"
 DOCUMENT_REGISTRY_PATH = ROOT / "data" / "registry" / "document_registry.jsonl"
@@ -1559,8 +1561,17 @@ def _attach_document_to_material_unit(
     return enriched
 
 
+def _resolve_vehicle_catalog_file() -> tuple[str, Path]:
+    """Prefer the full-market catalog (Plan-B scope, 2026-10-07); fall back to
+    the NEV seed only when the full seed is absent (older checkout / deploy)."""
+    if FULL_VEHICLE_CATALOG_PATH.exists():
+        return "vehicle_catalog.cn.full.seed.json", FULL_VEHICLE_CATALOG_PATH
+    return "vehicle_catalog.cn.nev.seed.json", VEHICLE_CATALOG_PATH
+
+
 def _load_vehicle_catalog():
-    return load_catalog(_catalog_path_from_oss_or_local("vehicle_catalog.cn.nev.seed.json", VEHICLE_CATALOG_PATH))
+    filename, fallback_path = _resolve_vehicle_catalog_file()
+    return load_catalog(_catalog_path_from_oss_or_local(filename, fallback_path))
 
 
 def _load_repair_catalog():
@@ -1619,12 +1630,18 @@ def _local_catalog_is_newer(fallback_path: Path, cache_path: Path) -> bool:
 
 
 def _catalog_source_status() -> dict[str, Any]:
-    vehicle_path = _catalog_path_from_oss_or_local("vehicle_catalog.cn.nev.seed.json", VEHICLE_CATALOG_PATH)
+    vehicle_filename, vehicle_fallback = _resolve_vehicle_catalog_file()
+    vehicle_path = _catalog_path_from_oss_or_local(vehicle_filename, vehicle_fallback)
     repair_path = _catalog_path_from_oss_or_local("repair_system_tree.cn.json", REPAIR_CATALOG_PATH)
     return {
         "vehicle_catalog": {
-            "source": "oss_cache" if vehicle_path != VEHICLE_CATALOG_PATH else "local_fallback",
+            "source": "oss_cache" if vehicle_path != vehicle_fallback else "local_fallback",
+            "file": vehicle_filename,
             "path": str(vehicle_path),
+        },
+        "doc_types": {
+            "source": "local",
+            "path": str(DOC_TYPES_PATH),
         },
         "repair_catalog": {
             "source": "oss_cache" if repair_path != REPAIR_CATALOG_PATH else "local_fallback",
@@ -1850,11 +1867,19 @@ def _upload_schema() -> dict[str, Any]:
             )
 
     doc_types: list[dict[str, Any]] = []
-    for unit in repair_catalog.get("material_unit_types", []):
-        code = str(unit.get("code") or "").strip()
-        name_cn = str(unit.get("name_cn") or "").strip()
-        if not code:
+    seen_doc_values: set[str] = set()
+    # controlled vocabulary first (aligned codes), then any material unit types
+    # from the repair tree that the enum does not cover yet
+    doc_type_enum = load_doc_type_catalog(DOC_TYPES_PATH).doc_types()
+    for item in doc_type_enum + [
+        {"code": unit.get("code"), "name_cn": unit.get("name_cn")}
+        for unit in repair_catalog.get("material_unit_types", [])
+    ]:
+        code = str(item.get("code") or "").strip()
+        name_cn = str(item.get("name_cn") or "").strip()
+        if not code or code in seen_doc_values:
             continue
+        seen_doc_values.add(code)
         doc_types.append(
             {
                 "label": name_cn or code,

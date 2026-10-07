@@ -80,7 +80,7 @@ const uploadTitleInput = uploadForm.querySelector('input[name="upload_title"]');
 
 const MAX_UPLOAD_SIZE_MB = 100;
 const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-const UI_BUILD_ID = "20260608-task-open-v24";
+const UI_BUILD_ID = "20261007-full-catalog-v25";
 const SUPPORTED_UPLOAD_EXTENSIONS = [".pdf", ".txt", ".md", ".docx", ".csv", ".tsv", ".xlsx", ".jpg", ".jpeg", ".png", ".tif", ".tiff"];
 const API_HEALTH_CHECK_INTERVAL_MS = 15000;
 const RECENT_QUERY_STORAGE_KEY = "repair-web-recent-queries-v1";
@@ -472,9 +472,10 @@ async function loadVehicleCatalogStatus() {
       throw new Error(data.error || "读取车型目录失败。");
     }
     const counts = data.counts || {};
+    const scopeLabel = data.scope === "all_fuel_types" ? "CN 全品牌目录" : "CN 新能源目录";
     const vehicleSource = sourceData && sourceData.vehicle_catalog ? sourceData.vehicle_catalog.source : "unknown";
     const repairSource = sourceData && sourceData.repair_catalog ? sourceData.repair_catalog.source : "unknown";
-    vehicleCatalogStatusEl.textContent = `CN 新能源目录：${counts.brands || 0} 个品牌，${counts.series || 0} 个车系，${counts.models || 0} 个车型。来源：vehicle=${vehicleSource} / repair=${repairSource}`;
+    vehicleCatalogStatusEl.textContent = `${scopeLabel}：${counts.brands || 0} 个品牌，${counts.series || 0} 个车系，${counts.models || 0} 个车型。来源：vehicle=${vehicleSource} / repair=${repairSource}`;
   } catch (error) {
     vehicleCatalogStatusEl.textContent = `车型目录不可用：${cleanErrorMessage(error.message)}`;
   }
@@ -726,7 +727,7 @@ function applyVehicleMatch(data) {
 
   if (!intent.matched) {
     if (vehicleMatchResultEl) {
-      vehicleMatchResultEl.textContent = "未从问题中识别出新能源车型目录项。";
+      vehicleMatchResultEl.textContent = "未从问题中识别出车型目录项。";
     }
     return;
   }

@@ -1,10 +1,10 @@
-const CACHE_NAME = "repair-web-shell-20260606-recent-queries-collapsed-v13";
+const CACHE_NAME = "repair-web-shell-20261007-full-catalog-v25";
 const SHELL_URLS = [
   "./",
   "./index.html",
   "./config.js",
-  "./styles.css?v=20260606-recent-queries-collapsed-v13",
-  "./app.js?v=20260606-recent-queries-collapsed-v13",
+  "./styles.css?v=20261007-full-catalog-v25",
+  "./app.js?v=20261007-full-catalog-v25",
   "./duplicate-upload.js",
   "./manifest.webmanifest",
   "./icon.svg",
