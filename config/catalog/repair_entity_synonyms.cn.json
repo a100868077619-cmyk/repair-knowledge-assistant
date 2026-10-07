@@ -119,6 +119,78 @@
         "针脚",
         "插头"
       ]
+    },
+    {
+      "entity_id": "reference.fuse_reference",
+      "entity_type": "reference",
+      "canonical_name": "保险丝",
+      "system_id": "electrical",
+      "synonyms": [
+        "保险丝",
+        "熔断器",
+        "保险",
+        "保险丝位",
+        "保险丝盒",
+        "保险位"
+      ],
+      "broad_terms": [
+        "供电",
+        "电源",
+        "电路"
+      ]
+    },
+    {
+      "entity_id": "reference.relay_reference",
+      "entity_type": "reference",
+      "canonical_name": "继电器",
+      "system_id": "electrical",
+      "synonyms": [
+        "继电器",
+        "主继电器",
+        "电源继电器",
+        "控制继电器",
+        "继电器盒"
+      ],
+      "broad_terms": [
+        "供电",
+        "控制",
+        "电路"
+      ]
+    },
+    {
+      "entity_id": "reference.connector_reference",
+      "entity_type": "reference",
+      "canonical_name": "连接器",
+      "system_id": "electrical",
+      "synonyms": [
+        "连接器",
+        "插接器",
+        "接插件",
+        "插头",
+        "插座"
+      ],
+      "broad_terms": [
+        "端子",
+        "线束",
+        "电路"
+      ]
+    },
+    {
+      "entity_id": "reference.ground_point_reference",
+      "entity_type": "reference",
+      "canonical_name": "搭铁点",
+      "system_id": "electrical",
+      "synonyms": [
+        "搭铁点",
+        "搭铁",
+        "接地点",
+        "地线点"
+      ],
+      "broad_terms": [
+        "电路",
+        "线束",
+        "供电"
+      ]
     }
   ]
 }

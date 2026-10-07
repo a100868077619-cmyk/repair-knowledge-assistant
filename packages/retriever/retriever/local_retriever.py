@@ -38,6 +38,12 @@ DOMAIN_TERMS = (
     "车载电网",
     "传感器",
     "继电器",
+    "保险丝",
+    "熔断器",
+    "连接器",
+    "搭铁",
+    "搭铁点",
+    "接地点",
     "控制器",
     "控制面板",
     "组合仪表",
@@ -380,6 +386,7 @@ def _rerank_score(
         _metadata_query_affinity(query, chunk)
         + _keyword_field_bonus(query_tokens, chunk)
         + _detected_value_bonus(query, chunk)
+        + _identifier_family_bonus(query, chunk)
         + _whole_query_substring_bonus(query, text)
         + _compact_chunk_bonus(query_terms, text_tokens)
         + _content_unit_bonus(query_tokens, chunk)
@@ -425,6 +432,9 @@ def _keyword_field_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float
     if query_tokens & {"wiring", "connector", "pin", "fuse", "relay", "电路", "端子图", "端子", "插头", "针脚"}:
         if chunk.get("chunk_type") == "wiring":
             bonus += 0.9
+    if query_tokens & {"保险丝", "熔断器", "继电器", "连接器", "搭铁", "搭铁点", "接地点"}:
+        if chunk.get("chunk_type") in {"wiring", "system_diagram"}:
+            bonus += 1.1
     if query_tokens & {
         "diagram",
         "system",
@@ -471,6 +481,11 @@ def _body_phrase_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float:
         ("行李箱盖调整", 1.4),
         ("ecu 端子", 1.4),
         ("端子图", 1.2),
+        ("保险丝", 1.2),
+        ("熔断器", 1.2),
+        ("继电器", 1.2),
+        ("连接器", 1.2),
+        ("搭铁点", 1.2),
     ):
         if term in body and term in query_tokens:
             bonus += weight
@@ -625,6 +640,30 @@ def _detected_value_bonus(query: str, chunk: dict[str, Any]) -> float:
     return bonus
 
 
+def _identifier_family_bonus(query: str, chunk: dict[str, Any]) -> float:
+    compact_query = _compact_match_text(query)
+    if not compact_query:
+        return 0.0
+    body = _compact_match_text(
+        " ".join(
+            str(chunk.get(field) or "")
+            for field in ("section_title", "chunk_type", "doc_type", "text")
+        )
+    )
+    bonus = 0.0
+    for terms, weight in (
+        (("保险丝", "熔断器", "保险位"), 1.0),
+        (("继电器", "主继电器", "控制继电器"), 1.0),
+        (("连接器", "插接器", "接插件", "插头"), 0.9),
+        (("搭铁点", "搭铁", "接地点"), 0.9),
+    ):
+        if any(_compact_match_text(term) in compact_query for term in terms) and any(
+            _compact_match_text(term) in body for term in terms
+        ):
+            bonus += weight
+    return bonus
+
+
 def _query_matches_detected_value(query: str, value: str) -> bool:
     normalized_query = re.sub(r"[^A-Z0-9\u4e00-\u9fff]+", "", str(query or "").upper())
     normalized_value = re.sub(r"[^A-Z0-9\u4e00-\u9fff]+", "", str(value or "").upper())
@@ -663,9 +702,21 @@ def _intent_bonus(query: str, chunk_type: str) -> float:
 
 def _exact_value_bonus(query: str, text: str) -> float:
     query_codes = set(DTC_CODE_PATTERN.findall(query))
+    bonus = 0.0
     if query_codes and {code.upper() for code in query_codes} & {code.upper() for code in DTC_CODE_PATTERN.findall(text)}:
-        return 1.5
-    return 0.0
+        bonus += 1.5
+    compact_query = _compact_match_text(query)
+    compact_text = _compact_match_text(text)
+    for value in re.findall(r"\b(?:[A-Z]{1,6}-?[A-Z0-9]{1,6}|[A-Z]{1,3}[0-9]{1,4})\b", str(query or "").upper()):
+        normalized = _compact_match_text(value)
+        if (
+            len(normalized) >= 4
+            and any(char.isalpha() for char in normalized)
+            and any(char.isdigit() for char in normalized)
+            and normalized in compact_text
+        ):
+            bonus += 0.9
+    return bonus
 
 
 

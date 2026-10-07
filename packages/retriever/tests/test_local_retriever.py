@@ -386,6 +386,80 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].chunk["chunk_id"], "chk_epb_connector")
 
+    def test_prefers_fuse_reference_page_over_generic_power_page(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_power_overview",
+                "document_id": "doc_power_overview",
+                "chunk_type": "system_overview",
+                "text": "车身电源分配与供电概览，检查电源与电路状态。",
+                "source_file": "power-overview.pdf",
+                "source_uri": "oss://repair-knowledge/raw/power-overview.pdf",
+                "page_start": 2,
+                "page_end": 2,
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_fuse_reference",
+                "document_id": "doc_fuse_reference",
+                "chunk_type": "wiring",
+                "text": "保险丝 F10 为 EPB 控制器供电，保险丝盒位置与额定电流见下表。",
+                "section_title": "保险丝盒",
+                "source_file": "epb-fuse.pdf",
+                "source_uri": "oss://repair-knowledge/raw/epb-fuse.pdf",
+                "page_start": 4,
+                "page_end": 4,
+                "metadata": {
+                    "detected_values": {"wiring_refs": ["F10"]},
+                    "extracted_entities": [
+                        {"entity_type": "fuse_id", "value": "F10", "normalized_value": "F10", "raw_text": "F10", "confidence": 0.9, "source": "regex"},
+                    ],
+                },
+            },
+        ])
+
+        results = retriever.search("保险丝F10", top_k=2)
+
+        self.assertGreaterEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_fuse_reference")
+
+    def test_prefers_ground_point_reference_page_over_generic_ground_text(self) -> None:
+        retriever = LocalRetriever([
+            {
+                "chunk_id": "chk_generic_ground",
+                "document_id": "doc_generic_ground",
+                "chunk_type": "procedure",
+                "text": "检查接地线路是否松动，确认供电与搭铁正常。",
+                "source_file": "generic-ground.pdf",
+                "source_uri": "oss://repair-knowledge/raw/generic-ground.pdf",
+                "page_start": 6,
+                "page_end": 6,
+                "metadata": {"detected_values": {}},
+            },
+            {
+                "chunk_id": "chk_ground_point_reference",
+                "document_id": "doc_ground_point_reference",
+                "chunk_type": "wiring",
+                "text": "搭铁点 G104 位于左前纵梁内侧，检查搭铁点 G104 电阻与紧固状态。",
+                "section_title": "搭铁点位置图",
+                "source_file": "ground-point.pdf",
+                "source_uri": "oss://repair-knowledge/raw/ground-point.pdf",
+                "page_start": 9,
+                "page_end": 9,
+                "metadata": {
+                    "detected_values": {"wiring_refs": ["G104"]},
+                    "extracted_entities": [
+                        {"entity_type": "ground_point", "value": "G104", "normalized_value": "G104", "raw_text": "G104", "confidence": 0.9, "source": "regex"},
+                    ],
+                },
+            },
+        ])
+
+        results = retriever.search("搭铁点G104", top_k=2)
+
+        self.assertGreaterEqual(len(results), 1)
+        self.assertEqual(results[0].chunk["chunk_id"], "chk_ground_point_reference")
+
     def test_retrieves_system_diagram_by_diagram_metadata(self) -> None:
         retriever = LocalRetriever([
             {
