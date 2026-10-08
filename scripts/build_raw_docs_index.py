@@ -65,6 +65,9 @@ def parse_key(oss_key: str, bucket: str) -> dict | None:
     path = Path(key)
     if path.suffix.lower() not in SUPPORTED_SUFFIXES:
         return None
+    if "/_assets/" in key:
+        # in-document images and linked fragments are assets, not catalog docs
+        return None
     parts = key.split("/")
     brand = series = year = system = doc_type = ""
     chapters: list[str] = []
