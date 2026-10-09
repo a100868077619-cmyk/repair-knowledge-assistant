@@ -75,10 +75,28 @@ export function matchVehicle(query) {
   });
 }
 
-export function runQuery(question, filters = {}) {
+export async function getQueryFilters(scope = {}) {
+  const filters = Object.fromEntries(['brand', 'model', 'doc_type'].filter(key => typeof scope[key] === 'string' && scope[key].trim()).map(key => [key, scope[key]]));
+  if (scope.brand_id) {
+    const detail = await getBrandDetail(scope.brand_id);
+    filters.brand = detail.brand.name_cn;
+    if (scope.series_id) {
+      const series = detail.series.find(item => item.series_id === scope.series_id);
+      if (!series) throw new ApiError('所选车系不属于该品牌', 400);
+      filters.model = /^[a-z]$/i.test(series.name_cn)
+        ? `${detail.brand.name_en || detail.brand.name_cn} ${series.name_cn}`
+        : series.name_cn;
+    }
+  } else if (scope.series_id) {
+    throw new ApiError('选择车系前需要选择品牌', 400);
+  }
+  return filters;
+}
+
+export function runQuery(question, filters = {}, { autoRelaxFilters = true } = {}) {
   return request("/query", {
     method: "POST",
-    body: JSON.stringify({ question, filters, top_k: 5 }),
+    body: JSON.stringify({ question, filters, top_k: 5, auto_relax_filters: autoRelaxFilters }),
   });
 }
 
@@ -90,6 +108,10 @@ export function getChunkDetail(chunkId) {
   return request(`/chunks/${encodeURIComponent(chunkId)}`);
 }
 
-export function rawDocSearch(query) {
-  return request(`/raw-docs/search?q=${encodeURIComponent(query)}`);
+export function rawDocSearch(query, scope = {}) {
+  const params = new URLSearchParams({ q: query });
+  for (const key of ['brand_id', 'series_id', 'doc_type']) {
+    if (typeof scope[key] === 'string' && scope[key].trim()) params.set(key, scope[key]);
+  }
+  return request(`/raw-docs/search?${params}`);
 }

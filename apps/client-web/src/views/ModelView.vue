@@ -44,9 +44,17 @@ onMounted(async () => {
 function searchDocType(docType) {
   const brand = detail.value?.brand?.name_cn || "";
   const seriesName = series.value?.name_cn || "";
+  const englishBrand = detail.value?.brand?.name_en || "";
+  const modelScope = /^[a-z]$/i.test(seriesName)
+    ? `${englishBrand || brand} ${seriesName}`
+    : seriesName;
   router.push({
     name: "search",
-    query: { q: `${brand} ${seriesName} ${docType.label}`.trim(), doc_type: docType.value },
+    query: {
+      q: `${brand} ${seriesName} ${docType.label}`.trim(),
+      brand, model: modelScope, brand_id: detail.value.brand.brand_id,
+      series_id: series.value.series_id, doc_type: docType.value, doc_label: docType.label,
+    },
   });
 }
 </script>
@@ -67,7 +75,7 @@ function searchDocType(docType) {
     <template v-if="series">
       <h1>{{ series.name_cn }}</h1>
       <div class="veh-info">
-        <span class="kv" v-if="series.year_range.length === 2">年款范围<b>{{ series.year_range[1] }} – {{ series.year_range[0] }}</b></span>
+        <span class="kv" v-if="series.year_range.length === 2">年款范围<b>{{ series.year_range[0] }}<template v-if="series.year_range[0] !== series.year_range[1]"> – {{ series.year_range[1] }}</template></b></span>
         <span class="kv" v-if="series.fuel_types.length">燃油类型<b>{{ series.fuel_types.slice(0, 4).join(" / ") }}</b></span>
         <span class="kv" v-if="series.chassis_codes.length">底盘码<b>{{ series.chassis_codes.slice(0, 3).join(" / ") }}</b></span>
         <span class="kv" v-if="series.factories.length">工厂<b>{{ series.factories[0] }}</b></span>

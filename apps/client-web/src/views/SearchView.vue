@@ -1,7 +1,7 @@
 <script setup>
-import { onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { apiBase, apiUrl, matchVehicle, rawDocSearch, runQuery } from "../api";
+import { apiBase, apiUrl, getQueryFilters, matchVehicle, rawDocSearch, runQuery } from "../api";
 import { addRecentQuery, saveSearchContext } from "../store";
 
 const route = useRoute();
@@ -14,26 +14,41 @@ const docResults = ref(null);
 const verification = ref(null);
 const loading = ref(false);
 const error = ref("");
+const filters = computed(() => Object.fromEntries(['brand', 'model', 'doc_type'].filter(key => typeof route.query[key] === 'string' && route.query[key].trim()).map(key => [key, route.query[key]])));
+let latestSearch = 0;
+onBeforeUnmount(() => { latestSearch++; });
+
+async function clearFilters() {
+  await router.replace({name:'search',query:{q:question.value.trim(),mode:mode.value}});
+  await search();
+}
 
 async function search() {
   const q = question.value.trim();
   if (!q) return;
-  router.replace({ name: "search", query: { ...route.query, q, mode: mode.value } });
+  await router.replace({ name: "search", query: { ...route.query, q, mode: mode.value } });
+  const searchId = ++latestSearch;
+  const scope = {...route.query};
   loading.value = true;
   error.value = "";
   results.value = null;
   docResults.value = null;
   intent.value = null;
+  verification.value = null;
   try {
     if (mode.value === "docs") {
-      docResults.value = await rawDocSearch(q);
+      const docs = await rawDocSearch(q, scope);
+      if (searchId !== latestSearch) return;
+      docResults.value = docs;
       addRecentQuery(q);
       return;
     }
+    const queryFilters = await getQueryFilters(scope);
     const [queryResult, matchResult] = await Promise.all([
-      runQuery(q),
+      runQuery(q, queryFilters, {autoRelaxFilters:Object.keys(queryFilters).length === 0}),
       matchVehicle(q),
     ]);
+    if (searchId !== latestSearch) return;
     results.value = queryResult;
     verification.value = queryResult.verification || null;
     intent.value = matchResult;
@@ -45,9 +60,9 @@ async function search() {
     });
     addRecentQuery(q);
   } catch (err) {
-    error.value = err.message;
+    if (searchId === latestSearch) error.value = err.message;
   } finally {
-    loading.value = false;
+    if (searchId === latestSearch) loading.value = false;
   }
 }
 
@@ -95,6 +110,11 @@ watch(
       <button :class="{ on: mode === 'evidence' }" @click="switchMode('evidence')">证据检索</button>
       <button :class="{ on: mode === 'docs' }" @click="switchMode('docs')">文档直查</button>
     </div>
+
+    <p v-if="Object.keys(filters).length" class="scope-bar">
+      已限定：{{ filters.brand }} {{ filters.model }} {{ route.query.doc_label || filters.doc_type || '' }}
+      <button @click="clearFilters">清除筛选</button>
+    </p>
     <div class="search-row">
       <input
         v-model="question"
@@ -148,7 +168,7 @@ watch(
       <div class="refuse">
         <b>未找到精准资料</b>
         <p class="muted">
-          检索到的候选未能通过核心实体门控，系统不返回弱相关页面凑数。
+          当前条件下没有足够的有效证据，系统不返回其他车型或弱相关页面凑数。
           建议补充具体车系/系统/故障码后重试。
         </p>
       </div>
@@ -206,6 +226,8 @@ watch(
   font-size: 13.5px;
 }
 .small { font-size: 12.5px; }
+.scope-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--primary); }
+.scope-bar button { border:1px solid var(--border); background:white; border-radius:var(--radius-btn); padding:5px 8px; color:var(--primary); cursor:pointer; }
 .veri { margin: 14px 0 10px; font-size: 14px; }
 .ok { color: var(--success); }
 .warn { color: var(--warning); }

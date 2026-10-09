@@ -36,7 +36,8 @@ function yearText(series) {
   if (!series.year_range || series.year_range.length < 2) {
     return series.years.length === 1 ? series.years[0] : "年份待补充";
   }
-  return `${series.year_range[1]} – ${series.year_range[0]}`;
+  const [first, last] = series.year_range;
+  return first === last ? first : `${first} – ${last}`;
 }
 </script>
 

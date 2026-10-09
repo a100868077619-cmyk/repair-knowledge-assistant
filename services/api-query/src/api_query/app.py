@@ -160,9 +160,14 @@ def create_handler(chunks_path: Path):
                 return
 
             if parsed.path == "/raw-docs/search":
-                raw_query = (parse_qs(parsed.query).get("q") or [""])[0]
+                raw_params = parse_qs(parsed.query)
+                raw_query = (raw_params.get("q") or [""])[0]
                 try:
-                    self._send_json(HTTPStatus.OK, _raw_doc_search(raw_query))
+                    scope = {key: values[0] for key, values in raw_params.items() if key in {"brand_id", "series_id", "doc_type"}}
+                    rows = _raw_doc_scope_rows(_load_raw_docs_index(), scope)
+                    self._send_json(HTTPStatus.OK, _raw_doc_search(raw_query, rows=rows))
+                except (LookupError, ValueError) as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 except Exception as exc:
                     self._send_json(
                         HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -2155,6 +2160,33 @@ def _load_raw_docs_index() -> list[dict[str, Any]]:
     ]
     _RAW_DOCS_INDEX_CACHE.update({"mtime": mtime, "rows": rows})
     return rows
+
+
+def _raw_doc_scope_rows(rows: list[dict[str, Any]], scope: dict[str, str]) -> list[dict[str, Any]]:
+    """Use the selected catalog identity before keyword ranking stored originals."""
+    def normalized(value: Any) -> str:
+        return re.sub(r"[\s_-]+", "", str(value or "")).casefold()
+
+    brand_id, series_id = scope.get("brand_id"), scope.get("series_id")
+    if series_id and not brand_id:
+        raise ValueError("series_id requires brand_id")
+    selected = rows
+    if brand_id:
+        detail = _catalog_tree_brand(brand_id)
+        brand = detail["brand"]
+        names = {normalized(brand[key]) for key in ("name_cn", "name_en", "brand_id") if brand.get(key)}
+        selected = [r for r in selected if normalized(r.get("brand")) in names]
+        if series_id:
+            series = next((s for s in detail["series"] if s["series_id"] == series_id), None)
+            if series is None:
+                raise LookupError("Series does not belong to selected brand")
+            names = {normalized(v) for v in [series["name_cn"], *series["aliases"]] if v}
+            if brand.get("name_en"):
+                names.update(normalized(f'{brand["name_en"]} {v}') for v in [series["name_cn"], *series["aliases"]] if v)
+            selected = [r for r in selected if normalized(r.get("series")) in names]
+    if scope.get("doc_type"):
+        selected = [r for r in selected if r.get("doc_type") == scope["doc_type"]]
+    return selected
 
 
 def _raw_doc_search(query: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
