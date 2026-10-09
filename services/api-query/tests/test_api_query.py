@@ -838,6 +838,214 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual(filtered, evidence)
 
+    def test_core_entity_filter_blocks_weak_fuse_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.fuse_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "保险丝",
+                    "synonyms": ["保险丝", "熔断器", "保险位"],
+                    "broad_terms": ["供电", "电源", "电路"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("保险丝", registry)
+        evidence = [
+            {
+                "text": "车身电源分配与供电概览，检查电源与电路状态。",
+                "source_file": "power-overview.pdf",
+                "page_start": 2,
+                "page_end": 2,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_fuse_reference_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.fuse_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "保险丝",
+                    "synonyms": ["保险丝", "熔断器", "保险位"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("保险丝", registry)
+        evidence = [
+            {
+                "text": "保险丝 F10 为 EPB 控制器供电，保险丝盒位置与额定电流见下表。",
+                "source_file": "epb-fuse.pdf",
+                "page_start": 4,
+                "page_end": 4,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
+    def test_core_entity_filter_blocks_weak_connector_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.connector_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "连接器",
+                    "synonyms": ["连接器", "插接器", "接插件", "插头"],
+                    "broad_terms": ["端子", "线束", "电路"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("连接器", registry)
+        evidence = [
+            {
+                "text": "检查线束与端子压接状态，确认电路无松脱。",
+                "source_file": "harness-check.pdf",
+                "page_start": 5,
+                "page_end": 5,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_connector_reference_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.connector_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "连接器",
+                    "synonyms": ["连接器", "插接器", "接插件", "插头"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("连接器", registry)
+        evidence = [
+            {
+                "text": "连接器 EPB-C1 端子 A12 通过保险丝 F10 供电，继电器 R1 控制。",
+                "source_file": "epb-connector.pdf",
+                "page_start": 4,
+                "page_end": 4,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
+    def test_core_entity_filter_blocks_weak_relay_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.relay_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "继电器",
+                    "synonyms": ["继电器", "主继电器", "控制继电器"],
+                    "broad_terms": ["供电", "控制", "电路"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("继电器", registry)
+        evidence = [
+            {
+                "text": "控制电路逻辑说明，确认供电与控制信号时序。",
+                "source_file": "control-logic.pdf",
+                "page_start": 8,
+                "page_end": 8,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_relay_reference_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.relay_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "继电器",
+                    "synonyms": ["继电器", "主继电器", "控制继电器"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("继电器", registry)
+        evidence = [
+            {
+                "text": "继电器 R1 控制 EPB 电机供电，继电器线圈搭铁由控制器驱动。",
+                "source_file": "epb-relay.pdf",
+                "page_start": 6,
+                "page_end": 6,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
+    def test_core_entity_filter_blocks_weak_ground_point_match(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.ground_point_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "搭铁点",
+                    "synonyms": ["搭铁点", "搭铁", "接地点", "地线点"],
+                    "broad_terms": ["电路", "线束", "供电"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("搭铁点", registry)
+        evidence = [
+            {
+                "text": "检查供电与接地线路是否正常，确认线束无腐蚀。",
+                "source_file": "generic-ground-check.pdf",
+                "page_start": 7,
+                "page_end": 7,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(len(core_entities), 1)
+        self.assertEqual(filtered, [])
+
+    def test_core_entity_filter_keeps_exact_ground_point_reference_page(self) -> None:
+        registry = {
+            "entities": [
+                {
+                    "entity_id": "reference.ground_point_reference",
+                    "entity_type": "reference",
+                    "canonical_name": "搭铁点",
+                    "synonyms": ["搭铁点", "搭铁", "接地点", "地线点"],
+                }
+            ]
+        }
+        core_entities = _match_core_repair_entities("搭铁点", registry)
+        evidence = [
+            {
+                "text": "搭铁点 G104 位于左前纵梁内侧，检查搭铁点 G104 电阻与紧固状态。",
+                "source_file": "ground-point.pdf",
+                "page_start": 9,
+                "page_end": 9,
+            }
+        ]
+
+        filtered = _filter_evidence_by_core_entities(evidence, core_entities)
+
+        self.assertEqual(filtered, evidence)
+
     def test_query_blocks_weak_match_when_core_entity_is_missing(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
@@ -1257,6 +1465,350 @@ class ApiQueryTest(unittest.TestCase):
             self.assertTrue(payload["evidence"])
             self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_tang_hvil")
             self.assertIn("高压互锁", payload["evidence"][0]["text"])
+
+    def test_query_prefers_fuse_reference_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_fuse_reference",
+                    "document_id": "doc_fuse_reference",
+                    "chunk_type": "wiring",
+                    "text": "保险丝 F10 为 EPB 控制器供电，保险丝盒位置与额定电流见下表。",
+                    "section_title": "保险丝盒",
+                    "source_file": "epb-fuse.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/electrical/doc_type/repair_manual/epb-fuse.pdf",
+                    "page_start": 4,
+                    "page_end": 4,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                    "metadata": {
+                        "detected_values": {"wiring_refs": ["F10"]},
+                        "extracted_entities": [
+                            {"entity_type": "fuse_id", "value": "F10", "normalized_value": "F10", "raw_text": "F10", "confidence": 0.9, "source": "regex"},
+                        ],
+                    },
+                },
+                {
+                    "chunk_id": "chk_power_overview",
+                    "document_id": "doc_power_overview",
+                    "chunk_type": "system_overview",
+                    "text": "车身电源分配与供电概览，检查电源与电路状态。",
+                    "source_file": "power-overview.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/power-overview.pdf",
+                    "page_start": 2,
+                    "page_end": 2,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                },
+            ]
+            chunks_path.write_text(
+                "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks),
+                encoding="utf-8",
+            )
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "reference.fuse_reference",
+                                "entity_type": "reference",
+                                "canonical_name": "保险丝",
+                                "synonyms": ["保险丝", "熔断器", "保险位"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "秦保险丝F10", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["answer_mode"], "evidence_only")
+            self.assertTrue(payload["evidence"])
+            self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_fuse_reference")
+
+    def test_query_prefers_connector_reference_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_connector_reference",
+                    "document_id": "doc_connector_reference",
+                    "chunk_type": "wiring",
+                    "text": "连接器 EPB-C1 端子 A12 通过保险丝 F10 供电，继电器 R1 控制。",
+                    "section_title": "连接器视图",
+                    "source_file": "epb-connector.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/electrical/doc_type/repair_manual/epb-connector.pdf",
+                    "page_start": 4,
+                    "page_end": 4,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                    "metadata": {
+                        "detected_values": {"wiring_refs": ["EPB-C1", "A12"]},
+                        "extracted_entities": [
+                            {"entity_type": "connector_id", "value": "EPB-C1", "normalized_value": "EPB-C1", "raw_text": "EPB-C1", "confidence": 0.93, "source": "regex"},
+                            {"entity_type": "terminal_id", "value": "A12", "normalized_value": "A12", "raw_text": "A12", "confidence": 0.92, "source": "regex"},
+                        ],
+                    },
+                },
+                {
+                    "chunk_id": "chk_harness_check",
+                    "document_id": "doc_harness_check",
+                    "chunk_type": "procedure",
+                    "text": "检查线束与端子压接状态，确认电路无松脱。",
+                    "source_file": "harness-check.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/harness-check.pdf",
+                    "page_start": 5,
+                    "page_end": 5,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                },
+            ]
+            chunks_path.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks), encoding="utf-8")
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "reference.connector_reference",
+                                "entity_type": "reference",
+                                "canonical_name": "连接器",
+                                "synonyms": ["连接器", "插接器", "接插件", "插头"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "秦连接器EPB-C1", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["answer_mode"], "evidence_only")
+            self.assertTrue(payload["evidence"])
+            self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_connector_reference")
+
+    def test_query_prefers_relay_reference_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_relay_reference",
+                    "document_id": "doc_relay_reference",
+                    "chunk_type": "wiring",
+                    "text": "继电器 R1 控制 EPB 电机供电，继电器线圈搭铁由控制器驱动。",
+                    "section_title": "继电器控制回路",
+                    "source_file": "epb-relay.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/electrical/doc_type/repair_manual/epb-relay.pdf",
+                    "page_start": 6,
+                    "page_end": 6,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                    "metadata": {
+                        "detected_values": {"wiring_refs": ["R1"]},
+                        "extracted_entities": [
+                            {"entity_type": "relay_id", "value": "R1", "normalized_value": "R1", "raw_text": "R1", "confidence": 0.88, "source": "regex"},
+                        ],
+                    },
+                },
+                {
+                    "chunk_id": "chk_control_logic",
+                    "document_id": "doc_control_logic",
+                    "chunk_type": "system_overview",
+                    "text": "控制电路逻辑说明，确认供电与控制信号时序。",
+                    "source_file": "control-logic.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/control-logic.pdf",
+                    "page_start": 8,
+                    "page_end": 8,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                },
+            ]
+            chunks_path.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks), encoding="utf-8")
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "reference.relay_reference",
+                                "entity_type": "reference",
+                                "canonical_name": "继电器",
+                                "synonyms": ["继电器", "主继电器", "控制继电器"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "秦继电器R1", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["answer_mode"], "evidence_only")
+            self.assertTrue(payload["evidence"])
+            self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_relay_reference")
+
+    def test_query_prefers_ground_point_reference_entity_hit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
+            entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
+            chunks = [
+                {
+                    "chunk_id": "chk_ground_point_reference",
+                    "document_id": "doc_ground_point_reference",
+                    "chunk_type": "wiring",
+                    "text": "搭铁点 G104 位于左前纵梁内侧，检查搭铁点 G104 电阻与紧固状态。",
+                    "section_title": "搭铁点位置图",
+                    "source_file": "ground-point.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/brand/byd/series/qin/system/electrical/doc_type/repair_manual/ground-point.pdf",
+                    "page_start": 9,
+                    "page_end": 9,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                    "metadata": {
+                        "detected_values": {"wiring_refs": ["G104"]},
+                        "extracted_entities": [
+                            {"entity_type": "ground_point", "value": "G104", "normalized_value": "G104", "raw_text": "G104", "confidence": 0.9, "source": "regex"},
+                        ],
+                    },
+                },
+                {
+                    "chunk_id": "chk_generic_ground",
+                    "document_id": "doc_generic_ground",
+                    "chunk_type": "procedure",
+                    "text": "检查供电与接地线路是否正常，确认线束无腐蚀。",
+                    "source_file": "generic-ground.pdf",
+                    "source_uri": "oss://repair-knowledge-dev/raw/inbox/generic-ground.pdf",
+                    "page_start": 7,
+                    "page_end": 7,
+                    "brand": "比亚迪",
+                    "model": "秦",
+                    "system": "electrical",
+                },
+            ]
+            chunks_path.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in chunks), encoding="utf-8")
+            entity_path.write_text(
+                json.dumps(
+                    {
+                        "entities": [
+                            {
+                                "entity_id": "reference.ground_point_reference",
+                                "entity_type": "reference",
+                                "canonical_name": "搭铁点",
+                                "synonyms": ["搭铁点", "搭铁", "接地点", "地线点"],
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            previous = os.environ.get("REPAIR_ENTITY_SYNONYMS_PATH")
+            os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = str(entity_path)
+            try:
+                handler = create_handler(chunks_path)
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                host, port = server.server_address
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    conn = HTTPConnection(host, port)
+                    body = json.dumps({"question": "秦搭铁点G104", "top_k": 5}, ensure_ascii=False)
+                    conn.request("POST", "/query", body=body.encode("utf-8"), headers={"Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=3)
+            finally:
+                if previous is None:
+                    os.environ.pop("REPAIR_ENTITY_SYNONYMS_PATH", None)
+                else:
+                    os.environ["REPAIR_ENTITY_SYNONYMS_PATH"] = previous
+
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["answer_mode"], "evidence_only")
+            self.assertTrue(payload["evidence"])
+            self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_ground_point_reference")
 
     def test_suggest_filters_from_query_intent_does_not_fabricate_vehicle(self) -> None:
         suggestions = _suggest_filters_from_query_intent(
