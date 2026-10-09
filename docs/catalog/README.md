@@ -26,8 +26,7 @@ extended with `ICE_GAS` / `ICE_DIESEL` / `HEV`.
 - `../../packages/catalog/catalog/query_intent.py`
 - `../../packages/catalog/catalog/material_mapping.py`
 - `../../packages/catalog/catalog/material_mapping_builder.py`
-- `../../scripts/crawl_mcbd_vehicle_tree.mjs`: read-only survey crawler (token via env, throttled, resumable).
-- `../../scripts/build_full_vehicle_catalog.py`: merges the NEV seed with the surveyed skeleton into the full seed.
+- the full seed is maintained directly as data (provenance fields per entry); regeneration tooling was one-off and has been removed.
 
 ## Tests
 

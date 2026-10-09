@@ -102,14 +102,13 @@ class BaseHrefInjectionTest(unittest.TestCase):
     )
 
     def test_strips_base_and_vendor_resources(self) -> None:
-        """A vendor <base> poisons root-relative asset URLs (images get
-        requested from the vendor origin) and lets vendor viewer scripts
-        load (watermark + image hijack) - both must go at serve time."""
+        """A foreign <base> poisons root-relative asset URLs and lets external
+        viewer scripts load - both must go at serve time."""
         body = (
             b"<html><head>"
-            b'<base href="https://www.aimcbd.cn/CarHtml/AION/html/" />'
-            b'<script src="https://cos.aimcbd.cn/assets/script/jquery-3.0.0.min.js" type="text/javascript"></script>'
-            b'<script src="../assets/js/imp-aimcbd.js" type="text/javascript"></script>'
+            b'<base href="https://source.example.com/AION/html/" />'
+            b'<script src="https://cdn.example-cdn.com/assets/script/jquery-3.0.0.min.js" type="text/javascript"></script>'
+            b'<script src="../assets/js/viewer-tracker.js" type="text/javascript"></script>'
             b'<link rel="stylesheet" href="../assets/css/viewer.css">'
             b'<script src="/our/own.js"></script>'
             b'</head><body><img alt="Graphic" src="../graphics/img00064030.jpg"></body></html>'
@@ -117,8 +116,8 @@ class BaseHrefInjectionTest(unittest.TestCase):
         out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="/api")
         text = out.decode("utf-8")
         self.assertNotIn("<base", text.lower())
-        self.assertNotIn("imp-aimcbd", text)
-        self.assertNotIn("cos.aimcbd.cn", text)
+        self.assertNotIn("viewer-tracker", text)
+        self.assertNotIn("cdn.example-cdn.com", text)
         self.assertNotIn("../assets/", text)
         # non-vendor scripts survive; images route through our endpoint
         self.assertIn("/our/own.js", text)
@@ -128,7 +127,7 @@ class BaseHrefInjectionTest(unittest.TestCase):
         body = (
             b'<html><head></head><body>'
             b'<img src="../graphics/gentext/G_note.png">'
-            b'<img src="https://cos.aimcbd.cn/assets/logo.png">'
+            b'<img src="https://cdn.example-cdn.com/assets/logo.png">'
             b"</body></html>"
         )
         out = _rewrite_raw_doc_html(body, self.DOC_KEY, base="/api")
@@ -136,7 +135,7 @@ class BaseHrefInjectionTest(unittest.TestCase):
         self.assertIn("/api/raw-docs/asset?key=", text)
         self.assertIn("src=..%2Fgraphics%2Fgentext%2FG_note.png", text)
         # absolute urls stay untouched
-        self.assertIn('src="https://cos.aimcbd.cn/assets/logo.png"', text)
+        self.assertIn('src="https://cdn.example-cdn.com/assets/logo.png"', text)
 
     def test_removes_existing_base(self) -> None:
         body = b"<html><head><base href='https://x/' /></head></html>"

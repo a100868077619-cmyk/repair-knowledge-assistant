@@ -2274,33 +2274,36 @@ def _asset_endpoint_url(oss_key: str, src: str, base: str) -> str:
 
 
 def _rewrite_raw_doc_html(body: bytes, oss_key: str, base: str = "") -> bytes:
-    """Serve-time rewrites for harvested HTML: route in-document relative
-    images through our asset endpoint (cache -> our OSS -> placeholder) and
-    remove <base> tags plus vendor scripts/stylesheets. A <base> pointing at
-    the vendor site poisons root-relative URLs (rewritten images get requested
-    from the vendor origin) and lets the vendor viewer script load - that
-    script renders the vendor watermark and takes over <img> loading, so the
-    page must resolve against our own origin only."""
+    """Serve-time rewrites for stored original HTML: route in-document
+    relative images through our asset endpoint (cache -> our OSS ->
+    placeholder) and remove <base> tags plus external scripts/stylesheets.
+    A foreign <base> poisons root-relative URLs (rewritten images would be
+    requested from an outside origin) and external viewer scripts could
+    alter page rendering - stored originals must resolve against our own
+    origin only."""
     text = body.decode("utf-8", "replace")
 
     text = re.sub(r"<base\b[^>]*>", "", text, flags=re.IGNORECASE)
 
-    def is_vendor_resource(url: str) -> bool:
+    def is_external_resource(url: str) -> bool:
         normalized = url.strip().lower()
-        return "aimcbd" in normalized or normalized.startswith("../assets/")
+        # stored originals are served self-contained: strip any cross-origin
+        # script/stylesheet and the source-site asset directory (CSP also
+        # blocks execution as defense in depth)
+        return normalized.startswith(("http://", "https://", "../assets/"))
 
-    def drop_if_vendor(match: "re.Match[str]") -> str:
-        return "" if is_vendor_resource(match.group(1)) else match.group(0)
+    def drop_if_external(match: "re.Match[str]") -> str:
+        return "" if is_external_resource(match.group(1)) else match.group(0)
 
     text = re.sub(
         r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>(?:\s*</script\s*>)?',
-        drop_if_vendor,
+        drop_if_external,
         text,
         flags=re.IGNORECASE,
     )
     text = re.sub(
         r'<link\b[^>]*\bhref="([^"]+)"[^>]*>',
-        drop_if_vendor,
+        drop_if_external,
         text,
         flags=re.IGNORECASE,
     )
