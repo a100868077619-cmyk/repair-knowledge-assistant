@@ -1567,7 +1567,7 @@ class ApiQueryTest(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         self.assertEqual(payload["market"], "CN")
-        self.assertEqual(payload["scope"], "new_energy_only")
+        self.assertEqual(payload["scope"], "all_fuel_types")
         self.assertGreaterEqual(payload["counts"]["brands"], 1)
         self.assertGreaterEqual(payload["counts"]["models"], 1)
 
@@ -1592,7 +1592,7 @@ class ApiQueryTest(unittest.TestCase):
         summary = _vehicle_catalog_summary()
         match = _match_vehicle_catalog("2018年比亚迪秦防盗系统ECU端子图")
 
-        self.assertEqual(summary["scope"], "new_energy_only")
+        self.assertEqual(summary["scope"], "all_fuel_types")
         self.assertTrue(match["vehicle_intent"]["matched"])
         self.assertEqual(match["suggested_filters"]["brand"], "比亚迪")
 
