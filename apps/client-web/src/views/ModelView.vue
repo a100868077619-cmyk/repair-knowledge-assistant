@@ -57,6 +57,17 @@ function searchDocType(docType) {
     },
   });
 }
+
+function openTechnicalCard(docType) {
+  router.push({
+    name: "technical-card",
+    query: {
+      brand_id: detail.value.brand.brand_id,
+      series_id: series.value.series_id,
+      doc_type: docType.value,
+    },
+  });
+}
 </script>
 
 <template>
@@ -91,12 +102,21 @@ function searchDocType(docType) {
       </div>
 
       <h2 class="section-title">资料类型</h2>
-      <p class="muted small">点击资料类型即带条件检索证据；未命中会返回"未找到精准资料"而不会凑数。</p>
+      <p class="muted small">点击资料类型即带条件检索证据；未命中会返回"未找到精准资料"而不会凑数。「技术卡」按当前车型生成动态维修技术卡。</p>
       <div class="doc-grid">
-        <button v-for="doc in docTypes" :key="doc.value" class="doc-card" @click="searchDocType(doc)">
+        <div
+          v-for="doc in docTypes"
+          :key="doc.value"
+          class="doc-card"
+          role="button"
+          tabindex="0"
+          @click="searchDocType(doc)"
+          @keyup.enter="searchDocType(doc)"
+        >
           <b>{{ doc.label }}</b>
           <small class="muted">{{ doc.value }}</small>
-        </button>
+          <button class="doc-card-card-link" @click.stop="openTechnicalCard(doc)">技术卡 →</button>
+        </div>
       </div>
     </template>
   </section>
@@ -142,9 +162,21 @@ h1 { margin: 4px 0 10px; color: var(--primary); font-size: 22px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
+  cursor: pointer;
 }
 .doc-card:hover { border-color: var(--primary); background: var(--primary-soft); }
 .doc-card b { color: var(--primary); }
 .doc-card small { font-size: 11.5px; }
+.doc-card-card-link {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  margin-top: 2px;
+  align-self: flex-start;
+  color: var(--primary-light);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-decoration: underline;
+}
 .error { color: var(--danger); }
 </style>

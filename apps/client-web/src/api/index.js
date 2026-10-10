@@ -100,6 +100,22 @@ export function runQuery(question, filters = {}, { autoRelaxFilters = true } = {
   });
 }
 
+/** Knowledge-side dynamic technical card: strict catalog scope, honest
+ * section statuses (ready/conditional/missing/restricted/error). The card
+ * never relaxes vehicle scope server-side; pass catalog ids, not labels. */
+export function buildTechnicalCard(scope = {}) {
+  return request("/technical-card", {
+    method: "POST",
+    body: JSON.stringify({
+      brand_id: typeof scope.brand_id === "string" ? scope.brand_id : "",
+      series_id: typeof scope.series_id === "string" ? scope.series_id : "",
+      doc_type: typeof scope.doc_type === "string" ? scope.doc_type : "",
+      intent_text: typeof scope.intent_text === "string" ? scope.intent_text : "",
+      top_k: 5,
+    }),
+  });
+}
+
 export function getManualOutline(sourceFile) {
   return request(`/manuals/outline?source_file=${encodeURIComponent(sourceFile)}`);
 }
