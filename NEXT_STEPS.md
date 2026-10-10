@@ -1,5 +1,16 @@
 # Next Steps
 
+## Scope Before Choosing Next Work (2026-10-09)
+
+This repository supplies the knowledge/evidence capability embedded in
+`repair-ai-middle-platform`. Business pages and knowledge-entry/asset integration
+belong in `/home/hj/work/repair-ai-middle-platform`; catalogs, parsing, retrieval,
+evidence API, and source-reader work belong here. Read the parent repository's
+current startup documents and Git diff before taking a middle-platform task.
+The standalone-client milestones below do not authorize replacing the parent's
+internal knowledge entry or supersede its current sprint. See `AGENTS.md` and
+`PROJECT_HANDOFF.md` for the confirmed repository boundary.
+
 ## Session Startup Routine
 
 1. Confirm the active project root: /home/hj/projects/repair-knowledge-assistant.
@@ -9,10 +20,20 @@
    - NEXT_STEPS.md
    - docs/project-system/README.md
    - docs/codex-workflow.md
-3. Run main project commands in Ubuntu / WSL.
+3. Run development, Git, tests, and builds in that Ubuntu / WSL root. From
+   Windows use `wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc '...'`.
+   Record `git status --short` before editing and preserve existing changes.
 4. Keep the implementation inside the current task boundary.
 5. Run relevant tests or local checks.
 6. Update durable memory only with verified facts.
+
+Local migration is complete as confirmed on 2026-10-05: Ubuntu runs from
+`D:\WSL\Ubuntu\ext4.vhdx` and can cold-start directly from D:; Linux project
+paths remain unchanged. `D:\WSL\Backups` is the complete backup directory,
+not a runtime or source root. Retain WSL components on C:. Before the next local
+loop, use `docs/operations/local-wsl-environment.md` to check services and startup;
+Docker readiness must be checked separately (CLI and service units were absent
+in the 2026-10-05 check). This migration does not change public deployment work.
 
 ## Current Priority
 
@@ -184,6 +205,76 @@ Current architecture focus before API hookup:
     local acceptance run is green after sync. If parse work continues inside MVP,
     prefer progress/status UX and operator feedback before broader OCR
     architecture work.
+
+## Client UI And Tenant Design Next Steps (2026-10-07)
+
+Design decisions closed 2026-10-07: three-surface split confirmed, stack = R1
+(Vue3+Vite), visual tokens = ALLDATA-based. P1 increments 1-4 shipped
+(five views + `/catalog/tree`; evidence reader + recent + mobile;
+query perf 8.6s → ~2.9s; reader chapter tree + deep links).
+20/20 client acceptance cases, 204/204 regression. Remaining P1:
+
+1. PWA service worker (cache shell only; API/manual routes stay dynamic).
+2. Optional perf follow-up: mtime-keyed vehicle catalog cache in the
+   query service (~0.4s/query left); deeper search speedups need
+   acceptance-case proof first (see PROJECT_HANDOFF perf section).
+3. Data quality follow-up: normalize OCR section titles for cleaner
+   chapter trees (chunker-level, Tesla sample has 3690 sections).
+4. Raw-doc criterion ops note: re-run `scripts/build_raw_docs_index.py`
+   whenever new originals land in OSS `raw/brand/**` so 文档直查 sees
+   them. Preserve existing originals, image assets, import manifests
+   and catalog seeds while developing the assistant.
+5. After P1 hardening: P2 auth + tenant console per the design doc.
+
+## Dynamic Technical Card Next Steps (2026-10-09)
+
+Knowledge-side minimal loop delivered (see PROJECT_HANDOFF.md
+"Latest Dynamic Technical Card State"): `POST /technical-card` with honest
+five-state sections (ready/conditional/missing/restricted/error), strict
+catalog-vehicle scope without relaxation, `/card` client view reusing the
+existing reader/originals, ModelView 技术卡 entry. Batch 2 added
+repair-intent mapping (single-hit system/DTC strict filters, ambiguity
+stays suggestions) and mtime-keyed catalog/upload-schema caching
+(warm card build ~2.9s → ~0.33s). Verified locally: 19/19 CDP browser
+checks across both batches, 234/234 backend regression, 5/5 frontend
+tests. Remaining follow-ups:
+
+1. Contract review against the middle-platform outline DTC-01
+   (TechnicalContext/Claim/VerificationDecision) before widening this
+   endpoint; the knowledge-side schema is `technical-card.knowledge.v1`
+   and intentionally smaller. 中台负责工单绑定、权限与版本化卡片。
+   DTC-01 契约定稿及之后全部批次属于中台仓库的融合批次,须按其
+   AGENTS.md/CURRENT_SPRINT/G1 门禁单独授权后开工。
+2. Data: decide whether AION V's 197 originals get a parsing batch; until
+   then its cards stay evidence-missing/originals-ready by design. Starting
+   it needs explicit user authorization (no full ingestion by default).
+3. Optional: surface material-unit type as a card section (tree material
+   mapping already returns unit summaries on evidence items).
+4. Keep the five states honest: any new failure cause (OSS auth, index
+   missing) must map to restricted/error, never to missing.
+
+## Full-Market Catalog Follow-Ups (2026-10-07)
+
+Scope expanded to the full China market (user decision 2026-10-07, Plan B).
+The full seed, doc type vocabulary, API wiring, and regression suite are in
+place (see PROJECT_HANDOFF.md "Latest Full-Market Catalog State"). Next:
+
+1. Done 2026-10-07: `vehicle_catalog.cn.full.seed.json` and `doc_types.cn.json`
+   uploaded to `oss://repair-knowledge-dev/catalog/` (additive; existing
+   objects untouched) and the `USE_OSS_CATALOG=1` path verified locally
+   (`source: oss_cache`). Remaining: enable `USE_OSS_CATALOG` on the ECS
+   deployment when the public API should serve the full catalog.
+2. Extend parser taxonomy inference beyond NEV (fuel-type/ICE fields) or keep
+   relying on upload-form fields for fuel documents; decide explicitly.
+3. Add real fuel-brand benchmark cases (for example 大众/宝马/丰田 manual
+   queries) once fuel manuals are ingested; do not widen weak synonyms for
+   brands that have no ingested evidence yet.
+4. Done 2026-10-07: browser proof on the local MVP loop passed (catalog panel
+   "CN 全品牌目录" counts, 识别车型 matched 宝马1系, upload doc_type options
+   include the new vocabulary). Evidence: `gui-test-screenshots/` (untracked)
+   and PROJECT_HANDOFF verification notes.
+5. Optional UX follow-up: brand letter-index browsing (brand.initial is
+   already in the full seed) and per-brand drill order (drill_config).
 
 ## Catalog Architecture Follow-Up
 

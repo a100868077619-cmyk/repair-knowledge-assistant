@@ -3,6 +3,27 @@
 This file is the durable memory for Codex sessions. When a new chat, new computer,
 or compacted context starts, read this file first.
 
+## Parent Product Integration (2026-10-09)
+
+The user confirmed that this knowledge assistant is an embedded capability of
+`repair-ai-middle-platform`, the repair-shop AI business platform. The parent
+product's authoritative repository is `/home/hj/work/repair-ai-middle-platform`;
+this knowledge service's repository remains
+`/home/hj/projects/repair-knowledge-assistant`.
+
+The parent repository's `AGENTS.md`, `docs/MODULE_OWNERSHIP.md`, and
+`docs/knowledge_gateway_integration.md` confirm the boundary. Its
+`admin_web/src/views/Knowledge/index.vue` calls its internal knowledge gateway;
+the gateway integrates this external knowledge service. Business-entry and asset
+integration work belongs there; this repository owns its evidence capability.
+Existing clients, manuals, catalogs, and retrieval behavior are preserved.
+
+For middle-platform work, recover current state from its own `AGENTS.md`,
+`docs/CURRENT_SPRINT.md`, source/tests, and Git diff. Historical standalone-web
+and deployment notes below are dated records of this knowledge service, not the
+current authority for the parent product. This boundary check did not verify or
+change live deployment state.
+
 ## Current Goal
 
 Build a small real working loop before expanding to the full 100GB repair-material
@@ -70,6 +91,28 @@ user's machine.
 
 ## Important Local Paths
 
+Local WSL migration confirmed on 2026-10-05:
+
+- The same machine's Ubuntu distribution has been migrated in full.
+- Running virtual disk: `D:\WSL\Ubuntu\ext4.vhdx` (WSL registration checked).
+- Direct cold startup from D: is confirmed by the user; the old C-drive
+  compatibility disk link is no longer required.
+- Linux paths remain unchanged; the project root below is still the main
+  development, Git, test, and build repository. Do not move it to `/mnt/d/...`.
+- `D:\WSL\Backups` contains complete backups, not the running distribution
+  or the main source repository. Keep backups intact.
+- WSL program components remain on C: and must be retained.
+- Docker must be checked independently. On 2026-10-05, neither the Ubuntu nor
+  Windows command lookup found a Docker CLI; Ubuntu's `docker.service` and
+  `containerd.service` were `not-found`. Do not assume container readiness.
+- Local environment, backup/recovery boundaries, and startup quality gates:
+  `docs/operations/local-wsl-environment.md`.
+- Post-migration local validation passed: API tests `103 / 103`, remaining
+  architecture regression `73 / 73`, web acceptance `12 / 12`, manual links
+  `14 / 14`, PDF readiness, frontend build, and diff checks. Current local
+  API loads `23565` chunks. Details and test scope limitations:
+  `reports/local-wsl-migration-validation-2026-10-05.md`.
+
 - Current Ubuntu project root:
   `/home/hj/projects/repair-knowledge-assistant`
 - Preferred Python runtime:
@@ -92,9 +135,12 @@ user's machine.
 When working from Codex on this machine, treat Ubuntu / WSL as the primary runtime
 environment and run project commands there:
 
-```bash
-wsl -d Ubuntu -- bash -lc 'cd /home/hj/projects/repair-knowledge-assistant && ...'
+```powershell
+wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc 'pwd; git rev-parse --show-toplevel; git status --short'
 ```
+
+Replace the shell body with the task's Linux command, keeping this Windows entry
+point. Record existing Git changes before editing and preserve them.
 
 Use the smallest capable model for each task while preserving engineering quality.
 
@@ -611,6 +657,416 @@ Latest relevant commits:
     8224b2e feat(catalog): add cn nev vehicle directory foundation
     0961ed8 fix(retrieval): prefer window system content over vehicle headers
     cce27fe feat(retrieval): improve evidence completeness for repair queries
+
+## Latest Full-Market Catalog State (2026-10-07)
+
+Verified user decision 2026-10-07 (Plan B): the vehicle catalog scope expanded
+from CN new-energy-only to the full China market - domestic, joint-venture,
+import, and all fuel types. New energy remains the deepest-curated segment.
+
+- New full catalog seed: `config/catalog/vehicle_catalog.cn.full.seed.json`
+  (v0.2.0, scope `all_fuel_types`): 103 groups, 142 brands, 1327 series,
+  2941 models. The NEV seed stays as the fallback and high-fidelity subset.
+- Catalog schema v0.2 additions (validated in
+  `packages/catalog/catalog/vehicle_catalog.py`):
+  - brand-level optional `initial`, `name_en`, `drill_config`
+    (per-brand drill-down dimension order)
+  - series-level optional `variants` summaries (years, engines, chassis
+    codes, fuel types, factories, model names, driving modes, variant_count)
+  - energy types extended with `ICE_GAS`, `ICE_DIESEL`, `HEV`
+- New controlled doc type vocabulary: `config/catalog/doc_types.cn.json`
+  (29 quick-lookup types such as 油液用量/正时拆装/大修力矩/保养灯复位) with
+  loader `packages/catalog/catalog/doc_types.py`. Codes are aligned with the
+  repair tree material unit types (e.g. `service_maintenance`, `parts_catalog`,
+  `owner_manual`) so one vocabulary serves both.
+- Data provenance: the full-market skeleton (125 brands, 1183 series,
+  condensed variant dimensions; no logos, document links, internal ids,
+  or third-party assets copied) was surveyed locally in one pass and is
+  now maintained directly as seed data with explicit editorial maps for
+  brand equivalence, group placement, and ownership classification.
+- Query API (`services/api-query`): prefers the full seed with NEV-seed
+  fallback (`_resolve_vehicle_catalog_file`); `/catalog/vehicles` now
+  reports `all_fuel_types`; `catalog/upload-schema` doc_types are the union
+  of the controlled vocabulary and repair-tree material unit types;
+  `/catalog/source-status` reports the resolved vehicle catalog file.
+- Web frontend: catalog status label is scope-aware ("CN 全品牌目录"),
+  build id bumped to `20261007-full-catalog-v25` (index.html, app.js, sw.js).
+- Verified regression state 2026-10-07:
+  `catalog + api-query + full architecture set`: 190 tests OK
+  (includes new `services/api-query/tests/test_full_scope_catalog.py`).
+- Browser-visible verification 2026-10-07 (local loop 8000/8080, headless
+  Edge via CDP; screenshots in `gui-test-screenshots/`, untracked):
+  - catalog panel shows "CN 全品牌目录：142 个品牌，1327 个车系，2941 个车型"
+    with a scope-aware heading ("车型目录（全品牌）", commit `5f5fb5a`)
+  - 识别车型 on "宝马1系 电路图" returns
+    "已识别：宝马进口 / 宝马 / 宝马1系 / 114d / UNKNOWN" and backfills filters
+  - upload doc_type dropdown lists 38 types incl. 油液用量/保养灯复位/
+    正时拆装/大修力矩; selecting 油液用量 submits value `fluid_capacity`
+  - follow-up fix: panel heading is now scope-aware
+    (apps/web-repair, same cache build id)
+- OSS catalog upload verified 2026-10-07:
+  `oss://repair-knowledge-dev/catalog/vehicle_catalog.cn.full.seed.json`
+  (2,902,095 bytes, remote ETag equals local MD5) and
+  `oss://repair-knowledge-dev/catalog/doc_types.cn.json` added; existing
+  catalog objects untouched. With `USE_OSS_CATALOG=1` the query API
+  resolves the full seed from OSS cache and reports `source: oss_cache`
+  with scope `all_fuel_types` and the full counts.
+- Known follow-ups (not regressions):
+  - parser taxonomy inference (`config/taxonomy/nev.cn.json`) is still
+    NEV-first; fuel-document metadata relies on upload-form fields
+  - fuel-brand retrieval quality needs real benchmark cases once fuel
+    manuals are ingested
+
+
+## Latest Client UI And Tenant Design State (2026-10-07)
+
+Architect design proposal delivered (user request 2026-10-07, pending review):
+
+- Visual style decided by the user 2026-10-07: ALLDATA-based palette.
+  Tokens extracted from ALLDATA's live site CSS (not eyeballed):
+  primary `#1b3d6e` / primary-light `#004987` / secondary orange `#f16824`
+  (CTA only), grays `#54565a`/`#35363a`, charcoal `#292929`, Montserrat +
+  Noto Sans SC, small-radius professional-tool styling. Canonical spec:
+  `docs/design/design-tokens.md`. concept-4 prototype restyled to match and
+  re-verified (home/brands/reader renders in
+  `reports/design-mockups/concept-4-alldata-*.png`).
+
+- Design doc: `docs/design/client-ui-and-tenant-architecture.md`
+  - splits the product into three surfaces: mechanic client
+    (`apps/client-web`, new), tenant console (evolved from the 8000 test
+    bench), platform operator console (`apps/admin-console` reserved)
+  - mechanic client is catalog-driven (brand library with ownership tabs +
+    letter index, series grid with year ranges, drill via per-brand
+    `drill_config`, doc-type card wall with honest "未收录" state, evidence
+    reader with text/page/whole-manual citation) - borrows the generic
+    navigation pattern of reference apps, not their assets
+  - tenancy: shared public catalog + tenant-private materials (pool model),
+    `tenant_id` enforced server-side across registry/chunks/mappings/OSS
+    paths, RBAC (platform admin / tenant admin / librarian / mechanic /
+    guest), entitlements (brand scope, doc-type scope, quotas), audit
+    events, white-labeling, lifecycle (trial/active/frozen/export/delete)
+  - phased roadmap P0 design -> P1 client v2 (no auth, single tenant) ->
+    P2 auth + tenant console (hard security boundary before external
+    tenants) -> P3 operator console + metering; `apps/web-repair` MVP
+    acceptance surface untouched until a separate switchover review
+- Interactive prototype: `reports/design-mockups/concept-4-mechanic-client-v2.html`
+  (single file, six screens, real catalog samples; PNG render verified
+  defect-free, indexed in the mockup index)
+- Open decision resolved by the user 2026-10-07: frontend stack = R1
+  (Vue3 + Vite). P1 started.
+- P1 first increment delivered 2026-10-07 (commits `00a04f8`, `3f8ce95`):
+  - API: `GET /catalog/tree` (ownership-grouped brand layer with
+    initial/name_en/drill_config) and `GET /catalog/tree/{brand_id}`
+    (series + variant summaries + models), read-only
+  - Client scaffold `apps/client-web` (Vue3 + Vite, deps locked:
+    vue/vue-router/vite/@vitejs/plugin-vue, see its README), ALLDATA
+    tokens, unified API adapter, five views (home / brand library with
+    ownership tabs + letter index / series / model detail with the
+    38-type doc card wall / evidence-first search)
+  - Verified: vite build passes; 10/10 acceptance cases in headless Edge
+    against the local loop (`docs/acceptance/client-web-acceptance-cases.md`);
+    full backend regression 195/195; zero console errors
+  - Dev loop: `cd apps/client-web && npm run dev` (vite picked 5174 when
+    5173 is busy; /api proxies to 8080)
+- P1 second increment delivered 2026-10-07 (commit `fd7f215`): evidence
+  reader (`/reader/:chunkId` - full text, real rendered PDF page images,
+  whole-manual manual-open link, material-unit context, prev/next),
+  localStorage recent queries surfaced on home, and mobile bottom
+  navigation under 860px. Verified R1-R5 in headless Edge (acceptance doc
+  updated), zero console errors; page images confirmed loading from
+  rendered PDFs.
+- P1 fourth increment delivered 2026-10-07 (commits `8aa8e04`, `faee71d`):
+  reader chapter tree + deep links.
+  - API: `GET /manuals/outline?source_file=` (page-ordered sections;
+    untitled chunks continue the previous section) and
+    `GET /chunks/{chunk_id}` (reader-ready evidence with page images,
+    document summary, material unit). 7 new tests.
+  - Client: sticky left outline with keyword filter, sections collapsed
+    except the active one; any chunk loads standalone (deep-linkable
+    /reader/:chunkId). Fixed a Vue 3.5 watch-signature bug that silently
+    skipped loading. Verified in headless Edge; zero console errors.
+  - Full regression 204/204.
+  - Data note: OCR manuals can carry thousands of fine-grained
+    section_titles (Tesla sample: 3690 sections / 5600 chunks) - the
+    collapsed tree + filter handles it; section-title normalization is
+    a future chunker-quality item.
+- Known client-side boundaries (documented, not bugs): fuel-brand
+  queries can return weak NEV-manual matches until fuel manuals are
+  ingested (query takes ~2.9s warm on 23565 chunks after the perf fix).
+- Browser vehicle-scope verification 2026-10-09: catalog-selected
+  searches now pass explicit identity filters without automatic relaxation;
+  original lookup filters by catalog brand/series before keyword ranking.
+  Fixed short-name V/EV ambiguity and reversed year ranges. SL03 missing
+  material and AION V's 197 originals were verified in the browser, including
+  an original with 8/8 loaded images. Python 65 tests, frontend 3 tests and
+  build passed. Details: `reports/client-web-vehicle-browser-test-2026-10-09.md`.
+
+
+## Latest Dynamic Technical Card State (2026-10-09)
+
+Knowledge-side minimal loop of the 动态维修技术卡 (parent outline:
+`/home/hj/work/repair-ai-middle-platform/docs/DYNAMIC_TECHNICAL_CARD_GLM_IMPLEMENTATION_PLAN.md`).
+This batch stays inside this repository's evidence capability; no
+api-workspace, no work order/tenant/auth system was built.
+
+### Batch 1 - minimal loop (delivered 2026-10-09)
+
+- API: `POST /technical-card` in `services/api-query` (schema
+  `technical-card.knowledge.v1`). Input: catalog `brand_id`/`series_id` +
+  `doc_type` (controlled vocabulary) and/or `intent_text`. Assembly
+  (`_technical_card_payload`) strictly scopes retrieval with
+  `auto_relax_filters=false`, reuses `_run_query_pipeline`,
+  `/catalog/tree`, upload-schema doc labels, and the raw-docs index.
+- Honest section statuses in one contract:
+  `ready / conditional / missing / restricted / error` (资料可用/配置待确认/
+  未找到/访问受限/读取失败). Card-level status: ready/partial/conditional/
+  missing/error. Failures are never masked as 未找到: retrieval exception →
+  error; originals indexed but unreadable (no cache + no OSS CLI) →
+  restricted; empty strict search → missing with "不代表该车型没有资料" wording.
+- Per-original `open_state`: cached / oss_fetch / unavailable. Unverified
+  evidence (verification != verified) adds an explicit notice that missing
+  values/units are NOT model-filled; vehicle identity is marked 目录选择,
+  非 VIN 级核验, with pending engine/fuel/year candidates from series variants.
+- Client (`apps/client-web`): new `/card` view (TechnicalCardView.vue),
+  route + `buildTechnicalCard` API adapter; ModelView doc-type cards gained
+  a 技术卡 secondary entry (main click still goes to evidence search).
+  Card reuses the existing reader (`/reader/:chunkId`), manual-open links,
+  page images, and `/raw-docs/open` originals in new tabs.
+
+### Batch 2 - intent mapping + catalog cache (delivered 2026-10-09)
+
+- Repair-intent resolution (`_technical_card_resolve_repair_intent`):
+  intent_text is matched against the repair system tree
+  (`match_repair_intent`, cached catalog) and exact DTC codes (same
+  P/C/B/U+hex pattern as the chunker). Only unambiguous single hits become
+  strict filters (`system` / `dtc`); ambiguous systems or multiple DTCs stay
+  visible suggestions (outline rule 歧义不自动选定). Applied mappings carry a
+  词表推断 notice so the mapping is never presented as confirmed config.
+- mtime/size-keyed parse caches `_cached_catalog` for vehicle/repair
+  catalogs plus an upload-schema cache keyed to both catalog states.
+  Measured on the local loop: warm `POST /technical-card`
+  ~2.9s → ~0.33s; warm in-page regeneration ~0.44s. `test_catalog_cache.py`
+  covers reuse, file-change invalidation, and stat-miss bypass.
+- Client intent section now shows 已映射维修系统 (or multi-system
+  candidates with 未自动限定), DTC chips, and the strict filter line picks
+  up system/dtc automatically.
+
+### Verification state (both batches, 2026-10-09)
+
+- Backend regression 234/234 (includes `test_technical_card.py` 13 tests
+  and `test_catalog_cache.py` 5 tests); frontend node tests 5/5;
+  vite build; `git diff --check` clean.
+- Browser (local loop API 8080 + vite 5174, headless Edge CDP):
+  batch 1 12/12 (cw11-cw13) + batch 2 7/7 (cw14-cw16, untracked
+  screenshots): system mapping shown and applied (AION Y 制动液更换 →
+  system=制动系统, 2 real brake evidence items), ambiguity not applied
+  (制动 转向 → two candidates), single DTC applied (B1FCD17), plain
+  intent unchanged (识别信息 still ready).
+- Known boundaries (intentional, per batch scope): demo/local data only
+  (stated in card notices), no middle-platform work-order/permission
+  binding, no versioned card revisions/jobs, no Agent; restricted state
+  covers OSS-tool unavailability, not per-user rights (no auth in P1).
+- Remaining knowledge-side follow-ups are recorded in NEXT_STEPS.md;
+  everything else in the outline (DTC-01 contracts onward) is
+  middle-platform work for a separately authorized fusion batch.
+
+### Cross-repo boundary note (2026-10-09)
+
+Middle-platform DTC-00 (capability review) + DTC-01 (domain contract
+drafts, incl. the mapping of this service's `technical-card.knowledge.v1`
+five states into VerificationDecision sections) were delivered as a
+docs-only batch in the parent repo, commit `c63501d`
+(`docs/dtc/DTC-00-CAPABILITY-REVIEW.md`, `docs/dtc/DTC-01-CONTRACTS.md`,
+4 JSON Schema drafts). DTC-02 (persistent technical sessions, insert-only
+card revisions, idempotent build jobs, three-entry resolve API under
+workorder visibility) followed as commit `267ed84`: new `technical_card`
+module (registry 22 modules PASS), migration 071, 10/10 SQLite/JWT tests,
+adjacent suites 37/37. DTC-03 (strict evidence adapter) landed as commit
+`5ee769b`: `NEVKnowledgeClient.technical_card()` calling this service's
+`POST /technical-card` (outbound = catalog ids + intent only), five-state
+honest mapping into insert-only sections with quotation-only source refs,
+confirm-context human mapping confirmation, build → 422
+unsupported_constraint when conditions cannot be expressed; 17/17 local
+tests (stubbed knowledge client; real integration needs
+NEV_KNOWLEDGE_ENABLED + base URL at deploy time). Catalog-mapping carrier
+(DTC-01 §12 ②) decided as reuse of `VehicleExternalMapping` with
+confirm-context as the human confirmation surface. Gateway suite's 9
+failures were verified pre-existing on clean HEAD (parallel sprint).
+Module-registry/docs-os checks passed; no deploy (G1 未放行,生产只读);
+actual-PG concurrency deferred to DTC-05/10 per `docs/dtc/DTC-02-DELIVERY.md`
+and `DTC-03-DELIVERY.md`. DTC-04 (workorder-item UI entry) landed as commits
+`757e8ee` + `6e1c3a2`: typed API adapter, injectable panel state machine,
+shared 640px drawer (quotation-only evidence refs, five-state badges,
+confirm-form for catalog mapping), read-only '技术资料' dropdown entry with
+zero changes to existing workorder operations; frontend 90/90 tests, vue-tsc
+strict build, module help doc added (docs-os back to 1 pre-existing warning).
+Browser E2E deferred until backend candidates deploy (G1). DTC-05 (event
+updates + recovery) landed as commit `b7fea4b`: consumer for
+workorder.item_completed/quality.passed with same-transaction cursor dedup,
+business-state refresh bumping context_version, atomic job claim with
+monotonic fencing tokens and pre-publish double guard (stale jobs never
+publish - tests prove zero stale revisions), lease recovery, poll-triggered
+ops routes (no background worker process in V1, stated honestly), and a
+workorder item technical-materials badge column. Backend 26/26, frontend
+90/90. DTC-06 (explicit-path investigation) landed as commit `5f92d4b`:
+investigation/run/step/assertion objects (migration 072), task routing
+(prepared_card_lookup from published revisions without runs), runs
+registered before first tool call under a measured ControlProfile
+(whitelist+budgets, missing policy refuses to start), controlled stop
+reasons with no_verified_source leaving answers empty - zero model calls in
+the batch, stated honestly. Backend 35/35 across four suites. DTC-07 (read-only costs +
+view-mode) and DTC-08 (private case drafts) landed together as commit
+`8b10908`: cost summary projects ServiceItem reference hours/price plus
+workorder line amounts (no quoting/margin, quality display-only), card
+view_mode reorders sections as pure presentation; CaseDraft assembles
+idempotently from workorder.item_completed, preserves technician edits
+across re-assembly, never touches Case.verified, creator-private with
+submitted/discarded lifecycle. Backend 44/44 across six suites, frontend
+90/90, migration 073 sqlite-verified. DTC-09/10 local parts landed
+as commit `e953329`: voice status endpoint reports the real ASR config
+(provider=mock) honestly with always-available text entry; drawer gained
+the evidence-only question flow; and an E2E journey test chains the
+outline §4.2 path end to end (45/45 backend, 92/92 frontend). Outline
+development is now complete to the maximum locally-verifiable extent -
+every remaining item is a user/environment gate: real ASR provider choice,
+CODEX PG cluster, NEV_KNOWLEDGE_ENABLED + knowledge-service URL at deploy,
+browser E2E after G1 release, and AGT Phase B entry (needs Phase A field
+acceptance evidence + legal golden set). Cross-repo verification then closed
+two more gates locally (middle-platform commit `bef5f13`): real-PostgreSQL
+concurrency on a self-owned isolated PG18 cluster (partial unique indexes
+collapse concurrent resolves, single claim winner, monotonic fencing with
+stale workers fenced out, contiguous revisions - 4/4), and REAL integration
+with this service running live (subprocess over its 23565-chunk index): a
+real AION Y card published with genuine PDF source refs, AION V kept honest
+(evidence missing + originals ready), question answering with real
+citations - 3/3, skipping cleanly when this repo is absent. Documented
+behavior note: keyword intent on this service's card ranks originals by
+title match and honestly returns zero when absent (no relaxation).
+Finally a full-stack browser E2E (middle-platform commit `596cf70`) ran
+login -> workorder item -> drawer -> mapping confirm -> REAL assembly
+through this live service -> real PDF-cited question, 9/9 with
+screenshots (middle-platform reports/dtc-e2e/), hardening two real
+frontend defects found by the run. Knowledge-side code batches committed
+locally: `6ce6b8d` (endpoint+tests) and `e7f25bb` (/card view); the
+modified memory/doc files (PROJECT_HANDOFF/NEXT_STEPS etc.) stay
+uncommitted pending user review since they mix pre-session edits. A final
+middle-platform batch (`1e1463d`) closed the last two outline code items:
+controlled source opening (sources/open accepts only refs registered in
+the session's current card revision, CSP-hardened proxy with
+session-scoped asset routing, dependency failures 503) and DTC-09 voice
+input reusing the platform's existing /voice/transcribe (record ->
+transcribe -> mandatory human confirm draft; voice/status reports true ASR
+mode, production_ready only for opensource). Backend 49/49, frontend
+97/97. A recheck of outline section 5.1
+then surfaced one more code item, closed as commit `7cb595b`: the
+knowledge-page entry now opens the SAME shared drawer via a temporary
+session (resolveTemporary + openTemporary; no customer-master writes,
+mapping stays human-confirmed; frontend 98/98). The outline's three
+entries are all live: workorder-item, knowledge-page temporary, and
+in-context questions. Three-entry verification then closed as
+commit `c7d4ed1`: knowledge-page temporary-entry browser E2E 6/6 (zero
+master-data writes, creator-only access, unknown-config hints, real
+assembly, vehicle-switch isolation with BYD-missing honest gap), backend
+sessions 13/13, frontend panel 11/11. Remaining items are non-code by
+nature: production deploy release (G1/NEV enablement/ASR service) and AGT
+Phase B entry (field acceptance + legal golden set + measured budgets).
+
+
+## Latest Query Performance State (2026-10-07)
+
+Retrieval latency fix delivered (commit `930f4b5`), profiled and measured:
+
+- Profile verdict on 23565 chunks: `retriever.search` was 8.1s of the
+  8.6s query (98%); catalog/intent/page-image costs were noise.
+- Fix: per-chunk query-invariant index cached in `LocalRetriever`
+  (searchable text / token set / ordered terms / compact text /
+  normalized terms), invalidated when the chunks list is replaced;
+  hot regexes precompiled; query-side normalization computed once per
+  search. Scoring semantics unchanged (identical top scores on real
+  queries; 197/197 regression including core-entity gates).
+- Measured: search 8.1s -> 2.4s (3.4x); end-to-end POST /query
+  8.6s -> ~2.9s warm, 5.6s first query (one-time index build + first
+  PDF page renders). The pending electrical entity work was committed
+  first as its own focused commit (`50dcd73`).
+- Remaining known cost (~0.4s/query): vehicle catalog parse+validate
+  (51ms x several loads per query) and alias-index rebuild per match;
+  fix later with an mtime-keyed catalog cache in the query service.
+  Further search speedups (inverted index / candidate prefilter) would
+  risk ranking semantics and need acceptance-case proof first.
+
+
+## Latest Raw-Doc Direct Lookup State (2026-10-07)
+
+New retrieval criterion delivered (user request; commits `3a81fae`,
+`d6e26a7`): 文档直查 - direct document lookup over catalog-tree-stored
+originals, desktop-manual-browser style, with NO parsing/chunking
+(per user rule for this data).
+
+- Inventory: `scripts/build_raw_docs_index.py` lists OSS
+  `raw/brand/**` into `data/raw-docs/index.jsonl` (307 indexed originals,
+  verified locally 2026-10-09: 197 AION V 2020 manuals, 75 AION Y
+  2021 manuals and 35 other stored originals). Re-run whenever new
+  originals land in OSS.
+- API: `GET /raw-docs/search?q=` (title/chapter/brand-series-year
+  keyword match, ranked) and `GET /raw-docs/open?key=` (strict key
+  validation - raw/brand/ prefix, html/pdf suffix, traversal rejected;
+  OSS fetch with local cache `data/raw-docs-cache/`; serve-time HTML
+  rewrite - images routed to `/raw-docs/asset`, vendor scripts/styles
+  and any `<base>` tag stripped, CSP blocks all script execution).
+- Client: search view has dual mode tabs (证据检索 unchanged /
+  文档直查); doc cards open originals in a new tab.
+- Verified: 11 new tests, full regression 215/215; browser end-to-end
+  (query 制动液 -> hit -> popup renders the original manual content;
+  唐电路 finds historical BYD PDF; injection attempts -> 400).
+- Image fix 2026-10-07 (commit `e2fc574`, user-reported broken images):
+  stored HTML references `../graphics/*` assets; serve-time rewrite now
+  routes in-document images through `/raw-docs/asset` (local cache ->
+  OSS `_assets` tree -> honest placeholder when an asset is not yet
+  stored). Assets live alongside documents under
+  `.../doc_type/<type>/_assets/<rel>`.
+- Watermark/base fix 2026-10-07 (user: "图片没出来，水印却出来了"): a
+  foreign `<base>` tag poisoned root-relative rewritten image URLs and
+  let an external viewer script execute. Fix: serve-time rewrite REMOVES
+  all `<base>` tags and strips external scripts/stylesheets;
+  `/raw-docs/open` HTML responses carry
+  `Content-Security-Policy: default-src 'none'; img-src 'self' data:;
+  style-src 'unsafe-inline'`; invalid base param is now a 400. Verified:
+  headless-Edge popup check - 0 scripts, 10/10 images via our asset
+  endpoint, no watermark, no console errors.
+- Test-corpus inventory (aion brand): AION Y 2021 manuals (75 stored,
+  manifest at `data/catalog-import/aiony-manifest.jsonl`) and AION V
+  2020 repair-manual batch (197 stored; state at
+  `data/catalog-import/aionv-state.json`), originals only, no
+  parsing/chunking.
+- Existing original files, image assets, import manifests, raw-document
+  index and vehicle catalog seeds are retained. Current work focuses on
+  the assistant's catalog, retrieval and reader architecture.
+
+
+Verified as of 2026-05-20:
+
+- `services/api-query` now exposes:
+  - `GET /catalog/vehicles`
+  - `POST /catalog/vehicles/match`
+- `GET /catalog/vehicles` returns CN NEV catalog scope and counts:
+  48 groups, 67 brands, 179 series, and 261 models.
+- `POST /catalog/vehicles/match` matches query text against the vehicle catalog
+  and returns `vehicle_intent` plus `suggested_filters`.
+- `apps/web-repair` now shows a "新能源车型目录" panel and a "识别车型"
+  button that can call the match endpoint and backfill brand/model fields.
+- This is a low-risk web-test hook only. It does not yet change retrieval ranking,
+  material mapping persistence, or query_intent behavior.
+
+Latest verified regression state:
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py services/api-query/tests/test_api_query.py
+
+    23 tests OK
+
+    .venv/bin/python -m unittest packages/catalog/tests/test_vehicle_catalog.py packages/catalog/tests/test_repair_catalog.py packages/catalog/tests/test_query_intent.py packages/catalog/tests/test_material_mapping_builder.py packages/retriever/tests/test_local_retriever.py services/api-query/tests/test_api_query.py
+
+    46 tests OK
+
 
 ## Latest Vehicle Catalog API And Web Hookup State
 
