@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "packages" / "verification"))
 sys.path.insert(0, str(ROOT / "packages" / "observability"))
 sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 
-from catalog import load_catalog, load_doc_type_catalog, load_repair_catalog, parse_query_intent
+from catalog import load_catalog, load_doc_type_catalog, load_repair_catalog, match_repair_intent, parse_query_intent
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 SUPPORTED_UPLOAD_SUFFIXES = {
@@ -357,6 +357,22 @@ def create_handler(chunks_path: Path):
 
             if parsed.path == "/mini/query":
                 self._handle_mini_query()
+                return
+
+            if parsed.path == "/technical-card":
+                try:
+                    payload = self._read_json()
+                    self._send_json(
+                        HTTPStatus.OK,
+                        _technical_card_payload(payload, _run_query_pipeline),
+                    )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except Exception as exc:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": f"Build technical card failed: {exc}"},
+                    )
                 return
 
             if parsed.path != "/query":
@@ -1457,6 +1473,413 @@ def _mini_evidence_item(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+TECHNICAL_CARD_SCHEMA_VERSION = "technical-card.knowledge.v1"
+TECHNICAL_CARD_SECTION_STATUSES = ("ready", "conditional", "missing", "restricted", "error")
+
+# same DTC shape as the chunker entity extractor (P/C/B/U + 4-6 hex)
+_TECHNICAL_CARD_DTC_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])([PCBU][0-9A-F]{4}(?:[0-9A-F]{2})?)(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def _technical_card_resolve_repair_intent(intent_text: str) -> dict[str, Any]:
+    """Resolve the card's repair item against the repair system tree and
+    exact DTC codes. Only unambiguous single hits become strict filters
+    (outline rule: 歧义不自动选定 - ambiguous matches stay suggestions)."""
+    text = str(intent_text or "").strip()
+    result: dict[str, Any] = {"system": None, "system_candidates": [], "dtc_codes": []}
+    if not text:
+        return result
+    repair_match = match_repair_intent(text, _load_repair_catalog().data)
+    candidates: list[dict[str, Any]] = []
+    seen_systems: set[str] = set()
+    for hit in repair_match.get("hits", []):
+        context = hit.get("context") or {}
+        system_id = context.get("system_id")
+        if not system_id or system_id in seen_systems:
+            continue
+        seen_systems.add(system_id)
+        candidates.append(
+            {
+                "system_id": system_id,
+                "system_name_cn": context.get("system_name_cn") or hit.get("name_cn") or system_id,
+                "matched_alias": hit.get("alias"),
+                "match_level": hit.get("level"),
+            }
+        )
+    result["system_candidates"] = candidates[:5]
+    if len(candidates) == 1:
+        result["system"] = candidates[0]
+    result["dtc_codes"] = sorted(
+        {match.group(1).upper() for match in _TECHNICAL_CARD_DTC_PATTERN.finditer(text)}
+    )
+    return result
+
+
+def _technical_card_scope_text(value: Any) -> str:
+    return str(value or "").strip()
+
+
+def _technical_card_doc_label(doc_type: str) -> str | None:
+    for item in _upload_schema().get("doc_types", []):
+        if str(item.get("value") or "") == doc_type:
+            return str(item.get("label") or doc_type)
+    return None
+
+
+def _technical_card_series_model_scope(brand_name_en: str, brand_name_cn: str, series_name_cn: str) -> str:
+    """Same short-name qualification rule as the client catalog selection:
+    a single-latin-letter series name (V/Y) is only safe when brand-qualified."""
+    if re.fullmatch(r"[A-Za-z]", series_name_cn):
+        return f"{brand_name_en or brand_name_cn} {series_name_cn}"
+    return series_name_cn
+
+
+def _raw_doc_open_state(oss_key: str) -> str:
+    """Honest readability of one stored original for the technical card:
+    cached -> served locally, oss_fetch -> download attempted on open,
+    unavailable -> currently unreadable (no cache, no OSS tool)."""
+    suffix = Path(oss_key).suffix.lower()
+    cache_path = RAW_DOCS_CACHE_DIR / f"{hashlib.sha1(oss_key.encode('utf-8')).hexdigest()}{suffix}"
+    if cache_path.exists():
+        return "cached"
+    try:
+        cli = _aliyun_cli_path()
+    except Exception:
+        return "unavailable"
+    if Path(cli).is_file() or shutil.which(cli) is not None:
+        return "oss_fetch"
+    return "unavailable"
+
+
+def _technical_card_vehicle_section(brand_id: str, series_id: str, notices: list[str]) -> dict[str, Any]:
+    if not brand_id:
+        return {
+            "status": "conditional",
+            "message": "尚未选择车辆。技术卡严格按目录选择的车型限定检索，请先在品牌库选择品牌与车系。",
+            "missing_fields": ["brand_id", "series_id"],
+            "identity_source": "none",
+            "pending_confirmations": ["品牌与车系未确认，检索未执行"],
+        }
+    try:
+        detail = _catalog_tree_brand(brand_id)
+    except LookupError as exc:
+        raise ValueError(f"未知的品牌 brand_id：{brand_id}") from exc
+    brand = detail["brand"]
+    vehicle: dict[str, Any] = {
+        "status": "ready",
+        "brand_id": brand["brand_id"],
+        "brand_name_cn": brand["name_cn"],
+        "brand_name_en": brand["name_en"],
+        "group_name": brand["group_name"],
+        "identity_source": "catalog_selection",
+        "missing_fields": [],
+        "pending_confirmations": [],
+    }
+    if not series_id:
+        vehicle["status"] = "conditional"
+        vehicle["missing_fields"] = ["series_id"]
+        vehicle["message"] = "已限定品牌，但车系未确认；结果可能覆盖该品牌多个车系，不视为当前车辆的严格资料。"
+        vehicle["pending_confirmations"].append("车系未确认")
+        return vehicle
+    series = next((item for item in detail["series"] if item["series_id"] == series_id), None)
+    if series is None:
+        raise ValueError("所选车系不属于该品牌，已拒绝检索以避免串车。")
+    vehicle.update(
+        {
+            "series_id": series["series_id"],
+            "series_name_cn": series["name_cn"],
+            "year_range": series["year_range"],
+            "fuel_types": series["fuel_types"],
+            "engines": series["engines"],
+            "chassis_codes": series["chassis_codes"],
+            "variant_count": series["variant_count"],
+        }
+    )
+    engines = [str(item) for item in series["engines"] if str(item).strip()]
+    if len(engines) > 1:
+        vehicle["pending_confirmations"].append(
+            f"发动机配置存在 {len(engines)} 个候选：{' / '.join(engines[:4])}，需按实车确认"
+        )
+    fuel_types = [str(item) for item in series["fuel_types"] if str(item).strip()]
+    if len(fuel_types) > 1:
+        vehicle["pending_confirmations"].append(
+            f"动力类型存在 {len(fuel_types)} 个候选：{' / '.join(fuel_types[:4])}，需按实车确认"
+        )
+    year_range = [str(year) for year in series["year_range"] if str(year).strip()]
+    if len(year_range) == 2 and year_range[0] != year_range[1]:
+        vehicle["pending_confirmations"].append(
+            f"年款范围 {year_range[0]}–{year_range[1]}，具体年款需按实车确认"
+        )
+    if vehicle["pending_confirmations"]:
+        vehicle["message"] = "已按目录选择限定车辆；车辆身份未经 VIN 级核验，以下配置为候选值，需现场确认。"
+    else:
+        vehicle["message"] = "已按目录选择限定车辆；车辆身份未经 VIN 级核验。"
+    notices.append(
+        "车辆身份来自目录选择，未做 VIN 级核验；年款、发动机等配置为候选值，关键施工参数需按实车配置确认。"
+    )
+    return vehicle
+
+
+def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict[str, Any]:
+    """Assemble the knowledge-side minimal technical card.
+
+    Strict by design: vehicle scope comes from catalog selection, retrieval
+    runs with auto-relax disabled, and every section reports an honest status
+    from TECHNICAL_CARD_SECTION_STATUSES instead of hiding failures.
+    """
+    brand_id = _technical_card_scope_text(payload.get("brand_id"))
+    series_id = _technical_card_scope_text(payload.get("series_id"))
+    doc_type = _technical_card_scope_text(payload.get("doc_type"))
+    intent_text = _technical_card_scope_text(payload.get("intent_text"))
+    top_k = _safe_int(payload.get("top_k")) or 5
+    notices = [
+        "本卡为知识侧最小闭环：仅汇总严格检索证据与已收录原件，不使用模型生成或补齐步骤、参数与配置；无核验依据的内容以缺口形式显示。",
+        "本卡运行在本地演示数据（检索索引 + 原件索引）上，未连接中台工单、权限或结算系统；真实业务数据以中台为准。",
+    ]
+
+    vehicle = _technical_card_vehicle_section(brand_id, series_id, notices)
+    brand_name = str(vehicle.get("brand_name_cn") or "")
+    series_name = str(vehicle.get("series_name_cn") or "")
+
+    doc_label: str | None = None
+    if doc_type:
+        doc_label = _technical_card_doc_label(doc_type)
+        if doc_label is None:
+            raise ValueError(f"未知的资料类型：{doc_type}")
+    has_intent = bool(doc_type or intent_text)
+    if doc_type and intent_text:
+        base_message = f"维修项目：{intent_text}；资料类型限定：{doc_label}。"
+    elif intent_text:
+        base_message = f"维修项目：{intent_text}。"
+    elif doc_type:
+        base_message = f"资料类型限定：{doc_label}（未填写具体维修项目）。"
+    else:
+        base_message = "请先明确维修项目（选择资料类型或填写自然语言意图）后再生成技术卡。"
+    repair_resolution = _technical_card_resolve_repair_intent(intent_text)
+    resolved_system = repair_resolution["system"]
+    dtc_codes = repair_resolution["dtc_codes"]
+    intent: dict[str, Any] = {
+        "status": "ready" if has_intent else "conditional",
+        "doc_type": doc_type,
+        "doc_type_label": doc_label or "",
+        "text": intent_text,
+        "resolved_system": resolved_system,
+        "system_candidates": repair_resolution["system_candidates"],
+        "dtc_codes": dtc_codes,
+        "missing_fields": [] if has_intent else ["doc_type", "intent_text"],
+        "message": base_message,
+    }
+    applied_notes: list[str] = []
+    if resolved_system:
+        applied_notes.append(
+            f"已映射维修系统：{resolved_system['system_name_cn']}（词表推断，如与实车不符请修改维修项目）"
+        )
+    elif len(repair_resolution["system_candidates"]) > 1:
+        applied_notes.append(
+            "匹配到 "
+            + "、".join(item["system_name_cn"] for item in repair_resolution["system_candidates"])
+            + " 共 "
+            + str(len(repair_resolution["system_candidates"]))
+            + " 个维修系统，未自动限定，请细化维修项目"
+        )
+    if len(dtc_codes) == 1:
+        applied_notes.append(f"已限定故障码：{dtc_codes[0]}")
+    elif len(dtc_codes) > 1:
+        applied_notes.append(
+            f"检测到 {len(dtc_codes)} 个故障码（{'、'.join(dtc_codes)}），未自动限定"
+        )
+    if applied_notes:
+        intent["message"] = base_message + "".join(note + "。" for note in applied_notes)
+    if resolved_system or len(dtc_codes) == 1:
+        notices.append(
+            "维修系统/故障码限定由维修项目经词表推断，属于推断条件；如与实车不符，请修改维修项目后重新生成技术卡。"
+        )
+
+    strict_filters: dict[str, str] = {}
+    if brand_id and brand_name:
+        strict_filters["brand"] = brand_name
+        if series_id and series_name:
+            strict_filters["model"] = _technical_card_series_model_scope(
+                str(vehicle.get("brand_name_en") or ""),
+                brand_name,
+                series_name,
+            )
+        if doc_type:
+            strict_filters["doc_type"] = doc_type
+    if resolved_system:
+        strict_filters["system"] = resolved_system["system_name_cn"]
+    if len(dtc_codes) == 1:
+        strict_filters["dtc"] = dtc_codes[0]
+    can_query = bool(brand_id) and has_intent
+
+    evidence_section: dict[str, Any] = {
+        "status": "conditional",
+        "message": "",
+        "strict": True,
+        "filters": strict_filters,
+        "items": [],
+        "material_units": [],
+        "verification": None,
+        "trace_id": "",
+    }
+    if not brand_id:
+        evidence_section["message"] = "车辆未确认，检索未执行。"
+    elif not has_intent:
+        evidence_section["message"] = "维修项目未明确，检索未执行。"
+    else:
+        question_parts = [part for part in (brand_name, series_name, intent_text) if part]
+        if not intent_text and doc_label:
+            question_parts.append(doc_label)
+        question = " ".join(question_parts)
+        try:
+            result = run_query_pipeline(
+                {
+                    "question": question,
+                    "filters": strict_filters,
+                    "top_k": top_k,
+                    "auto_relax_filters": False,
+                    "auto_override_filters": False,
+                }
+            )
+        except Exception as exc:
+            evidence_section["status"] = "error"
+            evidence_section["message"] = f"证据检索失败：{str(exc)[:160]}"
+        else:
+            verification = result.get("verification") or {}
+            items = result.get("evidence") or []
+            evidence_section["filters"] = result.get("filters") or strict_filters
+            evidence_section["items"] = items
+            evidence_section["material_units"] = result.get("material_units") or []
+            evidence_section["verification"] = verification
+            evidence_section["trace_id"] = str(result.get("trace_id") or "")
+            if items:
+                verification_status = str(verification.get("status") or "unknown")
+                evidence_section["status"] = "ready"
+                evidence_section["message"] = (
+                    f"严格限定检索命中 {len(items)} 条证据；验证状态 {verification_status}。"
+                )
+                if verification_status != "verified":
+                    notices.append(
+                        f"证据验证状态为 {verification_status}：步骤与参数未通过完整核验，"
+                        "缺失的数值、单位或条件以原文为准，系统不使用模型补齐。"
+                    )
+            else:
+                evidence_section["status"] = "missing"
+                evidence_section["message"] = (
+                    "严格限定当前车型与资料类型的检索已完成，未找到可展示证据；"
+                    "这不代表该车型没有相关资料，也不会放宽到其他车辆凑数。"
+                )
+                if "system" in strict_filters or "dtc" in strict_filters:
+                    evidence_section["message"] += (
+                        "当前检索含维修系统/故障码限定，可修改维修项目后重新生成以调整限定条件。"
+                    )
+
+    originals_section: dict[str, Any] = {
+        "status": "conditional",
+        "message": "",
+        "results": [],
+        "total": 0,
+    }
+    if not can_query:
+        originals_section["message"] = "车辆或维修项目未确认，原件未检索。"
+    else:
+        raw_scope: dict[str, str] = {"brand_id": brand_id}
+        if series_id:
+            raw_scope["series_id"] = series_id
+        if doc_type:
+            raw_scope["doc_type"] = doc_type
+        try:
+            rows = _raw_doc_scope_rows(_load_raw_docs_index(), raw_scope)
+            if intent_text:
+                ranked = _raw_doc_search(intent_text, rows=rows)
+                originals_section["results"] = list(ranked["results"][:10])
+                originals_section["total"] = int(ranked["total"])
+            else:
+                ordered = sorted(rows, key=lambda row: str(row.get("oss_key") or ""))
+                originals_section["results"] = [
+                    {
+                        "title": row.get("title"),
+                        "brand": row.get("brand"),
+                        "series": row.get("series"),
+                        "year": row.get("year"),
+                        "doc_type": row.get("doc_type"),
+                        "chapters": row.get("chapters") or [],
+                        "oss_key": row.get("oss_key"),
+                    }
+                    for row in ordered[:10]
+                ]
+                originals_section["total"] = len(rows)
+            for item in originals_section["results"]:
+                item["open_state"] = _raw_doc_open_state(str(item.get("oss_key") or ""))
+            open_states = {str(item.get("open_state")) for item in originals_section["results"]}
+            if not originals_section["results"]:
+                originals_section["status"] = "missing"
+                originals_section["message"] = (
+                    "未在已收录原件索引中命中当前车型与资料类型；索引仅覆盖已按目录树存入 OSS 的原件，"
+                    "不代表该车型没有资料。"
+                )
+            elif open_states & {"cached", "oss_fetch"}:
+                originals_section["status"] = "ready"
+                originals_section["message"] = (
+                    f"命中 {originals_section['total']} 份已收录原件；"
+                    "标注“需从 OSS 拉取”的文件在打开时下载，失败会如实显示读取失败。"
+                )
+            else:
+                originals_section["status"] = "restricted"
+                originals_section["message"] = (
+                    "原件已在索引中命中，但当前环境无本地缓存且 OSS 工具不可用，暂无法读取。"
+                )
+        except Exception as exc:
+            originals_section["status"] = "error"
+            originals_section["message"] = f"原件索引读取失败：{str(exc)[:160]}"
+        if originals_section["status"] == "ready" and evidence_section["status"] == "missing":
+            notices.append(
+                "当前车型尚未形成结构化核验证据；以下原件可直接阅读，但其内容未经解析核验，"
+                "不能直接作为已核验的施工步骤或参数。"
+            )
+
+    section_statuses = (
+        vehicle["status"],
+        intent["status"],
+        evidence_section["status"],
+        originals_section["status"],
+    )
+    if (
+        vehicle["status"] == "ready"
+        and intent["status"] == "ready"
+        and evidence_section["status"] == "ready"
+        and originals_section["status"] in {"ready", "missing"}
+    ):
+        card_status = "ready"
+    elif "ready" in (evidence_section["status"], originals_section["status"]):
+        card_status = "partial"
+    elif "error" in section_statuses:
+        card_status = "error"
+    elif "conditional" in section_statuses:
+        card_status = "conditional"
+    else:
+        card_status = "missing"
+
+    return {
+        "schema_version": TECHNICAL_CARD_SCHEMA_VERSION,
+        "card_status": card_status,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "scope": {
+            "brand_id": brand_id,
+            "series_id": series_id,
+            "doc_type": doc_type,
+            "intent_text": intent_text,
+        },
+        "vehicle": vehicle,
+        "intent": intent,
+        "evidence": evidence_section,
+        "originals": originals_section,
+        "notices": notices,
+    }
+
+
 def _dedupe_evidence_results(evidence: list[dict[str, Any]], limit: int | None = None) -> list[dict[str, Any]]:
     deduped: list[dict[str, Any]] = []
     seen: set[tuple[Any, ...]] = set()
@@ -1791,13 +2214,47 @@ def _resolve_vehicle_catalog_file() -> tuple[str, Path]:
     return "vehicle_catalog.cn.nev.seed.json", VEHICLE_CATALOG_PATH
 
 
+# mtime/size-keyed parse cache: the query service re-parsed + re-validated
+# the ~2.9MB seed several times per request (~0.4s/query). Cached objects are
+# treated as read-only by all callers; a file change invalidates the entry.
+_CATALOG_CACHE: dict[str, dict[str, Any]] = {}
+_UPLOAD_SCHEMA_CACHE: dict[str, Any] = {"key": None, "value": None}
+
+
+def _cached_catalog(name: str, path: Path, loader):
+    try:
+        stat = path.stat()
+        state = (str(path), stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return loader(path)
+    cached = _CATALOG_CACHE.get(name)
+    if cached is not None and cached["state"] == state:
+        return cached["value"]
+    value = loader(path)
+    _CATALOG_CACHE[name] = {"state": state, "value": value}
+    return value
+
+
+def _catalog_cache_state(name: str) -> tuple | None:
+    cached = _CATALOG_CACHE.get(name)
+    if cached is None:
+        return None
+    state = cached.get("state")
+    return state if isinstance(state, tuple) else None
+
+
 def _load_vehicle_catalog():
     filename, fallback_path = _resolve_vehicle_catalog_file()
-    return load_catalog(_catalog_path_from_oss_or_local(filename, fallback_path))
+    path = _catalog_path_from_oss_or_local(filename, fallback_path)
+    return _cached_catalog("vehicle", path, load_catalog)
 
 
 def _load_repair_catalog():
-    return load_repair_catalog(_catalog_path_from_oss_or_local("repair_system_tree.cn.json", REPAIR_CATALOG_PATH))
+    return _cached_catalog(
+        "repair",
+        _catalog_path_from_oss_or_local("repair_system_tree.cn.json", REPAIR_CATALOG_PATH),
+        load_repair_catalog,
+    )
 
 
 def _catalog_path_from_oss_or_local(filename: str, fallback_path: Path) -> Path:
@@ -2399,6 +2856,14 @@ def _vehicle_catalog_summary() -> dict[str, Any]:
 def _upload_schema() -> dict[str, Any]:
     vehicle_catalog = _load_vehicle_catalog().data
     repair_catalog = _load_repair_catalog().data
+    # derived from the two catalog files only -> cache with them
+    schema_key = (_catalog_cache_state("vehicle"), _catalog_cache_state("repair"))
+    if (
+        _UPLOAD_SCHEMA_CACHE["value"] is not None
+        and _UPLOAD_SCHEMA_CACHE["key"] == schema_key
+        and all(schema_key)
+    ):
+        return _UPLOAD_SCHEMA_CACHE["value"]
     brands: list[dict[str, Any]] = []
     families: list[dict[str, Any]] = []
     models: list[dict[str, Any]] = []
@@ -2530,7 +2995,7 @@ def _upload_schema() -> dict[str, Any]:
         )
 
     years = [str(year) for year in range(2026, 2009, -1)]
-    return {
+    schema = {
         "brand_origins": _upload_brand_origin_options(),
         "brands": sorted(brands, key=lambda item: _brand_sort_key(item["label"])),
         "families": sorted(families, key=lambda item: (_brand_sort_key(item["brand"]), _model_sort_key(item["label"]))),
@@ -2548,6 +3013,9 @@ def _upload_schema() -> dict[str, Any]:
             "doc_type": "",
         },
     }
+    _UPLOAD_SCHEMA_CACHE["key"] = schema_key
+    _UPLOAD_SCHEMA_CACHE["value"] = schema
+    return schema
 
 
 def _ordered_upload_systems(systems: list[dict[str, Any]]) -> list[dict[str, Any]]:
