@@ -1,0 +1,44 @@
+{
+  "contract_id": "source-rights-review",
+  "contract_version": "draft-0.1",
+  "approval_status": "draft",
+  "runtime_enabled": false,
+  "source_record_id": null,
+  "asset_scope": {
+    "asset_id": null,
+    "content_version": null,
+    "source_collection_id": null
+  },
+  "rightsholder": null,
+  "licensor": null,
+  "license_basis": {
+    "basis_type": null,
+    "reference_id": null,
+    "effective_from": null,
+    "effective_until": null,
+    "territories": []
+  },
+  "allowed_uses": [],
+  "restrictions": [],
+  "processing_scope": {
+    "storage_regions": [],
+    "subprocessors": [],
+    "model_processing": null,
+    "original_page_display": null,
+    "customer_facing_display": null,
+    "external_sharing": null,
+    "download": null,
+    "derived_content": null,
+    "resale": null
+  },
+  "review": {
+    "status": "not_recorded",
+    "reviewer_role": null,
+    "reviewed_at": null,
+    "decision_reference": null
+  },
+  "notes": [
+    "仅为字段讨论示例，不是授权证明或已批准 schema。",
+    "allowed_uses 为空，表示当前示例没有记录任何获准用途。"
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "contract_id": "vehicle-applicability-context",
+  "contract_version": "draft-0.1",
+  "approval_status": "draft",
+  "runtime_enabled": false,
+  "context_id": "synthetic-context-v1",
+  "catalog": {
+    "version": "synthetic-catalog-v1",
+    "market": "CN"
+  },
+  "vehicle": {
+    "brand_id": "synthetic-brand",
+    "series_id": "synthetic-series",
+    "model_id": null,
+    "model_year": "2025",
+    "production_date": null,
+    "energy_type": "BEV",
+    "engine_code": null,
+    "powertrain_code": "synthetic-powertrain",
+    "transmission_code": null,
+    "chassis_code": null,
+    "variant_id": null,
+    "trim": null,
+    "options": []
+  },
+  "vin_handling": {
+    "raw_vin_in_knowledge_service": false,
+    "decoder_system": null,
+    "decode_reference": null
+  },
+  "field_evidence": [
+    {
+      "field": "brand_id",
+      "value": "synthetic-brand",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-brand_id",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    },
+    {
+      "field": "series_id",
+      "value": "synthetic-series",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-series_id",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    },
+    {
+      "field": "model_year",
+      "value": "2025",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-model_year",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    },
+    {
+      "field": "energy_type",
+      "value": "BEV",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-energy_type",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    },
+    {
+      "field": "powertrain_code",
+      "value": "synthetic-powertrain",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-powertrain_code",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    },
+    {
+      "field": "market",
+      "value": "CN",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-market",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    },
+    {
+      "field": "catalog_version",
+      "value": "synthetic-catalog-v1",
+      "status": "verified",
+      "source_system": "synthetic-fixture-only",
+      "source_record_id": "synthetic-record-catalog_version",
+      "source_version": "fixture-v1",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z"
+    }
+  ],
+  "conflicts": [],
+  "notes": [
+    "SYNTHETIC TEST FIXTURE ONLY. Not a real VIN, vehicle, catalog, source, or approval."
+  ]
+}

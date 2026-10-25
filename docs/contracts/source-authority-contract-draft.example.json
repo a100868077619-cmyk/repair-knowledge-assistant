@@ -1,0 +1,27 @@
+{
+  "contract_id": "source-authority-metadata",
+  "contract_version": "draft-0.1",
+  "approval_status": "draft",
+  "runtime_enabled": false,
+  "source_ref": {
+    "source_system": null,
+    "source_record_id": null,
+    "source_version": null
+  },
+  "source_type": null,
+  "source_priority": null,
+  "classification_basis": {
+    "basis_type": null,
+    "reference_id": null
+  },
+  "review": {
+    "status": "not_recorded",
+    "reviewer_role": null,
+    "reviewed_at": null,
+    "decision_reference": null
+  },
+  "notes": [
+    "仅为字段讨论示例，不是来源权威认定、授权证明或已批准 schema。",
+    "source_type/source_priority 保持为空，表示当前示例没有登记任何来源权威分类。"
+  ]
+}

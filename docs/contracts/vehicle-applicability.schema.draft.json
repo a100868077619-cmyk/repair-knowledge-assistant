@@ -1,0 +1,456 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:repair-ai:contract:vehicle-applicability:draft-0.1",
+  "title": "Vehicle applicability context (DRAFT)",
+  "description": "Candidate shape only. Not an approved API contract and not evidence that a real vehicle has been verified.",
+  "$comment": "DRAFT ONLY. x-runtime-enabled is false. This schema must not be used as production authorization.",
+  "x-contract-status": "DRAFT",
+  "x-runtime-enabled": false,
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_id",
+    "contract_version",
+    "approval_status",
+    "runtime_enabled",
+    "context_id",
+    "catalog",
+    "vehicle",
+    "vin_handling",
+    "field_evidence",
+    "conflicts",
+    "notes"
+  ],
+  "properties": {
+    "contract_id": {
+      "const": "vehicle-applicability-context"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^draft-[0-9]+\\.[0-9]+$"
+    },
+    "approval_status": {
+      "const": "draft"
+    },
+    "runtime_enabled": {
+      "const": false
+    },
+    "context_id": {
+      "$ref": "#/$defs/nonEmptyStringOrNull"
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "market"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "market": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        }
+      }
+    },
+    "vehicle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "brand_id",
+        "series_id",
+        "model_id",
+        "model_year",
+        "production_date",
+        "energy_type",
+        "engine_code",
+        "powertrain_code",
+        "transmission_code",
+        "chassis_code",
+        "variant_id",
+        "trim",
+        "options"
+      ],
+      "properties": {
+        "brand_id": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "series_id": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "model_id": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "model_year": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1886,
+              "maximum": 2200
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "production_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "energy_type": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "engine_code": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "powertrain_code": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "transmission_code": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "chassis_code": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "variant_id": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "trim": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "options": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "vin_handling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "raw_vin_in_knowledge_service",
+        "decoder_system",
+        "decode_reference"
+      ],
+      "properties": {
+        "raw_vin_in_knowledge_service": {
+          "const": false
+        },
+        "decoder_system": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "decode_reference": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        }
+      }
+    },
+    "field_evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fieldEvidence"
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fieldConflict"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "vin_handling"
+        ],
+        "properties": {
+          "vin_handling": {
+            "type": "object",
+            "required": [
+              "decoder_system"
+            ],
+            "properties": {
+              "decoder_system": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "vin_handling": {
+            "type": "object",
+            "required": [
+              "decode_reference"
+            ],
+            "properties": {
+              "decode_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "vin_handling"
+        ],
+        "properties": {
+          "vin_handling": {
+            "type": "object",
+            "required": [
+              "decode_reference"
+            ],
+            "properties": {
+              "decode_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "vin_handling": {
+            "type": "object",
+            "required": [
+              "decoder_system"
+            ],
+            "properties": {
+              "decoder_system": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ],  "$defs": {
+    "nonEmptyStringOrNull": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dateTimeOrNull": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evidenceValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "vehicleEvidenceStatus": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "candidate",
+        "unknown",
+        "conflict"
+      ]
+    },
+    "fieldEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "value",
+        "status",
+        "source_system",
+        "source_record_id",
+        "source_version",
+        "observed_at",
+        "valid_until"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "enum": [
+            "brand_id",
+            "series_id",
+            "model_id",
+            "model_year",
+            "production_date",
+            "energy_type",
+            "engine_code",
+            "powertrain_code",
+            "transmission_code",
+            "chassis_code",
+            "variant_id",
+            "trim",
+            "options",
+            "market",
+            "catalog_version"
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array"
+            },
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/vehicleEvidenceStatus"
+        },
+        "source_system": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "source_record_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "source_version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "fieldConflict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "source_values"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "enum": [
+            "brand_id",
+            "series_id",
+            "model_id",
+            "model_year",
+            "production_date",
+            "energy_type",
+            "engine_code",
+            "powertrain_code",
+            "transmission_code",
+            "chassis_code",
+            "variant_id",
+            "trim",
+            "options",
+            "market",
+            "catalog_version"
+          ]
+        },
+        "source_values": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

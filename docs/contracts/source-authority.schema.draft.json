@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:repair-ai:contract:source-authority:draft-0.1",
+  "title": "Source authority metadata record (DRAFT)",
+  "description": "Registration shape for source_type/source_priority with traceable classification basis and review. It does not infer authority, upgrade demo materials, or permit any production use.",
+  "$comment": "DRAFT ONLY. x-runtime-enabled is false. Shape validation is not a source-authority determination or runtime authorization.",
+  "x-contract-status": "DRAFT",
+  "x-runtime-enabled": false,
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_id",
+    "contract_version",
+    "approval_status",
+    "runtime_enabled",
+    "source_ref",
+    "source_type",
+    "source_priority",
+    "classification_basis",
+    "review",
+    "notes"
+  ],
+  "properties": {
+    "contract_id": {
+      "const": "source-authority-metadata"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^draft-[0-9]+\\.[0-9]+$"
+    },
+    "approval_status": {
+      "const": "draft"
+    },
+    "runtime_enabled": {
+      "const": false
+    },
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_system",
+        "source_record_id",
+        "source_version"
+      ],
+      "properties": {
+        "source_system": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "source_record_id": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "source_version": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        }
+      }
+    },
+    "source_type": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/sourceTypeEnum"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_priority": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5
+    },
+    "classification_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "basis_type",
+        "reference_id"
+      ],
+      "properties": {
+        "basis_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/classificationBasisTypeEnum"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_id": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer_role",
+        "reviewed_at",
+        "decision_reference"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/authorityReviewStatus"
+        },
+        "reviewer_role": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        },
+        "reviewed_at": {
+          "$ref": "#/$defs/dateTimeOrNull"
+        },
+        "decision_reference": {
+          "$ref": "#/$defs/nonEmptyStringOrNull"
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "review": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "review"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "review": {
+            "properties": {
+              "reviewer_role": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reviewed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "decision_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "type": "object"
+          },
+          "source_ref": {
+            "required": [
+              "source_system",
+              "source_record_id",
+              "source_version"
+            ],
+            "properties": {
+              "source_system": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source_record_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source_version": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "type": "object"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "source_priority": {
+            "type": "integer"
+          },
+          "classification_basis": {
+            "required": [
+              "basis_type",
+              "reference_id"
+            ],
+            "properties": {
+              "basis_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reference_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "review": {
+            "properties": {
+              "status": {
+                "not": {
+                  "const": "approved"
+                }
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "review"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "source_type": {
+            "const": null
+          },
+          "source_priority": {
+            "const": null
+          },
+          "classification_basis": {
+            "properties": {
+              "basis_type": {
+                "const": null
+              },
+              "reference_id": {
+                "const": null
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_type": {
+            "const": "oem_repair_manual"
+          }
+        },
+        "required": [
+          "source_type"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "source_priority": {
+            "const": 1
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_type": {
+            "const": "oem_service_bulletin"
+          }
+        },
+        "required": [
+          "source_type"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "source_priority": {
+            "const": 2
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_type": {
+            "const": "validated_field_case"
+          }
+        },
+        "required": [
+          "source_type"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "source_priority": {
+            "const": 3
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_type": {
+            "const": "parts_catalog_provider"
+          }
+        },
+        "required": [
+          "source_type"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "source_priority": {
+            "const": 4
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_type": {
+            "const": "community_unverified"
+          }
+        },
+        "required": [
+          "source_type"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "source_priority": {
+            "const": 5
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "$defs": {
+    "nonEmptyStringOrNull": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dateTimeOrNull": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sourceTypeEnum": {
+      "type": "string",
+      "enum": [
+        "oem_repair_manual",
+        "oem_service_bulletin",
+        "validated_field_case",
+        "parts_catalog_provider",
+        "community_unverified"
+      ]
+    },
+    "classificationBasisTypeEnum": {
+      "type": "string",
+      "enum": [
+        "oem_official_channel",
+        "supplier_or_publisher_contract",
+        "authorized_distributor_record",
+        "documented_field_case_record",
+        "known_public_origin"
+      ]
+    },
+    "authorityReviewStatus": {
+      "type": "string",
+      "enum": [
+        "not_recorded",
+        "pending_review",
+        "approved",
+        "restricted",
+        "expired",
+        "revoked",
+        "rejected"
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "contract_id": "source-authority-metadata",
+  "contract_version": "draft-0.1",
+  "approval_status": "draft",
+  "runtime_enabled": false,
+  "source_ref": {
+    "source_system": "synthetic-registry",
+    "source_record_id": "synthetic-source-record",
+    "source_version": "synthetic-content-v1"
+  },
+  "source_type": "oem_repair_manual",
+  "source_priority": 1,
+  "classification_basis": {
+    "basis_type": "oem_official_channel",
+    "reference_id": "synthetic-acquisition-reference"
+  },
+  "review": {
+    "status": "approved",
+    "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
+    "reviewed_at": "2026-01-01T00:00:00Z",
+    "decision_reference": "synthetic-decision-reference"
+  },
+  "notes": [
+    "SYNTHETIC TEST FIXTURE ONLY. Not a real source, classification, approval, or authorization."
+  ]
+}

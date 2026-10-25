@@ -1,0 +1,37 @@
+{
+  "contract_id": "vehicle-applicability-context",
+  "contract_version": "draft-0.1",
+  "approval_status": "draft",
+  "runtime_enabled": false,
+  "context_id": null,
+  "catalog": {
+    "version": null,
+    "market": null
+  },
+  "vehicle": {
+    "brand_id": null,
+    "series_id": null,
+    "model_id": null,
+    "model_year": null,
+    "production_date": null,
+    "energy_type": null,
+    "engine_code": null,
+    "powertrain_code": null,
+    "transmission_code": null,
+    "chassis_code": null,
+    "variant_id": null,
+    "trim": null,
+    "options": []
+  },
+  "vin_handling": {
+    "raw_vin_in_knowledge_service": false,
+    "decoder_system": null,
+    "decode_reference": null
+  },
+  "field_evidence": [],
+  "conflicts": [],
+  "notes": [
+    "仅为字段讨论示例，不是已批准 schema，也不代表存在真实车辆记录。",
+    "所有车辆字段均未知；禁止将本示例作为已核验实车上下文。"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "contract_id": "source-rights-review",
+  "contract_version": "draft-0.1",
+  "approval_status": "draft",
+  "runtime_enabled": false,
+  "source_record_id": "synthetic-source-record",
+  "asset_scope": {
+    "asset_id": "synthetic-asset",
+    "content_version": "synthetic-content-v1",
+    "source_collection_id": null
+  },
+  "rightsholder": "SYNTHETIC TEST ONLY rights holder",
+  "licensor": "SYNTHETIC TEST ONLY licensor",
+  "license_basis": {
+    "basis_type": "synthetic-fixture-only",
+    "reference_id": "synthetic-license-reference",
+    "effective_from": "2026-01-01T00:00:00Z",
+    "effective_until": "2027-01-01T00:00:00Z",
+    "territories": ["CN"]
+  },
+  "allowed_uses": ["internal_read", "original_page_display"],
+  "restrictions": [],
+  "processing_scope": {
+    "storage_regions": ["CN"],
+    "subprocessors": [],
+    "model_processing": false,
+    "original_page_display": true,
+    "customer_facing_display": false,
+    "external_sharing": false,
+    "download": false,
+    "derived_content": false,
+    "resale": false
+  },
+  "review": {
+    "status": "approved",
+    "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
+    "reviewed_at": "2026-01-01T00:00:00Z",
+    "decision_reference": "synthetic-decision-reference"
+  },
+  "notes": [
+    "SYNTHETIC TEST FIXTURE ONLY. Not a real contract, approval, license, or authorization."
+  ]
+}
