@@ -127,6 +127,7 @@ S5(P9)。认领仍走 §6(轨道 ID 填 S2-Pn);所有权按各提示词"所有�
 | 2026-10-26 | T0 | 舰队主线会话(代书) | p0-closeout | P0 两项收尾落档:①路线图新增 §37 S1 冻结记录(终审链/批准原文/N1–N12 达 C/合并稿路径,§36"草案待批准"状态由批准解除、原文不改写);②本表新增 §1.1 S2 工作包状态(P0 done;P1/P3 ready;P2/P4/P5/P6 waiting;P7/P8/P9 gated 如表)。P0 至此完整闭合,当前可并行开工 = P1 + P3 |
 | 2026-10-26 | S2-P1 | S2-P1 接手会话(T0 预登记) | pre-registered | 预计产出:EventStore 契约级实现(多事件 commit_transition、确定性重放、N19/N25、崩溃注入证据;S2 首增量已完成对齐 + 6 条负向测试)。接手会话开工即视为认领生效:第一步只读核验统一前提①–④与本行存在,在自身报告/提交中自标识 S2-P1;不重复追加认领行,released 时追加释放行 |
 | 2026-10-26 | S2-P3 | S2-P3 接手会话(T0 预登记) | pre-registered | 预计产出:policy_engine.py + budget_manager.py + 测试(默认拒绝求值序、五拒绝码、全判定审计、预算四要素与熔断、STORE/POLICY 不可用 fail-closed)。接手会话开工即视为认领生效:第一步只读核验统一前提①–④与本行存在,在自身报告/提交中自标识 S2-P3;不重复追加认领行,released 时追加释放行 |
+| 2026-10-26 | S2-P1 | S2-P1 接手会话 | released | EventStore 契约级实现交付:七表 DDL+迁移(CLI)重构全量替换先行切片;多事件 commit_transition(幂等先查/单聚合断言/Effect 豁免/R4R5 版本干跑与交叉核验/组终 operation_result/P0-2 哈希链);确定性重放(临时库重建+五投影逐字段比对+原子替换);N11/N12/N19/N25 契约测试 + 模块单测 + N15/N24/N27/N28 子集共 65/65 绿;崩溃注入 I1–I6 真 SIGKILL 证据入 `reports/fleet-s2-p1-n12-crash-injection-evidence.json`;验收报告 `reports/fleet-s2-p1-event-store-2026-10-26.md`(含三处实现期解释登记待 T1 复核:创建操作 expected_version、effect_created 1:1 形态、无对象操作形态)。单笔提交于 `fleet/s2-p1`,未推送;所有权内写入,未触禁入区 |
 
 
 ---
