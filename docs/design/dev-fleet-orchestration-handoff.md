@@ -3,7 +3,7 @@
 - 更新日期：2026-10-25（S1 冻结收口）
 - 唯一工作流：智谱开发的“多助手开发舰队编排架构 · 一人管理百会话”
 - 项目根目录：`/home/hj/projects/repair-knowledge-assistant`
-- 当前阶段：**S1 已冻结收口（2026-10-25）；S2 开发已获业务负责人授权（DEC-101 须于 S2 启动前裁决）**
+- 当前阶段：**S2 六包已全部交付验收入 main（2026-10-26，回归 394/394）；S3（P7）执行已获业务负责人授权（2026-10-26）**
 - 现行契约：`docs/design/dev-fleet-orchestration-contracts-v1.0.0.md`（v1.0.0 正式版，单文件自包含；由 RC7 基线 + RC9 增量合并）
 - 阶段路线：`docs/design/dev-fleet-orchestration-development-roadmap-v0.1.md`（批准记录见 §35）
 - 架构基线：`docs/design/dev-fleet-orchestration-architecture.md`（v0.3.3）
@@ -23,6 +23,7 @@
 - **冻结前 event_store 切片已补授权定性为 S2 提前切片**，前提是先完成对照 v1.0.0 的符合性重审并修复差距，方可计入 S2 进展；其 11 条测试与 C-15 的 28 条负向测试分开记账。
 - DEC-002 供应商矩阵仍空 → 模型外发结构性关闭；server_protection unknown → 真实合并拒绝；WSL 探测未执行 → 执行层 dry-run；BreakGlass 默认关闭。
 - **并行轨道登记表已批准生效（2026-10-26）**：新会话按 §0 规则认领轨道开工；**DEC-003 已冻结（2026-10-26）**：试点任务清单 24 任务（含预裁）生效，S2 试点侧剩余门 = 保护配置授权；契约现为 **v1.0.1**（patch：C-14 错误码映射补注）。
+- **S3 执行授权已授予（2026-10-26，业务负责人「授权」）**：28 条负向测试全量实现执行 + WSL P1–P5 探测执行 + 故障注入（N07/N12/N13）；契约现为 **v1.4.0**（S2 六包 37 个新码已全部登记入 C-14）。
 - 28 条负向测试与 WSL 能力探测属 S3 任务（C-10/C-12 子集按 S2 首增量提前实现）。
 - 契约冻结后修改一律走 minor/patch 并登记修订记录，任何智能体不得放宽验收。
 
@@ -35,12 +36,13 @@
 - [x] 未批准的模型外发保持关闭；真实合并在保护状态未知时 fail-closed；BreakGlass 默认关闭。
 - 备注：此前「S1 两项硬门禁未全部满足前不得进入 S2」的禁令已随两道门禁满足而解除；S2 开发已获授权（前置 DEC-101 裁决）。
 
-## 4. 下一步优先任务（S2 首个增量，业务负责人已指定）
+## 4. 下一步优先任务（S3 / P7，已授权）
 
-1. ~~EventStore 对照 v1.0.0 符合性重审~~ **已完成（2026-10-26）**：切片在已实现子集内一致;修复 payload_json 往返校验（G1）与三向量/现行契约指针（G2）;证据 `reports/s2-increment1-eventstore-conformance-2026-10-26.md`。
-2. ~~负向测试 C-10/C-12 子集~~ **N11/N12/N15/N24/N27/N28 已切片级落地**（`tests/test_negative_subset_c10_c12.py`,17 用例;fleet_control 28/28、文档回归 6/6 通过）。
-3. **S2 第二增量**：多事件 `commit_transition`（events[] + outbox_effects,实现 R2–R5 组一致性/版本表干跑/交叉核验）+ effect/outbox 投影与重放分支 + N25 等剩余 C-10 相关负向测试;之后 Effect 派发对账闭环（C-11）。
-4. 其余 22 条负向测试与 WSL 探测仍按 S3 排期。
+1. **开新对话执行 P7**：粘贴 `fleet-s2-s6-prompts-v1.0.md` 的 P7 提示词；工作目录 `/home/hj/projects/rka-fleet-p7`（已建 worktree，分支 `fleet/s2-p7`）；Python 用主仓绝对路径 `/home/hj/projects/repair-knowledge-assistant/.venv/bin/python`。
+2. P7 交付：**28/28 负向测试实现并全绿**（失败登记修复复验，不放宽断言）；WSL P1–P5 探测执行 + 环境指纹；S3 报告（N1–N12 → I 态证据）入 reports/。
+3. 集成裁决待办（建议 P7 轮集中定）：policy_audit 与 audit_log 归一（P3 提请）、P2 五项实现取舍、探测后的沙箱实配。
+4. P8（S4 影子试点）前置：S3 报告签收 + **预算批准** + 金标准评审人就绪。
+5. 纪律提醒（两犯教训）：认领/释放行与执行记录节**必须随包分支提交**，不得写主仓工作区；新增错误码须随包登记（v1.2.0 立规）。
 
 ## 5. 验证命令
 
