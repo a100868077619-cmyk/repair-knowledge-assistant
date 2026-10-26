@@ -1441,3 +1441,28 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
   BUDGET_TRIPPED / BUDGET_AUTHORITY_REQUIRED)已按指令以 minor
   **v1.1.0** 登记入 §C-14 全量目录(契约 §0 冻结后修订 No.2);更正句
   见 S2-P3 报告 §5。
+
+## 39. S2-P2 执行记录(Task Controller + Lease Manager,2026-10-26)
+
+- **认领**:登记表 §6 本会话 `claimed` 行(S2-P2);前提①–④核验通过
+  (契约 v1.0.0 在库/§25 指针/DEC-101=A/DEC-003 冻结;P1 已入库,P2 解锁)。
+- **产出**:`packages/fleet_control/fleet_control/task_controller.py`
+  (§C-02 全转换表 23 行逐行实现、expected_version 乐观并发、逐行证据
+  校验、P2-4 state 属性变更限定、completed 严格前置六条件、PV 矩阵
+  路由、恢复专用转换与四要素、C-14 编目码+TASK_* 本地码、拒绝审计)+
+  `lease_manager.py`(8 态机、generation 单调禁复用、心跳 30s/TTL 120s
+  与连续 2 缺撤销、接管五步顺序强制/可续跑/不可跳步、③无法确认
+  LEASE_UNCONFIRMED→任务 recovery_required+永久停机标记、证据束
+  sha256 入库、⑤原子双迁移、LEASE_*/PERM_RESOURCE/EXECUTOR_
+  UNAVAILABLE 错误路径)+ 测试 65 条(独立转写期望表 77 合法对核对、
+  179 非法对全拒、120 轮双方向 N08 RA 腿)。
+- **DoD 证据**:全转换表逐行正反测试;接管顺序/续跑/停机测试;
+  LEASE_* 全错误路径;N4/N7/N9/N12 本切片 I 态(证据映射见报告 §4.4);
+  fleet 套件 **182/182**(P1 65 + P3 52 既有全绿,无回归)。
+- **验证**:worktree 按 fleet 环境约定仅跑 fleet_control 套件;检索/
+  业务代码零改动。报告:`reports/fleet-s2-p2-task-lease-2026-10-26.md`
+  (含实现取舍提请项:租约 8 态转移表解释、耦合字段、双辅助存储归一
+  (承 P3)、attempts 计量归属、接管停机后出口)。
+- **提交**:fleet/s2-p2 一笔(未推送);S2-P2 released。S2 波次状态:
+  P1/P3/P2 done,P4/P5 解锁(waiting→ready 待主线 §1.1 同步),P6
+  ready。
