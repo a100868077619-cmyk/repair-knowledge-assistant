@@ -48,12 +48,12 @@ S5(P9)。认领仍走 §6(轨道 ID 填 S2-Pn);所有权按各提示词"所有�
 | 包 | 状态(2026-10-26) |
 |----|------------------|
 | P0 S1 收口 | **done**(路线图 §37/§35) |
-| P1 EventStore(关键路径) | **ready**(S2 首增量已完成对齐 + 6 条负向测试;余:多事件 commit_transition、确定性重放、N19/N25、崩溃注入证据) |
-| P3 Policy Engine + Budget Manager | **ready**(可与 P1 并行) |
-| P2 Task Controller + Lease Manager | waiting(依赖 P1) |
+| P1 EventStore(关键路径) | **done**(6fa86b4 已合入 main(1c71c11);DoD 全满足:65 测试、N11/N12/N19/N25、三向量、SIGKILL 崩溃注入证据;三处实现期澄清已落字契约 v1.1.0) |
+| P3 Policy Engine + Budget Manager | **done**(1e31cc8 已合入 main;52 测试;BUDGET_* 四码已登记 v1.1.0) |
+| P2 Task Controller + Lease Manager | **ready**(P1 已入库,解锁) |
 | P4 Workspace/Exec/Broker | waiting(依赖 P2) |
 | P5 Gate/Merge | waiting(依赖 P2) |
-| P6 Trace/Reconciler | waiting(依赖 P1;P1 入库后可插队,结构位于 (P4‖P5) 之后) |
+| P6 Trace/Reconciler | **ready**(P1 已入库,可插队;结构位于 (P4‖P5) 之后) |
 | P7 S3 测试 + 探测执行 | gated(P1–P6 全部 + 业务负责人 S3 执行授权) |
 | P8 S4 影子试点 | gated(P7 出口 + DEC-003✓ + 预算批准 + 金标准评审人就绪) |
 | P9 S5 受控试点 | gated(P8 签收 + DEC-004 配置授权 + 分支保护核验) |
@@ -141,3 +141,4 @@ S2–S6 阶段并行开发提示词已备于 `fleet-s2-s6-prompts-v1.0.md`
 (P0 收口 / P1–P6 S2 波次 / P7 S3 测试与探测 / P8–P9 试点,含门控依赖
 与统一前提);原拟 T2/T3/T4/T5 单轨提示词未单独成档,新会话按本表
 §0 规则认领后引用对应阶段提示词即可开工。
+| 2026-10-26 | T0 | 舰队主线会话(验收代书) | s2-wave-a-closed | 待办链收口:契约 v1.1.0 补全三澄清(98efcbd)→ S2-P1 合入 main(1c71c11,登记表冲突保序四行)→ §1.1 同步(P1/P3 done;P2/P6 解锁 ready)。Wave A(P1‖P3)完成;下一步可开 P2 与 P6(插队),P4/P5 待 P2 |
