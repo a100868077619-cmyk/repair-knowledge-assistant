@@ -11,7 +11,11 @@
   冻结批准(2026-10-25)
 - 版本:v1.0.0(冻结)→ **v1.0.1**(patch,2026-10-26,经业务负责人
   批准:错误码映射补注,见 §0 修订记录与 C-14;文件名保留 v1.0.0
-  以稳定版本链,升 minor/major 时再更名)
+  以稳定版本链,升 minor/major 时再更名)→ **v1.1.0**(minor,
+  2026-10-26,业务负责人直授:S2-P3 预算四码登记入 §C-14 全量目录,
+  仅新增主码、不改既有码语义,见 §0 冻结后修订 No.2 与 C-14 新增码
+  补注;文件名按 minor 应更名,为稳定 §25 指针与实现/测试引用本次
+  暂保留,更名留待 T1/主线择机)
 - 变更规则:semver;破坏性 = major;可选新增 = minor;文字 = patch;
   变更带版本与理由并人审;任何智能体不得放宽验收;冻结后修改一律走
   minor/patch 并登记修订记录
@@ -71,6 +75,17 @@ S3),不因冻结视为已实现已执行。
 OQ-3(单聚合新建豁免)/OQ-8(MISMATCH/STALE 边界)复核判定已被本版
 既有文字闭合;OQ-4/OQ-7/Q5/Q6 deferred,属主登记于输入包 §5 回执
 (`fleet-t1-revision-round-inputs-2026-10-25.md`)。
+
+**冻结后修订 No.2(v1.1.0 minor,2026-10-26,业务负责人直授,本会话
+代书)**:S2-P3(PolicyEngine/BudgetManager,分支 fleet/s2-p3 提交
+1e31cc8,报告 `reports/fleet-s2-p3-policy-budget-2026-10-26.md`)以
+切片本地码引入的预算四码,按业务负责人当日指令正式登记入 §C-14
+全量目录——BUDGET_INVALID / BUDGET_EXHAUSTED / BUDGET_TRIPPED /
+BUDGET_AUTHORITY_REQUIRED(均 retryable=否、escalate=否、不触发全局
+冻结;BUDGET_EXHAUSTED 携 detail.subcode ∈ {TOKENS, COST, WALL_MS,
+ATTEMPTS})。仅新增主码,不改既有任何码语义;§C-14「新增 = minor」
+即本修订依据。文件名按头部约定 minor 应更名,本次为稳定 §25 指针与
+实现/测试引用暂保留,更名留待 T1/主线择机执行。
 
 ---
 
@@ -1155,6 +1170,7 @@ TRUNCATED},元数据篡改场景由 N27 覆盖)。**全量目录**(每码一行;
 | POST_VERIFY_INCONCLUSIVE | 否 | 是 | 是 | 登记 recovery_required,人处置 |
 | DATA_EGRESS_DENIED(+reason_code 五枚举) | 否 | 否 | 否 | 修正分类/供应商批准 |
 | LEASE_REVOKED / LEASE_UNCONFIRMED | 否 | 否 | 否 | 接管流程(C-08) |
+| BUDGET_INVALID / BUDGET_EXHAUSTED / BUDGET_TRIPPED / BUDGET_AUTHORITY_REQUIRED | 否 | 否 | 否 | 修正预算对象(§C-01)/ 授权展期或按 §C-02 转 failed / 授权展期后恢复 / 取得 budget.adjust 的 allow 判定(§2.2) |
 | TRACE_CHAIN_INVALID(subcode: BROKEN/REORDERED/DUP_SEQ/TRUNCATED) | 否 | 是 | 否(但依赖证据失效) | 证据排查;依赖审批自动失效 |
 
 **出处补注(RC9)**:GATE_STALE_RECORD 触发于 C-06 失效后求值引用;
@@ -1175,6 +1191,18 @@ C-05 限流。
 - OQ-6(测试边界):DEC-002 空注册表期间,测试实例可注入
   `op_test_echo` 类测试 op,仅限测试夹具与测试配置,**不得进入生产
   配置或生产注册表**(业务负责人 2026-10-26 会签)。
+
+**新增码补注(v1.1.0,2026-10-26;业务负责人直授,见 §0 冻结后修订
+No.2)**:上表 BUDGET_* 四码由 S2-P3 切片引入并按指令登记入表。语义
+基线:四要素预算 = §C-01 Task.budget(max_tokens / max_cost{amount,
+currency} / max_wall_ms / max_attempts 1..10);扣减全有或全无,任一
+要素溢出即熔断(trip),此后花费请求一律 BUDGET_TRIPPED(路线图 §8:
+不为完成率无限重试;预算尽按 §C-02 任意→failed);展期仅接受
+PolicyEngine 对 budget.adjust 的 allow 判定对象(lead ±20% 逐要素
+封顶,币种变更拒绝)。BUDGET_EXHAUSTED 的 detail.subcode ∈ {TOKENS,
+COST, WALL_MS, ATTEMPTS}(确定性校验序 tokens→cost→wall_ms;
+attempts 经 begin_attempt 消耗)。实现见
+`packages/fleet_control/fleet_control/budget_manager.py`。
 
 ---
 

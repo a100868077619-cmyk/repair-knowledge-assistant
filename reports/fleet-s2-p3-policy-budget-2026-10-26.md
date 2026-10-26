@@ -147,6 +147,14 @@ Ran 80 tests in 0.149s   OK
   「冲突从严并登记」实现为拒绝+审计 conflict 标记。③BG 对 breakglass
   主体**全部**操作生效(从严解读 N11「越权身份均拒绝」),不止 trunk。
 
+> **更正(2026-10-26,业务负责人指令)**:本节原记「未新增 §C-14
+> 主码(预算侧用切片本地码 BUDGET_*)」为落档时点事实;四码
+> BUDGET_INVALID / BUDGET_EXHAUSTED / BUDGET_TRIPPED /
+> BUDGET_AUTHORITY_REQUIRED 已按指令以 minor 修订 **v1.1.0** 正式
+> 登记入 §C-14 全量目录(契约 §0「冻结后修订 No.2」与 C-14「新增码
+> 补注」),语义以契约为准,「切片本地码」表述自此作废。文件名按
+> 头部约定 minor 应更名,本次暂保留 v1.0.0(理由与更名安排见 §0)。
+
 ## 6. 环境注记与遗留项
 
 - p3 工作树缺未跟踪数据目录 `data/local-pipeline-demo/`(git 未跟踪,

@@ -1436,3 +1436,8 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
   更新、p3 工作树缺未跟踪 demo 数据目录之环境注记)。
 - **提交**:fleet/s2-p3 一笔(未推送);S2-P3 released。S2 波次状态
   同步:P1(进行中,他轨)、P3(done)、P2 依赖 P1 维持 waiting。
+- **补记(2026-10-26,业务负责人直授)**:本节前文「切片未新增 §C-14
+  主码」为落档时点事实;四码(BUDGET_INVALID / BUDGET_EXHAUSTED /
+  BUDGET_TRIPPED / BUDGET_AUTHORITY_REQUIRED)已按指令以 minor
+  **v1.1.0** 登记入 §C-14 全量目录(契约 §0 冻结后修订 No.2);更正句
+  见 S2-P3 报告 §5。
