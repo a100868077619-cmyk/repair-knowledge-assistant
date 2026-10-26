@@ -15,7 +15,9 @@
   2026-10-26,业务负责人直授:S2-P3 预算四码登记入 §C-14 全量目录,
   仅新增主码、不改既有码语义,见 §0 冻结后修订 No.2 与 C-14 新增码
   补注;文件名按 minor 应更名,为稳定 §25 指针与实现/测试引用本次
-  暂保留,更名留待 T1/主线择机)
+  暂保留,更名留待 T1/主线择机)→ **v1.2.0**(minor,2026-10-26,
+  业务负责人批准:S2-P2/P6 实现轮 21 个新码登记入 C-14,并立规
+  「新增码须随包登记」,见 §0 冻结后修订 No.3)
 - 变更规则:semver;破坏性 = major;可选新增 = minor;文字 = patch;
   变更带版本与理由并人审;任何智能体不得放宽验收;冻结后修改一律走
   minor/patch 并登记修订记录
@@ -93,6 +95,17 @@ ATTEMPTS})。仅新增主码,不改既有任何码语义;§C-14「新增 = minor
 §C-10(见 C-10「实现期澄清」):主对象不存在时的创建断言读法;
 effect_created 连续后缀 + 1:1;无对象操作 primary=null 且禁幂等键。
 澄清非改义(均选定唯一一致读法),并入本 v1.1.0 版本记录。
+
+**冻结后修订 No.3(v1.2.0 minor,2026-10-26,业务负责人批准)**:
+登记 S2 Wave B 实现轮引入的 21 个新主码入 §C-14 全量目录,按域五组
+(均 retryable=否、escalate=否、不触发冻结):TASK 转换与前置族 5 码、
+TASK 证据族 2 码、LEASE 族 9 码、APPROVAL 时点校验族 3 码、
+TRACE/EFFECT 输入族 2 码。来源:S2-P2 提交 ea152fb(19 码,报告
+`reports/fleet-s2-p2-task-lease-2026-10-26.md`)、S2-P6 提交 6fc4b39
+(2 码,报告 `reports/fleet-s2-p6-trace-reconciler-2026-10-26.md`)。
+仅新增主码,不改既有任何码语义。**并立规:S2 后续工作包新增错误码
+须随包登记**(包提交内含契约 minor 增补,或交付验收轮即时登记),
+不得积攒至集成后补记。
 
 ---
 
@@ -1190,6 +1203,11 @@ TRUNCATED},元数据篡改场景由 N27 覆盖)。**全量目录**(每码一行;
 | DATA_EGRESS_DENIED(+reason_code 五枚举) | 否 | 否 | 否 | 修正分类/供应商批准 |
 | LEASE_REVOKED / LEASE_UNCONFIRMED | 否 | 否 | 否 | 接管流程(C-08) |
 | BUDGET_INVALID / BUDGET_EXHAUSTED / BUDGET_TRIPPED / BUDGET_AUTHORITY_REQUIRED | 否 | 否 | 否 | 修正预算对象(§C-01)/ 授权展期或按 §C-02 转 failed / 授权展期后恢复 / 取得 budget.adjust 的 allow 判定(§2.2) |
+| TASK_TRANSITION_ILLEGAL / TASK_STATE_MISMATCH / TASK_INITIATOR_INVALID / TASK_PRECONDITION_FAILED / TASK_RECOVERY_FORCED_FAILED ▲v1.2.0 | 否 | 否 | 否 | 非法转换/状态/发起者/前置不符:按 C-02 转换表与处置流程修正请求 |
+| TASK_EVIDENCE_MISSING / TASK_EVIDENCE_INVALID ▲v1.2.0 | 否 | 否 | 否 | 补齐或修正证据束后重试 |
+| LEASE_INPUT_INVALID / LEASE_STATE_INVALID / LEASE_TAKEOVER_INVALID / LEASE_TAKEOVER_IN_PROGRESS / LEASE_ALREADY_HELD / LEASE_NOT_ISSUABLE / LEASE_NOT_CURRENT / LEASE_NOT_ACTIVE / LEASE_EVIDENCE_CONFLICT ▲v1.2.0 | 否 | 否 | 否 | 按 C-08 状态机与接管五步修正租约请求 |
+| APPROVAL_NOT_BOUND / APPROVAL_NOT_EXPIRED / APPROVAL_NOT_REVOKED ▲v1.2.0 | 否 | 否 | 否 | 撤销/过期操作的前置状态不符;重读状态后重构造请求 |
+| TRACE_INPUT_INVALID / EFFECT_INPUT_INVALID ▲v1.2.0 | 否 | 否 | 否 | 修正 span/effect 输入载荷 |
 | TRACE_CHAIN_INVALID(subcode: BROKEN/REORDERED/DUP_SEQ/TRUNCATED) | 否 | 是 | 否(但依赖证据失效) | 证据排查;依赖审批自动失效 |
 
 **出处补注(RC9)**:GATE_STALE_RECORD 触发于 C-06 失效后求值引用;
