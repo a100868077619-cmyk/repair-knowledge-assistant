@@ -1535,3 +1535,20 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
   边界、限流位次、截断精确行为),均不放宽契约。
 - **提交**:`fleet/s2-p4` 单笔(未推送);S2-P4 released。§1.1 状态同步
   待主线收账。
+
+---
+
+## 42. S2-P5 执行记录(Gate Engine + Merge Controller,2026-10-26;T0 验收代补)
+
+- 本节由 T0 于验收收账时补记:P5 会话未按 P2/P4/P6 惯例在分支内附
+  路线图执行记录,亦未将登记行写入本包分支(其二行经主仓备份回插
+  代登,见登记表 ledger-recovery 行);纪律意见:认领/释放行与执行
+  记录节必须随包提交,不得写主仓工作区。
+- 交付:fleet/s2-p5 提交 3086aa3——gate_engine.py(G0–G4 编排、
+  GateRecord 五元组绑定 + evidence_digest 必填、失效矩阵)+
+  merge_controller.py(谓词八项只读求值、execute_merge 唯一出口、
+  PV 矩阵处置、revert Effect 化、server_protection=unknown 真实合并
+  必拒、候选漂移 CANDIDATE_STALE/MISMATCH)+ 74 测试;报告
+  `reports/fleet-s2-p5-gate-merge-2026-10-26.md`。
+- 验收:321/321 亲测(其基线);3 新码经契约 v1.4.0 登记;合并后
+  全量回归 394/394。**S2 六包(P1–P6)至此全齐**。

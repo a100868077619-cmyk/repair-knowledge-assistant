@@ -52,7 +52,7 @@ S5(P9)。认领仍走 §6(轨道 ID 填 S2-Pn);所有权按各提示词"所有�
 | P3 Policy Engine + Budget Manager | **done**(1e31cc8 已合入 main;52 测试;BUDGET_* 四码已登记 v1.1.0) |
 | P2 Task Controller + Lease Manager | **done**(ea152fb 合入 main(bb274aa);65 测试、182/182 亲测;19 新码已登记 v1.2.0) |
 | P4 Workspace/Exec/Broker | **done**(cc9beea 合入 main;73 测试、320/320 亲测;9 新码已登记 v1.3.0) |
-| P5 Gate/Merge | **ready**(P2 已入库,解锁) |
+| P5 Gate/Merge | **done**(3086aa3 合入 main(f3af19c);74 测试、321/321 亲测;3 新码已登记 v1.4.0;§42 执行记录由 T0 代补) |
 | P6 Trace/Reconciler | **done**(6fc4b39 合入 main(e6c2387,§40 重编号);五窗口 SIGKILL 证据 all_pass;2 新码已登记 v1.2.0) |
 | P7 S3 测试 + 探测执行 | gated(P1–P6 全部 + 业务负责人 S3 执行授权) |
 | P8 S4 影子试点 | gated(P7 出口 + DEC-003✓ + 预算批准 + 金标准评审人就绪) |
@@ -152,3 +152,4 @@ S2–S6 阶段并行开发提示词已备于 `fleet-s2-s6-prompts-v1.0.md`
 | 2026-10-26 | S2-P5 | S2-P5 开发会话(ZCode,本会话) | claimed | 按 §0 规则 1 认领(§6 无 P5 预登记行;§1.1 P5=ready)。预计产出:`packages/fleet_control/fleet_control/gate_engine.py` + `merge_controller.py` + tests——GateEngine(G0–G4 执行器编排、GateRecord 绑定五元组、架构 §4.5 失效矩阵)、MergeController(候选构建、C-09 谓词八项、merge/revert 唯一出口、revert 补偿 Effect 化、C-02 PV 五组合处置);DoD:谓词八项正反、PV 五组合、候选漂移矩阵、GATE_STALE_RECORD/CANDIDATE_MISMATCH 触发、server_protection=unknown fail-closed 拒绝真实合并。统一前提①–④只读核验通过(契约 v1.0.0 在/§25 指针 v1.0.0/DEC-101=A/DEC-003 冻结);worktree fleet/s2-p5 |
 | 2026-10-26 | S2-P5 | S2-P5 开发会话(本会话) | released | 前提①–④核验通过。产出:`packages/fleet_control/fleet_control/gate_engine.py`(§C-06 G0–G4 编排:契约序执行、首个非 pass 即停并出记录、超时不出记录 N03(d)、执行器异常落 error 记录;五元组绑定引擎盖印;evidence_digest 必填;失效 append-only;§4.5 记录域五行失效矩阵执行器 + 七行声明表;latest-wins 记录选择;拒绝必审计)+ `merge_controller.py`(候选构建先失效后建;谓词八项求值序 ④→⑧→⑥→⑦→①→②③→⑤,纯读预览/强制执行分离;merge/revert 唯一出口、通道外 REJECT_NOT_QUEUED 先拒后执行;revert 补偿 Effect 化:未决即冻结、派发标记先行、P6 reconciler 对账 confirmed、主干核验后 complete_revert reconciled + reverted_by、C-02 终态映射;PV 五组合处置 + S0 告警/全局冻结联动;巡检 red/unknown 冻结、green+人确认解除)+ 测试 74 条(谓词八项逐项正反、PV 五组合逐格、候选漂移矩阵、GATE_STALE_RECORD/CANDIDATE_MISMATCH 触发、unknown 保护真实合并 fail-closed 且预览可用、与 P2 FSM R12/R13/R14 端到端)。fleet 套件 321/321 三连跑(既有 247 零回归)。I 态:N1/N2/N3 切片证据(映射报告 §4)。实现期解释七项提请 T1 复核(报告 §5)。报告:`reports/fleet-s2-p5-gate-merge-2026-10-26.md`;单笔提交 3086aa3 于 fleet/s2-p5,未推送;所有权内写入,未触禁入区;§1.1 同步待主线收账 |
 | 2026-10-26 | T0 | 舰队主线会话(验收代书) | ledger-recovery | P5 会话将其 claimed/released 行误写主仓登记表(未提交)且未入其分支;该两行经备份后由 T0 于 P4 合并后原样代登,内容未改。S2-P5 验收未开始,§1.1 状态待其验收后同步 |
+| 2026-10-26 | T0 | 舰队主线会话(验收代书) | s2-complete | 契约 v1.4.0(3 码,70fc9e3)→ S2-P5 合入(f3af19c)→ §1.1 P5 done + 路线图 §42 代补执行记录。**S2 六包全齐**:P1 6fa86b4/P3 1e31cc8/P2 ea152fb/P6 6fc4b39/P4 cc9beea/P5 3086aa3;全量回归见收账提交。纪律意见(二犯入账,P2/P5):认领/释放行与执行记录节必须随包分支提交,不得写主仓工作区。P7(S3)待业务负责人执行授权 |
