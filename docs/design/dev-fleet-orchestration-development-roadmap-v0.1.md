@@ -1497,3 +1497,41 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
   checkpoint store 列重建、trace_id 篡改归属),均不放宽契约。
 - **提交**:`fleet/s2-p6` 单笔(未推送);S2-P6 released。§1.1 状态同步
   待主线收账。
+
+## 41. S2-P4 执行记录(Workspace Manager + Exec Gateway + Credential Broker,2026-10-26)
+
+- **认领与前提**:S2-P4(P2 已入库解锁)由开发会话按登记表 §0 规则 1
+  在 §6 认领;统一前提①–④核验通过(契约 v1.0.0 在/§25 指针/DEC-101=A/
+  DEC-003 冻结);独立 worktree
+  `/home/hj/projects/repair-knowledge-assistant-fleet-s2p4`,分支
+  `fleet/s2-p4`(基于 7cab3d8)。
+- **范围**:契约 §C-04(ExecSpec/ParamField/注册表载入五步 + RC9 版本
+  绑定)/§C-05(CredentialBroker)/§C-08(Lease/Workspace:冻结与证据束)
+  /§C-14(执行族与关联码);S3 设计 N06/N07/N09/N17/N22;WSL 探测计划
+  P1–P5(启用映射)。
+- **交付**:`packages/fleet_control/fleet_control/workspace_manager.py`
+  (argv 形 git 分支+worktree+Workspace 对象、冻结三态逐步强制、冻结后
+  拒一切写、未知归属数据不删除、接管④证据束收集器与 LeaseManager 协议
+  对接、DryRunNamespaceSupervisor 诚实拒确认)+ `exec_gateway.py`
+  (注册表载入五步+RC9 单一版本/摘要绑定/策略一致、六步前置校验序冻结序
+  实现、argv 直派不经 shell、fencing 代次、realpath/scope、CAS 写守卫、
+  dry-run 工具集零派生、EXEC_TIMEOUT/EXEC_LIMIT_EXCEEDED 判定映射含
+  v1.0.1 截断保留规则)+ `credential_broker.py`(DEC-002 空生产注册表、
+  OQ-6 测试 op 结构化互斥、校验序、双模式脱敏、永不回原始凭证、RC9
+  限流)。所有权内写入,零既有文件改动。
+- **DoD 证据**:EXEC_* 全错误码路径(EXEC_TOOL_UNKNOWN/EXEC_ARGS_INVALID/
+  EXEC_PATH_ESCAPE/EXEC_FENCE_STALE/EXEC_LIMIT_EXCEEDED/EXEC_TIMEOUT 映射
+  + PERM_ENV/PERM_RESOURCE/PERM_CONDITION 关联面);先拒后执行零派生
+  (spawn 哨兵覆盖全部拒绝腿 + 审计 spawned=0);N06 旧代次全流程(含
+  新代次对照腿);N22 路径逃逸全负向腿 + 双对照腿;CAS 防覆盖三腿;
+  Broker 零泄漏(五类位置八合成串全结构扫描命中 0 + 扫描器阳性自检 +
+  审计零泄漏)。新增测试 73 条;fleet 套件全量 320/320(既有 247 零
+  回归),连续 5 次复跑全绿。
+- **I 态**:N4(执行入口 fencing 面)/N5(Broker 与 env 白名单面)/
+  N22 路径逃逸(校验层)达 I(映射见报告 §4.4);N07 孤儿进程与 N09/N17
+  真实进程腿为 [T4],探测门控未降级。十处实现期解释登记待 T1 复核
+  (报告 §5:active Lease 解释、冻结先于代次、工作区反查、proxy 拒码、
+  版本错配码、CAS 位置与 create 语义、output_schema 违例码、dry-run 写
+  边界、限流位次、截断精确行为),均不放宽契约。
+- **提交**:`fleet/s2-p4` 单笔(未推送);S2-P4 released。§1.1 状态同步
+  待主线收账。
