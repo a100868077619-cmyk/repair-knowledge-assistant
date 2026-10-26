@@ -144,3 +144,5 @@ S2–S6 阶段并行开发提示词已备于 `fleet-s2-s6-prompts-v1.0.md`
 与统一前提);原拟 T2/T3/T4/T5 单轨提示词未单独成档,新会话按本表
 §0 规则认领后引用对应阶段提示词即可开工。
 | 2026-10-26 | T0 | 舰队主线会话(验收代书) | s2-wave-a-closed | 待办链收口:契约 v1.1.0 补全三澄清(98efcbd)→ S2-P1 合入 main(1c71c11,登记表冲突保序四行)→ §1.1 同步(P1/P3 done;P2/P6 解锁 ready)。Wave A(P1‖P3)完成;下一步可开 P2 与 P6(插队),P4/P5 待 P2 |
+| 2026-10-26 | S2-P6 | S2-P6 接手会话(本会话) | claimed | 按 §0 规则 1 认领(§6 无 P6 预登记行;§1.1 P6=ready 可插队)。预计产出:trace_collector.py + effect_reconciler.py + 测试(C-12 三层链与验证作业、C-11 五窗口与对账、C-02 受限恢复六检查、退避、unknown 从严;N13/N14/N15/N23/N24/N27/N28 契约测试;五窗口 SIGKILL 证据)。统一前提①–④只读核验通过 |
+| 2026-10-26 | S2-P6 | S2-P6 接手会话(本会话) | released | 交付:trace_collector.py(记录+锚点三层+只读验证作业,子码判定矩阵 BROKEN/REORDERED/DUP_SEQ/TRUNCATED,D3/凭证诚实边界)+ effect_reconciler.py(派发标记先行、五窗口恢复、对账判定表、unknown 先查后发查不到不发、退避 min(30s×2^n,1h)、调度投影全事件化、受限恢复六检查、单飞)+ 新增测试 65 条(N24 两实现 6 哈希逐字节、N15 六腿子码矩阵、N27 四腿+payload 位级不变、N13 五窗口真 SIGKILL、N14/N23 不重发与单飞)+ 证据 `reports/fleet-s2-p6-five-window-crash-evidence.json`(7 窗/腿 PASS)。fleet 套件 182/182(既有 117 零回归)。I 态:N8/N10 本切片模块+契约测试范围(映射报告 §4);七处实现期解释待 T1(报告 §5)。报告:`reports/fleet-s2-p6-trace-reconciler-2026-10-26.md`;一笔提交于 fleet/s2-p6,未推送;所有权内写入,未触禁入区;§1.1 同步待主线收账 |

@@ -1466,3 +1466,34 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
 - **提交**:fleet/s2-p2 一笔(未推送);S2-P2 released。S2 波次状态:
   P1/P3/P2 done,P4/P5 解锁(waiting→ready 待主线 §1.1 同步),P6
   ready。
+---
+
+## 40. S2-P6 执行记录(Trace Collector + Effect Reconciler,2026-10-26)
+
+- **认领与前提**:S2-P6(插队,P1 已入库解锁)由接手会话按登记表 §0
+  规则 1 在 §6 认领;统一前提①–④核验通过(契约 v1.0.0 在/§25 指针/
+  DEC-101=A/DEC-003 冻结);独立 worktree `/home/hj/projects/rka-s2-p6`,
+  分支 `fleet/s2-p6`。
+- **范围**:契约 §C-11/§C-12/§C-13(诚实边界)/§C-02(受限恢复六检查)
+  /§C-10(事件化调度投影);S3 设计 N13/N14/N15/N23/N24/N27/N28。
+- **交付**:`packages/fleet_control/fleet_control/trace_collector.py`
+  (span/checkpoint 记录、锚点三层、C-12 验证作业:只读三链重放 +
+  TRACE_CHAIN_INVALID 子码判定矩阵 BROKEN/REORDERED/DUP_SEQ/TRUNCATED +
+  D3/凭证诚实边界)+ `effect_reconciler.py`(派发标记先行、五窗口
+  W1–W5 恢复语义、对账判定表、unknown 从严先查后发查不到不发、退避
+  min(30s×2^n,1h)、调度投影全事件化、受限恢复六检查、confirmed 免疫
+  重放、单飞)。所有权内写入,零既有文件改动。
+- **DoD 证据**:N24 三向量两独立实现 6 哈希 + 6 规范串逐字节一致(反向
+  腿/六键旧串专项腿/互锁腿);N15 六腿子码矩阵(含事件流重链 DUP_SEQ
+  腿与 DDL UNIQUE 腿);N27 四腿元数据篡改必检(payload 位级不变证明);
+  N13 五窗口真 SIGKILL 注入(W3 双能力对照:non_idempotent 零重发、
+  idempotent 受控重派计数 1);N14 三腿(幂等重复投递计数 1/标记态
+  对账不重发/并发单飞 ≤1);unknown 三腿不重发;机器证据
+  `reports/fleet-s2-p6-five-window-crash-evidence.json` 7 窗/腿全 PASS。
+  套件 182/182(既有 117 零回归 + 新增 65)。
+- **I 态**:N8/N10 于本切片模块与契约测试范围(映射见报告 §4),S3 全量
+  复验后升 G。七处实现期解释登记待 T1 复核(报告 §5:confirmed 判定、
+  退避基数读法、Effect 重试预算载体、受限恢复授权形态、首元 prev 派生、
+  checkpoint store 列重建、trace_id 篡改归属),均不放宽契约。
+- **提交**:`fleet/s2-p6` 单笔(未推送);S2-P6 released。§1.1 状态同步
+  待主线收账。
