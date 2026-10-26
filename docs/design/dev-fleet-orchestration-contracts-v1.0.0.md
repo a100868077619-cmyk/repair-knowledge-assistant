@@ -19,7 +19,9 @@
   业务负责人批准:S2-P2/P6 实现轮 21 个新码登记入 C-14,并立规
   「新增码须随包登记」,见 §0 冻结后修订 No.3)→ **v1.3.0**(minor,
   2026-10-26,业务负责人批准:S2-P4 实现轮 9 个新码登记(按 No.3
-  立规的「验收轮即时登记」路径),见 §0 冻结后修订 No.4)
+  立规的「验收轮即时登记」路径),见 §0 冻结后修订 No.4)→
+  **v1.4.0**(minor,2026-10-26,业务负责人批准:S2-P5 实现轮 3 个
+  新码登记(验收轮即时登记路径),见 §0 冻结后修订 No.5)
 - 变更规则:semver;破坏性 = major;可选新增 = minor;文字 = patch;
   变更带版本与理由并人审;任何智能体不得放宽验收;冻结后修改一律走
   minor/patch 并登记修订记录
@@ -117,6 +119,15 @@ EXISTS/MISSING/QUARANTINED/ARCHIVED/FREEZE_INVALID/VCS_FAILED)、
 EXEC_SPEC 族 2 码(MALFORMED/SESSION_INVALID),均 retryable=否、
 escalate=否、不触发冻结。按 No.3 立规的「验收轮即时登记」路径登记
 (该包未随包携带契约增补)。仅新增主码,不改既有任何码语义。
+
+**冻结后修订 No.5(v1.4.0 minor,2026-10-26,业务负责人批准)**:
+登记 S2-P5(GateEngine/MergeController,分支 fleet/s2-p5 提交
+3086aa3,报告 `reports/fleet-s2-p5-gate-merge-2026-10-26.md`)引入
+的 3 个新主码:GATE_INPUT_INVALID、MERGE_INPUT_INVALID、
+CANDIDATE_TASK_MISMATCH(均 retryable=否、escalate=否、不触发全局
+冻结)。按 No.3 立规的「验收轮即时登记」路径登记。仅新增主码,
+不改既有任何码语义。本修订后,S2 六包(P1–P6)引入的全部错误码
+均已登记完毕。
 
 ---
 
@@ -1221,6 +1232,7 @@ TRUNCATED},元数据篡改场景由 N27 覆盖)。**全量目录**(每码一行;
 | TRACE_INPUT_INVALID / EFFECT_INPUT_INVALID ▲v1.2.0 | 否 | 否 | 否 | 修正 span/effect 输入载荷 |
 | WORKSPACE_INPUT_INVALID / WORKSPACE_EXISTS / WORKSPACE_MISSING / WORKSPACE_QUARANTINED / WORKSPACE_ARCHIVED / WORKSPACE_FREEZE_INVALID / WORKSPACE_VCS_FAILED ▲v1.3.0 | 否 | 否 | 否 | 修正工作区请求;隔离/归档态按 C-08 处置;VCS 失败排查后重试 |
 | EXEC_SPEC_MALFORMED / EXEC_SPEC_SESSION_INVALID ▲v1.3.0 | 否 | 否 | 否 | 修正 ExecSpec 载荷/会话绑定(C-04) |
+| GATE_INPUT_INVALID / MERGE_INPUT_INVALID / CANDIDATE_TASK_MISMATCH ▲v1.4.0 | 否 | 否 | 否 | 修正闸门/合并求值输入;候选与任务绑定不符(C-09) |
 | TRACE_CHAIN_INVALID(subcode: BROKEN/REORDERED/DUP_SEQ/TRUNCATED) | 否 | 是 | 否(但依赖证据失效) | 证据排查;依赖审批自动失效 |
 
 **出处补注(RC9)**:GATE_STALE_RECORD 触发于 C-06 失效后求值引用;
