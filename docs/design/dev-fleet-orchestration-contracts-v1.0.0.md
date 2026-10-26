@@ -87,6 +87,13 @@ ATTEMPTS})。仅新增主码,不改既有任何码语义;§C-14「新增 = minor
 即本修订依据。文件名按头部约定 minor 应更名,本次为稳定 §25 指针与
 实现/测试引用暂保留,更名留待 T1/主线择机执行。
 
+**冻结后修订 No.2 补全(v1.1.0 同版,2026-10-26,T1 验收裁定)**:
+落字 S2-P1(EventStore,分支 fleet/s2-p1 提交 6fa86b4,报告
+`reports/fleet-s2-p1-event-store-2026-10-26.md`)实现期的三处澄清入
+§C-10(见 C-10「实现期澄清」):主对象不存在时的创建断言读法;
+effect_created 连续后缀 + 1:1;无对象操作 primary=null 且禁幂等键。
+澄清非改义(均选定唯一一致读法),并入本 v1.1.0 版本记录。
+
 ---
 
 ## BLOCKED 登记册 / 待确认(冻结时点)
@@ -925,6 +932,18 @@ commit_transition(primary_object_type, primary_object_id, expected_version,
   RETURN IF idempotency_key 存在 THEN 终事件 payload.operation_result
          ELSE {final_version: new_version, event_ids: ids} -- ▲ keyless 返回值
 ```
+
+**实现期澄清(v1.1.0,T1 裁定接受 S2-P1 实现读法;澄清非改义)**:
+
+1. 伪码"ASSERT primary object exists AND version == expected_version"
+   适用于既有对象更新;主对象**不存在**时:expected_version 必须等于 1,
+   且 events[] 须含该对象的创建事件(组内位置不限,版本链闭合即可)——
+   此为与 N11/N12/N19 一致的唯一读法(RC7 起的字面张力就此落字)。
+2. effect_created 事件构成 events[] 的**连续后缀**,且与 outbox_effects
+   严格 1:1——组成式"聚合事件在前"的显式化(N12/N25 行文同向)。
+3. 仅含 span_recorded/checkpoint_recorded 的无对象操作:
+   primary_object_type/primary_object_id 必须为 null,且不得携带幂等键
+   (P0-3 keyless 规则;重放同规则)。
 
 **重放算法(v7;确定性、可重复、全投影闭合)**:
 
