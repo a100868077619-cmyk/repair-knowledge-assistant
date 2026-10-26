@@ -1407,3 +1407,32 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
 - **登记表补记**:并行轨道登记表已于 2026-10-26 批准生效(§36 之
   「草案,待业务负责人批准」状态由此解除,§36 原文不改写);S2 工作
   包(P0–P9)状态见登记表 §1.1(P0 步骤 4 落档)。
+
+---
+
+## 38. S2-P3 执行记录(Policy Engine + Budget Manager,2026-10-26)
+
+- **轨道**:S2-P3(登记表 §6 预登记→released;独立 worktree
+  `/home/hj/projects/rka-fleet-p3`,分支 `fleet/s2-p3`,基线 a715826)。
+  统一前提①–④开工前只读核验通过。
+- **产出**:`packages/fleet_control/fleet_control/policy_engine.py` +
+  `budget_manager.py` + 两个测试文件(52 条新测试)。PolicyEngine 按
+  §C-03/架构 §2.2 实现默认拒绝求值序(可用性 fail-closed → 校验 →
+  §2.2 硬禁令 → BG 身份门 → deny>allow>默认 → 矩阵格/规则候选 → 默认
+  拒绝)、五拒绝码、每次判定同事务 append-only 审计、control_plane
+  别名、FastLane 同谓词无豁免、BG ≤4h 钳制/强制理由/禁自审;允许规则
+  落矩阵 ✗/— 格按「冲突从严并登记」处置。BudgetManager 按 §C-01 四要素
+  (tokens/cost{amount,currency}/wall_ms/attempts 1..10)实现全有或全无
+  扣减、确定性溢出子码、熔断(溢出即 trip,此后 BUDGET_TRIPPED)、
+  展期须 PolicyEngine budget.adjust allow(lead ±20% 逐要素封顶,币种
+  变更拒绝)。
+- **DoD 证据**:118 行权限矩阵全表判定测试(逐行 decision+code+审计
+  断言);五拒绝码全表覆盖;审计恰一条/判定 + append-only 触发器;
+  STORE/POLICY 不可用 fail-closed 8 条(含「不可用期间零 allow 审计」
+  断言);N11/N12 本切片范围 I 态(证据映射见报告 §4.4)。
+- **验证**:fleet 套件 80/80(P1 既有 28 条无回归);切片未新增 §C-14
+  主码。报告:`reports/fleet-s2-p3-policy-budget-2026-10-26.md`(含实现
+  取舍提请项:双审计存储归一待 P2/P6、`__init__.py` docstring 待主线
+  更新、p3 工作树缺未跟踪 demo 数据目录之环境注记)。
+- **提交**:fleet/s2-p3 一笔(未推送);S2-P3 released。S2 波次状态
+  同步:P1(进行中,他轨)、P3(done)、P2 依赖 P1 维持 waiting。

@@ -127,6 +127,7 @@ S5(P9)。认领仍走 §6(轨道 ID 填 S2-Pn);所有权按各提示词"所有�
 | 2026-10-26 | T0 | 舰队主线会话(代书) | p0-closeout | P0 两项收尾落档:①路线图新增 §37 S1 冻结记录(终审链/批准原文/N1–N12 达 C/合并稿路径,§36"草案待批准"状态由批准解除、原文不改写);②本表新增 §1.1 S2 工作包状态(P0 done;P1/P3 ready;P2/P4/P5/P6 waiting;P7/P8/P9 gated 如表)。P0 至此完整闭合,当前可并行开工 = P1 + P3 |
 | 2026-10-26 | S2-P1 | S2-P1 接手会话(T0 预登记) | pre-registered | 预计产出:EventStore 契约级实现(多事件 commit_transition、确定性重放、N19/N25、崩溃注入证据;S2 首增量已完成对齐 + 6 条负向测试)。接手会话开工即视为认领生效:第一步只读核验统一前提①–④与本行存在,在自身报告/提交中自标识 S2-P1;不重复追加认领行,released 时追加释放行 |
 | 2026-10-26 | S2-P3 | S2-P3 接手会话(T0 预登记) | pre-registered | 预计产出:policy_engine.py + budget_manager.py + 测试(默认拒绝求值序、五拒绝码、全判定审计、预算四要素与熔断、STORE/POLICY 不可用 fail-closed)。接手会话开工即视为认领生效:第一步只读核验统一前提①–④与本行存在,在自身报告/提交中自标识 S2-P3;不重复追加认领行,released 时追加释放行 |
+| 2026-10-26 | S2-P3 | S2-P3 接手会话(本会话) | released | 前提①–④核验通过(契约 v1.0.0 在/§25 指针/DEC-101=A/DEC-003 冻结)。产出:`packages/fleet_control/fleet_control/policy_engine.py`(§C-03 默认拒绝求值序七步、架构 §2.2 矩阵逐格转录、五拒绝码、每次判定同事务 append-only 审计、deny>allow>默认、冲突从严登记、control_plane 别名、FastLane 同谓词、BG 身份门≤4h 钳制/强制理由/禁自审)+ `budget_manager.py`(§C-01 四要素、全有或全无扣减、确定性溢出子码、熔断 trip、展期须 PolicyEngine budget.adjust allow 且 lead ±20% 封顶)+ 测试 52 条(新增;含 118 行全表判定、审计断言、STORE/POLICY fail-closed 8 条)。fleet 套件 80/80(含 P1 既有 28 条无回归);检索回归对照主仓 24/24 OK(p3 工作树缺未跟踪 demo 数据目录,既有环境缺口,详见报告 §6)。I 态:N11/N12 于本切片判定函数范围(证据映射见报告 §4.4)。报告:`reports/fleet-s2-p3-policy-budget-2026-10-26.md`;一笔提交于 fleet/s2-p3,未推送。遗留提请:`__init__.py` docstring 待主线更新;双审计存储归一建议 P2/P6 裁决 |
 
 
 ---
