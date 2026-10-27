@@ -135,9 +135,9 @@ CANDIDATE_TASK_MISMATCH(均 retryable=否、escalate=否、不触发全局
 
 | 项 | 状态 | 影响 |
 |----|------|------|
-| 供应商矩阵 | 空 = DEC-002 待决 | 外发结构性关闭 |
+| 供应商矩阵 | 空 = DEC-002 待决 | 外发结构性关闭(C-13 出口门禁运行时组件随 ModelRuntimeAdapter 实现期落地,G-01 范围裁定 2026-10-26;N6 I 态限定=判定语义已测锁定+结构性关闭,列 S4/S5 前置检查) |
 | server_protection | unknown | 真实合并拒绝 |
-| WSL 能力探测 | 未执行(S3) | 执行层 dry-run |
+| WSL 能力探测 | **已执行(2026-10-26,S3)**:P1/P2/P3/P5 pass;P4 inconclusive(nft/iptables 缺失),复测已授权(T0:优先 stdlib 代理夹具,或 nftables 需业务负责人 sudo 配合),按原判据重测 | 执行层维持 dry-run,直至 P4 复测通过 |
 | 远端 Git 对象格式 | 本地实测 sha1;sha256 场景待确认 | 届时 major 升级 |
 | FLEET-S1-DEC-101 | **已裁决 A**(2026-10-25,业务负责人;C-02 §DEC-101) | BG 默认关闭;启用评估属 S2 门(N16 通过为就绪前提) |
 | 默认参数 | 审批 72h/心跳 30s/TTL 120s/退避 30s×2^n≤1h/Trace 180d | **已于 2026-10-25 冻结** |
