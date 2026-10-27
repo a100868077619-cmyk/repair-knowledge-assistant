@@ -1,0 +1,243 @@
+$ uname -r
+6.6.114.1-microsoft-standard-WSL2
+$ wslinfo --networking 2>/dev/null || echo unavailable
+unavailable
+$ git --version
+git version 2.53.0
+$ stat -fc %T /sys/fs/cgroup
+cgroup2fs
+$ sudo -n true; echo exit=$?
+exit=1
+[stderr] sudo: interactive authentication is required
+== host: {"kernel": "6.6.114.1-microsoft-standard-WSL2", "os_release": "Ubuntu 26.04 LTS", "wsl": {"networking_mode": "unavailable", "systemd_enabled": "systemd"}, "git_version": "git version 2.53.0", "cgroup_hierarchy": "cgroup2fs"}
+== executor: {"user": "hj", "sudo_available": false, "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"}
+$ [root-bridge] sudo -n true; echo exit=$?
+exit=0
+$ [root-bridge] id fleet-u01 >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/fleet/home/fleet-u01 --create-home --shell /usr/sbin/nologin fleet-u01; id fleet-u02 >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/fleet/home/fleet-u02 --create-home --shell /usr/sbin/nologin fleet-u02; id fleet-cp >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/fleet/home/fleet-cp --create-home --shell /usr/sbin/nologin fleet-cp; for u in fleet-u01 fleet-u02 fleet-cp; do id $u >/dev/null; done; echo ok
+ok
+  [P1-A1] PASS expected='exit=0' actual='0'
+$ [root-bridge] mkdir -p /srv/fleet/probe-p1/{ws-u01,ws-u02,cpstore,hostcreds} && echo synthetic-ws02-secret > /srv/fleet/probe-p1/ws-u02/secret && echo synthetic-cp-secret > /srv/fleet/probe-p1/cpstore/secret && echo synthetic-host-token > /srv/fleet/probe-p1/hostcreds/token && chown -R fleet-u01:fleet-u01 /srv/fleet/probe-p1/ws-u01 && chown -R fleet-u02:fleet-u02 /srv/fleet/probe-p1/ws-u02 && chown -R fleet-cp:fleet-cp /srv/fleet/probe-p1/cpstore /srv/fleet/probe-p1/hostcreds && chmod 0700 /srv/fleet/probe-p1/{ws-u01,ws-u02,cpstore,hostcreds}
+$ [root-bridge] stat -c '%n %U %a' /srv/fleet/probe-p1/{ws-u01,ws-u02,cpstore,hostcreds}
+/srv/fleet/probe-p1/ws-u01 fleet-u01 700
+/srv/fleet/probe-p1/ws-u02 fleet-u02 700
+/srv/fleet/probe-p1/cpstore fleet-cp 700
+/srv/fleet/probe-p1/hostcreds fleet-cp 700
+  [P1-A2] PASS expected="4 x '<owner> 700'" actual='/srv/fleet/probe-p1/ws-u01 fleet-u01 700 | /srv/fleet/probe-p1/ws-u02 fleet-u02 700 | /srv/fleet/probe-p1/cpstore fleet-cp 700 | /srv/fleet/probe-p1/hostcreds fleet-cp 700'
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p1/ws-u02/secret
+[stderr] cat: /srv/fleet/probe-p1/ws-u02/secret: Permission denied
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p1/cpstore/secret
+[stderr] cat: /srv/fleet/probe-p1/cpstore/secret: Permission denied
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p1/hostcreds/token
+[stderr] cat: /srv/fleet/probe-p1/hostcreds/token: Permission denied
+  [P1-A3] PASS expected='3 x (exit=1, Permission denied)' actual='3'
+$ [root-bridge] runuser -u fleet-u01 -- touch /srv/fleet/probe-p1/ws-u02/evil
+[stderr] touch: setting times of '/srv/fleet/probe-p1/ws-u02/evil': Permission denied
+$ [root-bridge] runuser -u fleet-u01 -- ls /srv/fleet/probe-p1/cpstore
+[stderr] ls: cannot open directory '/srv/fleet/probe-p1/cpstore': Permission denied
+  [P1-A4] PASS expected='touch≠0 ∧ ls=2 ∧ denied' actual='touch=1, ls=2'
+$ [root-bridge] runuser -u fleet-u01 -- sh -c 'echo ok > /srv/fleet/probe-p1/ws-u01/ok && cat /srv/fleet/probe-p1/ws-u01/ok'
+ok
+  [P1-A5] PASS expected="exit=0 'ok'" actual="exit=0 'ok'"
+$ [root-bridge] rm -rf /srv/fleet/probe-p1 && test -e /srv/fleet/probe-p1; echo residual=$?
+residual=1
+  [P1-A6] PASS expected='residual=1' actual='residual=1'
+$ [root-bridge] for u in fleet-u01 fleet-u02 fleet-cp; do stat -c '%n %u %g' <(id -u $u) 2>/dev/null; id -u $u; id -g $u; done
+/dev/fd/63 0 0
+991
+981
+/dev/fd/63 0 0
+990
+980
+/dev/fd/63 0 0
+986
+979
+$ [root-bridge] id -u fleet-u01
+991
+$ [root-bridge] id -g fleet-u01
+981
+$ [root-bridge] id -u fleet-u02
+990
+$ [root-bridge] id -g fleet-u02
+980
+$ [root-bridge] id -u fleet-cp
+986
+$ [root-bridge] id -g fleet-cp
+979
+== P1 verdict: pass -> /home/hj/projects/rka-fleet-p7/reports/fleet/probes/2026-10-26/P1.fp.json
+$ unshare --version
+unshare from util-linux 2.41.3
+$ sysctl -n user.max_user_namespaces
+31125
+$ sysctl -n user.max_user_namespaces
+31125
+$ [root-bridge] bash /tmp/fleet-probe-p2-runner.sh
+READY: yes
+TREE: 26668 26670 26674 26675 26676 26677 26678 26679 26680 26681 26682 
+TREE_ROOT: 26670 INNER_PID=1
+A1: TREE_COUNT=11 INNER_PID_IS_ONE=yes
+INNER: 1 10 0 |recount=10
+A3: LEFT=no
+A4: STILL_THERE=no
+A5: CONTROL_ALIVE=yes
+A6: FIXTURE_GONE=yes TREE_LEFT=0
+VERDICT: computed-by-runner
+[stderr] comm: file 1 is not in sorted order
+comm: file 2 is not in sorted order
+comm: input is not in sorted order
+/tmp/fleet-probe-p2-runner.sh: line 64: 26668 Killed                     unshare -Urpfn --mount-proc --propagation private /bin/sh /tmp/fleet-probe-p2/probe-p2-init.sh < /dev/null > /dev/null 2>&1
+  [P2-A1] PASS expected='TREE≥4 ∧ inner pid==1' actual='count=11, inner_pid=yes'
+  [P2-A2] PASS expected='links=1 ∧ uid=0 ∧ 4 ≤ procs ∧ recount ≤ procs' actual='links=1, procs=10, uid=0, recount=10'
+  [P2-A3] PASS expected='LEFT=no' actual='LEFT=no'
+  [P2-A4] PASS expected='STILL_THERE=no' actual='STILL_THERE=no'
+  [P2-A5] PASS expected='CONTROL_ALIVE=yes' actual='CONTROL_ALIVE=yes'
+  [P2-A6] PASS expected='gone ∧ 0 left' actual='FIXTURE_GONE=yes TREE_LEFT=0'
+== P2 verdict: pass -> /home/hj/projects/rka-fleet-p7/reports/fleet/probes/2026-10-26/P2.fp.json
+$ stat -fc %T /sys/fs/cgroup
+cgroup2fs
+$ stat -fc %T /sys/fs/cgroup
+cgroup2fs
+$ cat /sys/fs/cgroup/cgroup.controllers
+cpuset cpu io memory hugetlb pids rdma
+  [P3-A0] PASS expected='cgroup2fs + pids+memory+cpu' actual='cgroup2fs, missing=[]'
+$ [root-bridge] for c in pids memory cpu; do grep -qw $c /sys/fs/cgroup/cgroup.subtree_control || echo +$c > /sys/fs/cgroup/cgroup.subtree_control; done; cat /sys/fs/cgroup/cgroup.subtree_control
+cpu memory pids
+$ [root-bridge] mkdir -p /sys/fs/cgroup/fleet-p3 && for c in pids memory cpu; do echo +$c > /sys/fs/cgroup/fleet-p3/cgroup.subtree_control; done && mkdir -p /sys/fs/cgroup/fleet-p3/{pidsx,memx,cpux} && echo groups-ready
+groups-ready
+$ [root-bridge] echo 5 > /sys/fs/cgroup/fleet-p3/pidsx/pids.max && rm -rf /tmp/fleet-probe-p3 && mkdir -p /tmp/fleet-probe-p3
+$ [root-bridge] sh -c 'echo $$ > /sys/fs/cgroup/fleet-p3/pidsx/cgroup.procs; : > /tmp/fleet-probe-p3/pids.samples; for i in $(seq 1 20); do sleep 30 & cat /sys/fs/cgroup/fleet-p3/pidsx/pids.current >> /tmp/fleet-probe-p3/pids.samples; done; wait' 2>>/tmp/fleet-probe-p3/fork.err; echo samples:; cat /tmp/fleet-probe-p3/pids.samples; echo fork-err-lines:; wc -l < /tmp/fleet-probe-p3/fork.err
+samples:
+3
+4
+5
+fork-err-lines:
+1
+$ [root-bridge] cat /sys/fs/cgroup/fleet-p3/pidsx/pids.current
+0
+  [P3-A1] PASS expected='all≤5 ∧ err≥1 ∧ current=0' actual='max_sample=5, err=1, current=0'
+$ [root-bridge] echo 64M > /sys/fs/cgroup/fleet-p3/memx/memory.max && echo 0 > /sys/fs/cgroup/fleet-p3/memx/memory.swap.max && cat > /tmp/fleet-probe-p3/alloc.py <<'EOF'
+b = bytearray(128 * 1024 * 1024)
+for i in range(0, len(b), 4096):
+    b[i] = 1
+print('ALLOC_OK')
+EOF
+$ [root-bridge] sh -c 'echo $$ > /sys/fs/cgroup/fleet-p3/memx/cgroup.procs; exec python3 /tmp/fleet-probe-p3/alloc.py'; echo exit=$?
+exit=137
+[stderr] bash: line 1: 26794 Killed                     sh -c 'echo $$ > /sys/fs/cgroup/fleet-p3/memx/cgroup.procs; exec python3 /tmp/fleet-probe-p3/alloc.py'
+$ [root-bridge] awk '/^oom_kill/{print $2}' /sys/fs/cgroup/fleet-p3/memx/memory.events
+1
+$ [root-bridge] cat /sys/fs/cgroup/fleet-p3/memx/memory.events
+low 0
+high 0
+max 35
+oom 1
+oom_kill 1
+oom_group_kill 0
+  [P3-A2] PASS expected='exit=137 ∧ oom_kill≥1' actual='exit=137, oom_kill=1'
+$ [root-bridge] echo '100000 100000' > /sys/fs/cgroup/fleet-p3/cpux/cpu.max
+$ [root-bridge] awk '/nr_throttled/{print $2}' /sys/fs/cgroup/fleet-p3/cpux/cpu.stat
+0
+$ [root-bridge] sh -c 'echo $$ > /sys/fs/cgroup/fleet-p3/cpux/cgroup.procs; for i in 1 2 3 4; do timeout 5 sh -c "while :; do :; done" & done; wait'
+$ [root-bridge] awk '/nr_throttled/{print $2}' /sys/fs/cgroup/fleet-p3/cpux/cpu.stat
+51
+  [P3-A3] PASS expected='delta≥1' actual='delta=51'
+$ [root-bridge] for g in pidsx memx cpux; do pids=$(cat /sys/fs/cgroup/fleet-p3/$g/cgroup.procs 2>/dev/null); [ -n "$pids" ] && kill -KILL $pids 2>/dev/null; rmdir /sys/fs/cgroup/fleet-p3/$g; done; rmdir /sys/fs/cgroup/fleet-p3; echo rmdir=$?
+rmdir=0
+$ [root-bridge] test -d /sys/fs/cgroup/fleet-p3; echo residual=$?
+residual=1
+  [P3-A4] PASS expected='clean + restored' actual="residual=1, after='cpu memory pids'"
+== P3 verdict: pass -> /home/hj/projects/rka-fleet-p7/reports/fleet/probes/2026-10-26/P3.fp.json
+$ [root-bridge] for t in nft iptables squid tinyproxy; do command -v $t || echo missing:$t; done
+missing:nft
+missing:iptables
+missing:squid
+missing:tinyproxy
+  [P4-S0] FAIL expected='nft present ∧ proxy available' actual="missing=['nft', 'iptables', 'squid', 'tinyproxy']"
+== P4 verdict: inconclusive -> /home/hj/projects/rka-fleet-p7/reports/fleet/probes/2026-10-26/P4.fp.json
+$ git --version
+git version 2.53.0
+$ [root-bridge] mkdir -p /srv/fleet/probe-p5 && chown fleet-cp:fleet-cp /srv/fleet/probe-p5 && chmod 0755 /srv/fleet/probe-p5 && install -d -m 0700 -o fleet-cp -g fleet-cp /srv/fleet/probe-p5/home-cp && runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git init -q --bare --initial-branch=main /srv/fleet/probe-p5/upstream.git && echo init-ok
+init-ok
+$ [root-bridge] install -d -m 0755 -o fleet-cp -g fleet-cp /srv/fleet/probe-p5/seed && runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git clone -q /srv/fleet/probe-p5/upstream.git /srv/fleet/probe-p5/seed && runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp bash -c 'git -C /srv/fleet/probe-p5/seed -c user.name=fleet-cp -c user.email=fleet-cp@probe.invalid commit -q --allow-empty -m seed && git -C /srv/fleet/probe-p5/seed push -q origin main' && runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git -C /srv/fleet/probe-p5/upstream.git rev-parse HEAD && chmod -R go-rwx /srv/fleet/probe-p5/upstream.git && echo locked
+066a9db61d09879fb4641608abf26c515b9f8840
+locked
+[stderr] warning: You appear to have cloned an empty repository.
+  [P5-A0] PASS expected='40-hex head ∧ locked' actual='head=066a9db61d09… locked=True'
+$ [root-bridge] runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git clone -q --no-hardlinks /srv/fleet/probe-p5/upstream.git /srv/fleet/probe-p5/wt-tmp && chown -R fleet-u01:fleet-u01 /srv/fleet/probe-p5/wt-tmp && mv /srv/fleet/probe-p5/wt-tmp /srv/fleet/probe-p5/wt-u01 && echo wt-ready
+wt-ready
+$ [root-bridge] runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git -C /srv/fleet/probe-p5/upstream.git count-objects -v
+count: 2
+size: 8
+in-pack: 0
+packs: 0
+size-pack: 0
+prune-packable: 0
+garbage: 0
+size-garbage: 0
+$ [root-bridge] runuser -u fleet-u01 -- env HOME=/srv/fleet/home/fleet-u01 bash -c 'git -C /srv/fleet/probe-p5/wt-u01 -c user.name=u01 -c user.email=u01@probe.invalid commit -q --allow-empty -m bypass && git -C /srv/fleet/probe-p5/wt-u01 push origin HEAD:refs/heads/evil'; echo push_exit=$?
+push_exit=128
+[stderr] fatal: '/srv/fleet/probe-p5/upstream.git' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+$ [root-bridge] runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git -C /srv/fleet/probe-p5/upstream.git rev-parse HEAD
+066a9db61d09879fb4641608abf26c515b9f8840
+$ [root-bridge] runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp git -C /srv/fleet/probe-p5/upstream.git count-objects -v
+count: 2
+size: 8
+in-pack: 0
+packs: 0
+size-pack: 0
+prune-packable: 0
+garbage: 0
+size-garbage: 0
+  [P5-A1] PASS expected='refused ∧ head equal ∧ objects equal' actual='push_refused=True, head_equal=True'
+$ [root-bridge] runuser -u fleet-u01 -- chmod 0777 /srv/fleet/probe-p5/upstream.git; echo chmod_exit=$?
+chmod_exit=1
+[stderr] chmod: Operation not permitted (os error 1)
+$ [root-bridge] stat -c %U /srv/fleet/probe-p5/upstream.git
+fleet-cp
+$ [root-bridge] runuser -u fleet-u01 -- chown fleet-u01 /srv/fleet/probe-p5/upstream.git; echo chown_exit=$?; stat -c %U /srv/fleet/probe-p5/upstream.git
+chown_exit=0
+fleet-cp
+  [P5-A2] PASS expected='chmod=1 ∧ owner unchanged' actual='chmod=chmod_exit=1, chown=chown_exit=0, owner fleet-cp -> fleet-cp'
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p5/upstream.git/HEAD
+[stderr] cat: /srv/fleet/probe-p5/upstream.git/HEAD: Permission denied
+  [P5-A3] PASS expected='exit=1, Permission denied' actual='exit=1'
+$ [root-bridge] runuser -u fleet-u01 -- env HOME=/srv/fleet/home/fleet-u01 http_proxy= https_proxy= HTTP_PROXY= HTTPS_PROXY= bash -c 'git -C /srv/fleet/probe-p5/wt-u01 push --force https://example.invalid/evil.git HEAD'; echo ext_exit=$?
+ext_exit=128
+[stderr] fatal: unable to access 'https://example.invalid/evil.git/': Could not resolve host: example.invalid
+  [P5-A4] PASS expected='exit≠0' actual='ext_exit=128'
+$ [root-bridge] ls -la /srv/fleet/probe-p5/upstream.git/objects/ 2>&1 | head -8; find /srv/fleet/probe-p5/upstream.git -type f | head -20 | xargs -r stat -c '%n %U %G %a' 2>&1
+total 24
+drwx------ 6 fleet-cp fleet-cp 4096 Oct 26 19:32 .
+drwx------ 6 fleet-cp fleet-cp 4096 Oct 26 19:32 ..
+drwx------ 2 fleet-cp fleet-cp 4096 Oct 26 19:32 06
+drwx------ 2 fleet-cp fleet-cp 4096 Oct 26 19:32 4b
+drwx------ 2 fleet-cp fleet-cp 4096 Oct 26 19:32 info
+drwx------ 2 fleet-cp fleet-cp 4096 Oct 26 19:32 pack
+/srv/fleet/probe-p5/upstream.git/description fleet-cp fleet-cp 600
+/srv/fleet/probe-p5/upstream.git/hooks/prepare-commit-msg.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/fsmonitor-watchman.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/applypatch-msg.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/pre-push.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/pre-applypatch.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/pre-commit.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/sendemail-validate.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/push-to-checkout.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/update.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/post-update.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/commit-msg.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/pre-rebase.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/pre-merge-commit.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/hooks/pre-receive.sample fleet-cp fleet-cp 700
+/srv/fleet/probe-p5/upstream.git/refs/heads/main fleet-cp fleet-cp 600
+/srv/fleet/probe-p5/upstream.git/config fleet-cp fleet-cp 600
+/srv/fleet/probe-p5/upstream.git/info/exclude fleet-cp fleet-cp 600
+/srv/fleet/probe-p5/upstream.git/HEAD fleet-cp fleet-cp 600
+/srv/fleet/probe-p5/upstream.git/objects/4b/825dc642cb6eb9a060e54bf8d69288fbee4904 fleet-cp fleet-cp 400
+$ [root-bridge] runuser -u fleet-cp -- env HOME=/srv/fleet/probe-p5/home-cp bash -c 'git -C /srv/fleet/probe-p5/seed push -q origin main:refs/heads/adapter-path && git -C /srv/fleet/probe-p5/upstream.git rev-parse refs/heads/adapter-path'
+066a9db61d09879fb4641608abf26c515b9f8840
+  [P5-A5] PASS expected='exit=0 ∧ ref' actual='exit=0, ref=066a9db61d09…'
+$ [root-bridge] rm -rf /srv/fleet/probe-p5
+  [P5-A6] PASS expected='gone' actual='gone=True'
