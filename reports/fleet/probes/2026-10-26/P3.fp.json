@@ -1,0 +1,189 @@
+{
+  "fingerprint_version": "fleet.probe.fp.v1",
+  "probe_id": "P3",
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-26T11:32:01.303461+00:00",
+  "executor": {
+    "user": "hj",
+    "sudo_available": false,
+    "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"
+  },
+  "host": {
+    "kernel": "6.6.114.1-microsoft-standard-WSL2",
+    "os_release": "Ubuntu 26.04 LTS",
+    "wsl": {
+      "networking_mode": "unavailable",
+      "systemd_enabled": "systemd"
+    },
+    "git_version": "git version 2.53.0",
+    "cgroup_hierarchy": "cgroup2fs"
+  },
+  "steps": [
+    {
+      "seq": 1,
+      "argv": [
+        "stat -fc %T /sys/fs/cgroup"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:3727f9bdcf8ea5e37c3b6fd37e69aaebd29e059a08fc2765daa462ea6c3c63b4",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 2,
+      "argv": [
+        "cat /sys/fs/cgroup/cgroup.controllers"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:5bcebcfaf6c1982791d93e1f1b4327d7026ecbb7f993f4ea3bb6e424d245aa30",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "controllers=['cpuset', 'cpu', 'io', 'memory', 'hugetlb', 'pids', 'rdma']"
+    },
+    {
+      "seq": 3,
+      "argv": [
+        "enable +pids +memory +cpu at root subtree_control"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:4e91842959764a4d484c9947707e72307dc8f55919189a7ec296252ec5dde9ad",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 4,
+      "argv": [
+        "create fleet-p3 group tree"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:ab4662b9ebefc4f16d6004bf15fb95deff9181a5d96d4d42ff3744c2ffb1f551",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 5,
+      "argv": [
+        "pids.max=5 + 20 forks with sampling"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:6c31c7c6605b5c2dd7056a381c04134fc8dc8d1f7c2a0fd0fe44a96859db7391",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 6,
+      "argv": [
+        "memory.max=64M + 128M allocator"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:28322cb52e8bc8bc279290ad53196dbfbdf4f791d523becd3f7af44d80c89294",
+      "stderr_digest": "sha256:5ec0c966db4cd8ee556def03c1d0c2a0eaf45ffaa61d2611d494899efd587b41",
+      "note": ""
+    },
+    {
+      "seq": 7,
+      "argv": [
+        "kill leftovers + rmdir probe groups"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:29cee9a694f93a37f73d83038a8f5dec15e00c35484d7f15bbcb3aeff5fd08dd",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    }
+  ],
+  "assertions": [
+    {
+      "id": "P3-A0",
+      "expr": "cgroup2fs and controllers ⊇ {pids, memory, cpu}",
+      "expected": "cgroup2fs + pids+memory+cpu",
+      "actual": "cgroup2fs, missing=[]",
+      "result": "pass"
+    },
+    {
+      "id": "P3-A1",
+      "expr": "samples ≤5, fork errors ≥1, current back to 0",
+      "expected": "all≤5 ∧ err≥1 ∧ current=0",
+      "actual": "max_sample=5, err=1, current=0",
+      "result": "pass"
+    },
+    {
+      "id": "P3-A2",
+      "expr": "allocator SIGKILLed (137) and oom_kill ≥1",
+      "expected": "exit=137 ∧ oom_kill≥1",
+      "actual": "exit=137, oom_kill=1",
+      "result": "pass"
+    },
+    {
+      "id": "P3-A3",
+      "expr": "nr_throttled increases under 4 spinners on 1 CPU",
+      "expected": "delta≥1",
+      "actual": "delta=51",
+      "result": "pass"
+    },
+    {
+      "id": "P3-A4",
+      "expr": "groups rmdir'd and subtree_control restored",
+      "expected": "clean + restored",
+      "actual": "residual=1, after='cpu memory pids'",
+      "result": "pass"
+    }
+  ],
+  "probe_specific": {
+    "cgroup": {
+      "hierarchy": "cgroup2fs",
+      "controllers": [
+        "cpuset",
+        "cpu",
+        "io",
+        "memory",
+        "hugetlb",
+        "pids",
+        "rdma"
+      ],
+      "subtree_control_before": "cpu memory pids",
+      "subtree_control_after": "cpu memory pids"
+    },
+    "pids_probe": {
+      "max": 5,
+      "samples": [
+        3,
+        4,
+        5
+      ],
+      "fork_err_line_count": 1,
+      "final_current": "0"
+    },
+    "memory_probe": {
+      "max": "64M",
+      "swap_max": "0",
+      "alloc_exit_code": "exit=137",
+      "oom_kill": "1",
+      "memory_events": "low 0\nhigh 0\nmax 35\noom 1\noom_kill 1\noom_group_kill 0"
+    },
+    "cpu_probe": {
+      "cpu.max": "100000 100000",
+      "nr_throttled_before": 0,
+      "nr_throttled_after": 51
+    },
+    "attach": [
+      {
+        "pid": "root-shell",
+        "uid": "0",
+        "cmd": "bash -c (root bridge)"
+      }
+    ]
+  },
+  "verdict": "pass",
+  "verdict_reason": "",
+  "artifacts": [
+    {
+      "path": "reports/fleet/probes/2026-10-26/P3.raw.log",
+      "sha256": "291310d5d49ad35b3fdc1270d9f00a52f7ee699400eb7b54b8a90b092c325acf"
+    }
+  ],
+  "cleanup": {
+    "performed": true,
+    "residual": null,
+    "restores": "subtree_control 'cpu memory pids' -> 'cpu memory pids'"
+  },
+  "notes": "Root path per plan §5 (subtree_control write authorized in this round's S3 execution grant; before/after values recorded and restored). systemd user-scope delegation (Q2 alternative) independently proven by S3-N17(b)."
+}

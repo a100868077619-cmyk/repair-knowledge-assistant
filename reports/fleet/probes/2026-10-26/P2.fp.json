@@ -1,0 +1,136 @@
+{
+  "fingerprint_version": "fleet.probe.fp.v1",
+  "probe_id": "P2",
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-26T11:31:53.339365+00:00",
+  "executor": {
+    "user": "hj",
+    "sudo_available": false,
+    "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"
+  },
+  "host": {
+    "kernel": "6.6.114.1-microsoft-standard-WSL2",
+    "os_release": "Ubuntu 26.04 LTS",
+    "wsl": {
+      "networking_mode": "unavailable",
+      "systemd_enabled": "systemd"
+    },
+    "git_version": "git version 2.53.0",
+    "cgroup_hierarchy": "cgroup2fs"
+  },
+  "steps": [
+    {
+      "seq": 1,
+      "argv": [
+        "unshare --version"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:1131416921f1083f1f836d18dc2ea39012e7695331c75530b1829a821b4e5cbe",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "recorded only"
+    },
+    {
+      "seq": 2,
+      "argv": [
+        "sysctl -n user.max_user_namespaces"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:7837f4284b54ef9e61f58c3097049535b457b99d199116d3d2547c673d99792c",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "value=31125"
+    },
+    {
+      "seq": 3,
+      "argv": [
+        "root-side P2 observation script (pid-set delta / nsenter / kill-init / poll)"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:81485511cf6eba4753db79d6744c4ed22ef5d34a6632aa3dbd4dd94b5c2a2e61",
+      "stderr_digest": "sha256:a0fa9c1e2166b21ddadb47fd790b900d7b7a69dacb718406a7e238d0c7ac9ab0",
+      "note": ""
+    }
+  ],
+  "assertions": [
+    {
+      "id": "P2-A1",
+      "expr": "probe tree ≥4 members in a fresh user+pid+net namespace (freshness proven by the inner view: namespace pid 1, uid 0, isolated /proc)",
+      "expected": "TREE≥4 ∧ inner pid==1",
+      "actual": "count=11, inner_pid=yes",
+      "result": "pass"
+    },
+    {
+      "id": "P2-A2",
+      "expr": "nsenter -U -p -n -m: only lo, only ns-local processes (≥4, stable recount), inner uid 0",
+      "expected": "links=1 ∧ uid=0 ∧ 4 ≤ procs ∧ recount ≤ procs",
+      "actual": "links=1, procs=10, uid=0, recount=10",
+      "result": "pass"
+    },
+    {
+      "id": "P2-A3",
+      "expr": "TREE all gone within 5s of kill-init (incl. setsid orphans)",
+      "expected": "LEFT=no",
+      "actual": "LEFT=no",
+      "result": "pass"
+    },
+    {
+      "id": "P2-A4",
+      "expr": "re-check after a 1s settle: no probe-ns pid has reappeared (the plan's inode form is observer-relative here — recorded in notes)",
+      "expected": "STILL_THERE=no",
+      "actual": "STILL_THERE=no",
+      "result": "pass"
+    },
+    {
+      "id": "P2-A5",
+      "expr": "host-side control sleep unaffected by the ns kill",
+      "expected": "CONTROL_ALIVE=yes",
+      "actual": "CONTROL_ALIVE=yes",
+      "result": "pass"
+    },
+    {
+      "id": "P2-A6",
+      "expr": "fixture removed, no TREE survivors",
+      "expected": "gone ∧ 0 left",
+      "actual": "FIXTURE_GONE=yes TREE_LEFT=0",
+      "result": "pass"
+    }
+  ],
+  "probe_specific": {
+    "tree": [
+      "26668",
+      "26670",
+      "26674",
+      "26675",
+      "26676",
+      "26677",
+      "26678",
+      "26679",
+      "26680",
+      "26681",
+      "26682"
+    ],
+    "inner_observation": "1 10 0 |recount=10",
+    "sysctls": {
+      "user.max_user_namespaces": "31125"
+    },
+    "kill": {
+      "init_host_pid": "26670",
+      "signal": "SIGKILL",
+      "confirm_seconds": "≤5",
+      "survivors": "no"
+    }
+  },
+  "verdict": "pass",
+  "verdict_reason": "",
+  "artifacts": [
+    {
+      "path": "reports/fleet/probes/2026-10-26/P2.raw.log",
+      "sha256": "59c89e881af39613f6e60881286bc53535e2183a5ba4debce376e4616010f23f"
+    }
+  ],
+  "cleanup": {
+    "performed": true,
+    "residual": null,
+    "restores": null
+  },
+  "notes": "Executed under the root bridge (plan's sudo steps); namespace semantics asserted on host-side pid-ns membership. user.max_user_namespaces=31125. Q4 note: the non-sudo unprivileged path also works (proven by S3-N07), recorded as an additional capability, not a criterion. Mechanics note: /proc/<pid>/ns/* links are reader-relative for descendant namespaces (an ancestor reading a descendant's link sees its own inode), so the plan's inode-membership forms (A1 pairwise inodes, A4 inode extinction) are judged via the pid-set delta + inner-view freshness instead; the judged properties (fresh isolated namespaces, full-tree termination, no reappearance) are unchanged."
+}

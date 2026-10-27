@@ -1,0 +1,55 @@
+{
+  "artifact": "FLEET-S3-N07 namespace-takeover fault-injection evidence",
+  "track": "S2-P7/S3",
+  "contract": "dev-fleet-orchestration-contracts-v1.0.0.md §C-08/§C-09 ⑤, C-14",
+  "design": "fleet-s3-test-design-v0.1.md §2.7",
+  "probe_basis": "WSL probe P2 (user+pid+net namespaces, kill-init) — reports/fleet/probes/ environment fingerprints",
+  "executed_at_utc": "2026-10-26T11:33:26.540760+00:00",
+  "legs": [
+    {
+      "leg": "FI-namespace-orphan-kill",
+      "namespace_started": true,
+      "inner_view": {
+        "links": [
+          "1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN mode DEFAULT group default qlen 1000\\    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00"
+        ],
+        "uid": "0",
+        "proc_count": "3"
+      },
+      "tree_pids_before_kill": 8,
+      "survivors_within_5s": [],
+      "control_alive_after_ns_kill": true,
+      "leg_ok": true
+    },
+    {
+      "leg": "IT-stale-generation-commit",
+      "leg_ok": true,
+      "rejection_code": "COMMIT_STALE_GENERATION",
+      "error_object": {
+        "code": "COMMIT_STALE_GENERATION",
+        "retryable": false,
+        "escalate": true,
+        "detail": {
+          "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "lease_generation": 1,
+          "current_generation": 2
+        }
+      },
+      "detail": {
+        "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "lease_generation": 1,
+        "current_generation": 2
+      },
+      "merge_objects_written": 0
+    },
+    {
+      "leg": "CTR-unconfirmable-termination",
+      "leg_ok": true,
+      "lease_error_code": "LEASE_UNCONFIRMED",
+      "task_state": "recovery_required",
+      "lease_generations": [
+        1
+      ]
+    }
+  ]
+}

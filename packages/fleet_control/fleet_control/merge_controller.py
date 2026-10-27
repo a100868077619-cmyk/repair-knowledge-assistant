@@ -517,9 +517,27 @@ class MergeController:
                 "version_after": entry["version"] + 1,
                 "object_snapshot": snapshot,
             }
-            self.store.commit_transition(
-                "MergeCandidate", entry["object_id"], entry["version"], [spec], created_at=moment,
-            )
+            try:
+                self.store.commit_transition(
+                    "MergeCandidate", entry["object_id"], entry["version"], [spec], created_at=moment,
+                )
+            except FleetStoreError as exc:
+                # D-01b (S3, fleet-s3-test-design §2.20): a concurrent execute_merge
+                # may have lawfully merged this candidate between our read and
+                # this stale-mark. Re-read; only a candidate that is no longer
+                # active is skipped (the merge won the race fairly). A conflict
+                # on a still-active candidate is a real error and re-raises —
+                # a raw store error never escapes as a "successful" rebuild.
+                if exc.code != "VERSION_CONFLICT":
+                    raise
+                with closing(self._store_conn()) as connection:
+                    fresh = self._read_object(connection, "MergeCandidate", entry["object_id"])
+                if fresh is None or fresh["snapshot"]["status"] != "active":
+                    self._audit(action="build_candidate", actor=actor, outcome="accepted",
+                                candidate_id=entry["object_id"], at=moment)
+                    replaced.append(entry["object_id"])
+                    continue
+                raise
             replaced.append(entry["object_id"])
 
         # candidate_sha is a git object sha (40 hex); derive it deterministically
@@ -875,6 +893,29 @@ class MergeController:
             self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
                         candidate_id=candidate_id, code=error.code)
             raise error
+
+        # D-01 (S3, fleet-s3-test-design §2.20 ③(b) "无先查后失效仍放行窗口"):
+        # the predicate read the candidate earlier; a concurrent §4.5 rebuild
+        # must win the race HERE, before the trunk action — never after.
+        with closing(self._store_conn()) as connection:
+            recheck = self._read_object(connection, "MergeCandidate", candidate_id)
+            head_now = self.current_candidate()
+        if recheck is None or recheck["snapshot"]["status"] != "active":
+            self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
+                        candidate_id=candidate_id, code="CANDIDATE_STALE")
+            raise MergeControllerError(
+                "CANDIDATE_STALE",
+                "candidate was invalidated between predicate evaluation and the trunk action (§4.5)",
+                detail={"candidate_id": candidate_id},
+            )
+        if head_now is None or head_now["object_id"] != candidate_id:
+            self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
+                        candidate_id=candidate_id, code="CANDIDATE_MISMATCH")
+            raise MergeControllerError(
+                "CANDIDATE_MISMATCH",
+                "the queue's current candidate changed between predicate evaluation and the trunk action",
+                detail={"candidate_id": candidate_id},
+            )
 
         candidate = verdict["candidate"]
         merge_commit_sha = _validate_sha40(vcs.merge(candidate), "vcs.merge() result")

@@ -1,0 +1,68 @@
+{
+  "fingerprint_version": "fleet.probe.fp.v1",
+  "probe_id": "P4",
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-26T11:32:01.538459+00:00",
+  "executor": {
+    "user": "hj",
+    "sudo_available": false,
+    "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"
+  },
+  "host": {
+    "kernel": "6.6.114.1-microsoft-standard-WSL2",
+    "os_release": "Ubuntu 26.04 LTS",
+    "wsl": {
+      "networking_mode": "unavailable",
+      "systemd_enabled": "systemd"
+    },
+    "git_version": "git version 2.53.0",
+    "cgroup_hierarchy": "cgroup2fs"
+  },
+  "steps": [
+    {
+      "seq": 1,
+      "argv": [
+        "dependency check: nft/iptables/squid/tinyproxy"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:cb04b7cfbc412c1c3577e7c007e291fc0f110a449b4d0e0794efd460960705a2",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    }
+  ],
+  "assertions": [
+    {
+      "id": "P4-S0",
+      "expr": "plan §2 S0: nft (and any ruleset engine) present, proxy fixture present",
+      "expected": "nft present ∧ proxy available",
+      "actual": "missing=['nft', 'iptables', 'squid', 'tinyproxy']",
+      "result": "fail"
+    }
+  ],
+  "probe_specific": {
+    "fixture": {
+      "missing_tools": [
+        "nft",
+        "iptables",
+        "squid",
+        "tinyproxy"
+      ],
+      "proxy": null,
+      "ruleset": null
+    }
+  },
+  "verdict": "inconclusive",
+  "verdict_reason": "P4-S0: nft AND iptables are absent and the plan forbids installing packages (plan §0.4 / Q1/Q3); the whitelist-proxy fixture is not materialized. No degraded fixture was run. Escalation: provide nft or approve the stdlib-proxy + ruleset tool, then re-run P4 (inconclusive class: re-test allowed after fixture repair, plan §2.1).",
+  "artifacts": [
+    {
+      "path": "reports/fleet/probes/2026-10-26/P4.raw.log",
+      "sha256": "a098194a5402c27be3983cfe9adcd70701292a37f53900b960631443f4518afe"
+    }
+  ],
+  "cleanup": {
+    "performed": true,
+    "residual": null,
+    "restores": null
+  },
+  "notes": ""
+}
