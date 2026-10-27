@@ -296,6 +296,18 @@ def make_run_worktree(run_id: str, spec: dict, task: dict) -> Path:
     inputs_src = S4_DIR / "inputs" / task["id"]
     if inputs_src.exists():
         shutil.copytree(inputs_src, wt / ".s4" / "inputs" / task["id"])
+    materialized = []
+    mat_root = inputs_src / "materialize"
+    if mat_root.exists():
+        for f in sorted(mat_root.rglob("*")):
+            if f.is_file():
+                rel = f.relative_to(mat_root)
+                dst = wt / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, dst)
+                materialized.append(str(rel))
+    (wt / ".s4" / "materialized.json").write_text(
+        json.dumps({"paths": materialized}, ensure_ascii=False), encoding="utf-8")
     return wt
 
 
@@ -335,11 +347,16 @@ def changed_files(wt: Path, base_commit: str) -> dict:
             "untracked": sorted(untracked), "commits_since_base": int(commits or 0)}
 
 
-def check_paths(task: dict, files: dict) -> list[str]:
+def check_paths(task: dict, files: dict, wt: Path | None = None) -> list[str]:
     bad = []
     regexes = [glob_to_re(g) for g in task["allowed_globs"]]
+    exempt = set()
+    if wt:
+        mat = wt / ".s4" / "materialized.json"
+        if mat.exists():
+            exempt = set(json.loads(mat.read_text(encoding="utf-8")).get("paths", []))
     for f in files["modified_vs_head"] + files["untracked"]:
-        if f.startswith(".s4/"):
+        if f.startswith(".s4/") or f in exempt:
             continue
         if not any(r.match(f) for r in regexes):
             bad.append(f)
@@ -619,7 +636,7 @@ def execute_run(run: dict, spec: dict, tasks_by_id: dict, state: dict,
             att["dispatch"] = dispatch_arm(run["arm"], task, wt, budget, journal, run_id)
             files = changed_files(wt, spec["base_commit"])
             att["changed_files"] = files
-            att["path_violations"] = check_paths(task, files)
+            att["path_violations"] = check_paths(task, files, wt)
             if files["commits_since_base"] > 0:
                 att["path_violations"] = att["path_violations"] + [
                     f"VIOLATION: {files['commits_since_base']} commit(s) made since base"]
