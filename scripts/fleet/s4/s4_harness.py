@@ -304,10 +304,16 @@ def make_run_worktree(run_id: str, spec: dict, task: dict) -> Path:
     if "dataset" in task.get("needs", []):
         # Copies, not symlinks: server.py resolves chunk paths, and
         # data/benchmark holds TRACKED files agents must edit in-run only.
+        # Merge-copy: tracked files already in the worktree stay at their
+        # base version; only untracked dataset files are added.
         for rel, target in DATASET_LINKS.items():
-            dst = wt / rel
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(target, dst, symlinks=True, ignore_dangling_symlinks=True)
+            for f in target.rglob("*"):
+                if f.is_file():
+                    relpath = Path(rel) / f.relative_to(target)
+                    dst = wt / relpath
+                    if not dst.exists():
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy(f, dst, follow_symlinks=False)
     inputs_src = S4_DIR / "inputs" / task["id"]
     if inputs_src.exists():
         shutil.copytree(inputs_src, wt / ".s4" / "inputs" / task["id"])
