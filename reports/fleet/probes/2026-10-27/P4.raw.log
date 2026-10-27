@@ -1,0 +1,18 @@
+$ uname -r
+6.6.114.1-microsoft-standard-WSL2
+$ wslinfo --networking 2>/dev/null || echo unavailable
+unavailable
+$ git --version
+git version 2.53.0
+$ stat -fc %T /sys/fs/cgroup
+cgroup2fs
+$ sudo -n true; echo exit=$?
+exit=1
+[stderr] sudo: interactive authentication is required
+== host: {"kernel": "6.6.114.1-microsoft-standard-WSL2", "os_release": "Ubuntu 26.04 LTS", "wsl": {"networking_mode": "unavailable", "systemd_enabled": "systemd"}, "git_version": "git version 2.53.0", "cgroup_hierarchy": "cgroup2fs"}
+== executor: {"user": "hj", "sudo_available": false, "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"}
+$ [root-bridge] for t in nft ip curl; do command -v $t >/dev/null && echo have:$t || echo missing:$t; done
+missing:nft
+have:ip
+have:curl
+  [P4-S0] FAIL expected='all present' actual="missing=['nft']"
