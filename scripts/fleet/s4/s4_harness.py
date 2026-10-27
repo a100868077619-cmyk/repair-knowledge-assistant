@@ -18,6 +18,7 @@ infrastructure only -- it does not relax any frozen criterion.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import fnmatch
 import hashlib
 import json
@@ -77,12 +78,26 @@ class Journal:
                     self.seq = rec["seq"]
 
     def append(self, kind: str, data: dict) -> dict:
-        self.seq += 1
-        rec = {"seq": self.seq, "ts": utcnow(), "kind": kind, "data": data, "prev": self.prev}
-        rec["hash"] = sha256_hex(canonical(rec))
-        with self.path.open("a", encoding="utf-8") as fh:
+        # Process-safe: flock the file, re-read the true tail under the lock,
+        # chain onto it.  Concurrent harness workers share this file.
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a+", encoding="utf-8") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            fh.seek(0)
+            prev, seq = "0" * 64, 0
+            for line in fh.read().splitlines():
+                if line.strip():
+                    rec = json.loads(line)
+                    prev, seq = rec["hash"], rec["seq"]
+            rec = {"seq": seq + 1, "ts": utcnow(), "kind": kind,
+                   "data": data, "prev": prev}
+            rec["hash"] = sha256_hex(canonical(rec))
+            fh.seek(0, os.SEEK_END)
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            fh.flush()
+            fcntl.flock(fh, fcntl.LOCK_UN)
         self.prev = rec["hash"]
+        self.seq = rec["seq"]
         return rec
 
     def verify(self) -> tuple[bool, int]:
@@ -615,6 +630,12 @@ def execute_run(run: dict, spec: dict, tasks_by_id: dict, state: dict,
 
     budget = make_budget(task)
     baseline = state["baselines"].get(task["id"])
+    if baseline and task["baseline_suites"]:
+        # baselines measured before the stderr-parse fix carry fail_count=-1
+        # (unparseable); treat them as absent so they are re-measured.
+        broken = any(v.get("fail_count") == -1 for v in baseline.get("suites", {}).values())
+        if broken:
+            baseline = None
     if baseline is None and task["baseline_suites"]:
         journal.append("baseline_measure", {"task": task["id"]})
         baseline = measure_baselines(spec, task)
@@ -627,7 +648,7 @@ def execute_run(run: dict, spec: dict, tasks_by_id: dict, state: dict,
     human_pending = task.get("human", False)
     for attempt_no in range(1, task["budget"]["max_attempts"] + 1):
         if budget.tripped:
-            fail_reason = "budget_tripped_before_attempt"
+            fail_reason = fail_reason or "budget_tripped_before_attempt"
             break
         try:
             budget.begin_attempt()
@@ -723,9 +744,25 @@ def build_queue(spec: dict) -> list[dict]:
     return runs
 
 
+def _locked_queue_write(mutate):
+    qpath = STATE_DIR / "queue.json"
+    qpath.parent.mkdir(parents=True, exist_ok=True)
+    with qpath.open("a+", encoding="utf-8") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        fh.seek(0)
+        data = json.loads(fh.read() or "{\"runs\": []}")
+        mutate(data)
+        fh.seek(0)
+        fh.truncate()
+        fh.write(json.dumps(data, ensure_ascii=False, indent=2))
+        fh.flush()
+        fcntl.flock(fh, fcntl.LOCK_UN)
+
+
 def save_state(state: dict):
-    (STATE_DIR / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2),
-                                          encoding="utf-8")
+    tmp = STATE_DIR / ("state.json.tmp-" + str(os.getpid()))
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, STATE_DIR / "state.json")
 
 
 def load_or_init(spec: dict) -> dict:
@@ -768,18 +805,22 @@ def claim_next_run(spec: dict, only: str | None) -> dict | None:
                 raise SystemExit(f"run {only} is locked by another process")
             continue
         run["status"] = "running"
-        qpath.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        def _mark(data):
+            for r in data["runs"]:
+                if r["run_id"] == run["run_id"]:
+                    r["status"] = "running"
+        _locked_queue_write(_mark)
         return run
     return None
 
 
 def complete_run(run_id: str, status: str):
-    qpath = STATE_DIR / "queue.json"
-    data = json.loads(qpath.read_text(encoding="utf-8"))
-    for run in data["runs"]:
-        if run["run_id"] == run_id:
-            run["status"] = status
-    qpath.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    def _mark(data):
+        for run in data["runs"]:
+            if run["run_id"] == run_id:
+                run["status"] = status
+    _locked_queue_write(_mark)
     (STATE_DIR / "locks" / (run_id + ".lock")).unlink(missing_ok=True)
 
 
@@ -794,8 +835,16 @@ def cmd_run(args):
     if not run:
         print("no runnable runs")
         return
-    # global breakers
-    total_cost = Decimal(str(state["global_cost"]["cost"]))
+    # global breakers: cost recomputed from run records on disk (race-proof)
+    total_cost = Decimal(0)
+    for rec_path in (STATE_DIR / "runs").glob("*/run.json"):
+        try:
+            rec = json.loads(rec_path.read_text(encoding="utf-8"))
+            total_cost += Decimal(rec["budget_used"]["cost_amount"])
+        except (OSError, KeyError, ValueError):
+            continue
+    state["global_cost"]["cost"] = float(total_cost)
+    save_state(state)
     cap = Decimal(spec["budget_global"]["max_cost_yuan_total"])
     started = datetime.fromisoformat(state["experiment_started_at"].replace("Z", "+00:00"))
     hours = (datetime.now(timezone.utc) - started).total_seconds() / 3600
