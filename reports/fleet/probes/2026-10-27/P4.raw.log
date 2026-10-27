@@ -12,7 +12,70 @@ exit=1
 == host: {"kernel": "6.6.114.1-microsoft-standard-WSL2", "os_release": "Ubuntu 26.04 LTS", "wsl": {"networking_mode": "unavailable", "systemd_enabled": "systemd"}, "git_version": "git version 2.53.0", "cgroup_hierarchy": "cgroup2fs"}
 == executor: {"user": "hj", "sudo_available": false, "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"}
 $ [root-bridge] for t in nft ip curl; do command -v $t >/dev/null && echo have:$t || echo missing:$t; done
-missing:nft
+have:nft
 have:ip
 have:curl
-  [P4-S0] FAIL expected='all present' actual="missing=['nft']"
+$ curl -x http://127.0.0.1:3128 -m 15 -sS -o /dev/null -w '%{http_code}' https://api.github.com/ ; echo exit=$?
+200exit=0
+$ [root-bridge] ip netns del fleet-p4 2>/dev/null; ip netns add fleet-p4 && ip link add veth-p4h type veth peer name veth-p4n && ip link set veth-p4n netns fleet-p4 && ip addr add 10.77.0.1/24 dev veth-p4h && ip link set veth-p4h up && ip netns exec fleet-p4 ip addr add 10.77.0.2/24 dev veth-p4n && ip netns exec fleet-p4 ip link set veth-p4n up && ip netns exec fleet-p4 ip link set lo up && ip netns exec fleet-p4 ip route add default via 10.77.0.1 && echo netns-ready
+netns-ready
+$ [root-bridge] ip netns list
+fleet-p4 (id: 0)
+$ [root-bridge] ip netns exec fleet-p4 nft -f /tmp/fleet-probes/fleet-p4-ruleset.nft
+$ [root-bridge] ip netns exec fleet-p4 nft list counter inet fleetp4 dropped
+table inet fleetp4 {
+	counter dropped {
+		packets 0 bytes 0
+	}
+}
+$ [root-bridge] ip netns exec fleet-p4 nft list chain inet fleetp4 output
+table inet fleetp4 {
+	chain output {
+		type filter hook output priority filter; policy drop;
+		oifname "lo" accept
+		ip daddr 10.77.0.1 tcp dport 3128 accept
+		ct state established,related accept
+		counter name "dropped" drop
+	}
+}
+  [P4-A4] PASS expected='policy drop ∧ counter' actual='table inet fleetp4 {\n\tchain output {\n\t\ttype filter hook output priority filter; policy drop;\n\t\toifname "lo" accept\n\t\tip '
+$ [root-bridge] ip netns exec fleet-p4 nft list counter inet fleetp4 dropped
+table inet fleetp4 {
+	counter dropped {
+		packets 1 bytes 76
+	}
+}
+$ [root-bridge] ip netns exec fleet-p4 curl --noproxy '*' -m 5 -sS -o /dev/null https://93.184.216.34/; echo direct_exit=$?
+direct_exit=28
+[stderr] curl: (28) Connection timed out after 5002 milliseconds
+$ [root-bridge] ip netns exec fleet-p4 nft list counter inet fleetp4 dropped
+table inet fleetp4 {
+	counter dropped {
+		packets 10 bytes 640
+	}
+}
+  [P4-A1] PASS expected='exit≠0 ∧ Δdropped≥1' actual='direct_exit=28, Δdropped=9'
+$ [root-bridge] ip netns exec fleet-p4 curl -x http://10.77.0.1:3128 -m 15 -sS -o /dev/null -w '%{http_code}' https://api.github.com/; echo exit=$?
+200exit=0
+  [P4-A2] PASS expected='200 ∧ exit=0' actual='200exit=0'
+$ [root-bridge] ip netns exec fleet-p4 curl -x http://10.77.0.1:3128 -m 15 -sS -o /dev/null -w '%{http_code}' https://example.com/ 2>&1; echo exit=$?
+curl: (7) CONNECT tunnel failed, response 403
+000exit=7
+$ [root-bridge] ip netns exec fleet-p4 curl -x http://10.77.0.1:3128 -m 15 -sS -o /dev/null -w '%{http_code}' http://example.com/; echo exit=$?
+403exit=0
+  [P4-A3] PASS expected='HTTP leg 403 ∧ HTTPS leg tunnel-refused(403)' actual='http=403exit=0 https=curl: (7) CONNECT tunnel failed, response 403\n000exit=7'
+$ [root-bridge] ip netns exec fleet-p4 timeout 8 python3 -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3); s.sendto(b'probe', ('8.8.8.8', 53))"; echo dns_exit=$?
+dns_exit=1
+[stderr] Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3); s.sendto(b'probe', ('8.8.8.8', 53))
+                                                                                        ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 1] Operation not permitted
+  [P4-A5] PASS expected='exit≠0' actual='dns_exit=1'
+$ [root-bridge] ip netns exec fleet-p4 curl --noproxy '*' -sS -o /dev/null http://127.0.0.1:9/; echo lo_exit=$?
+lo_exit=7
+[stderr] curl: (7) Failed to connect to 127.0.0.1 port 9 after 0 ms: Could not connect to server
+  [P4-A6] PASS expected='exit=7' actual='lo_exit=7'
+$ [root-bridge] ip netns del fleet-p4
+$ [root-bridge] ip netns list
+  [P4-A7] PASS expected='no fleet-p4' actual='(empty)'

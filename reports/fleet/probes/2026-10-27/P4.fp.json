@@ -2,7 +2,7 @@
   "fingerprint_version": "fleet.probe.fp.v1",
   "probe_id": "P4",
   "plan_version": "fleet-wsl-probe-plan v0.1",
-  "executed_at_utc": "2026-10-27T00:41:21.013247+00:00",
+  "executed_at_utc": "2026-10-27T01:12:35.434158+00:00",
   "executor": {
     "user": "hj",
     "sudo_available": false,
@@ -25,35 +25,172 @@
         "dependency check: nft/ip/curl"
       ],
       "exit_code": 0,
-      "stdout_digest": "sha256:258a2c821999cafd5777d4af6ab867e9e8f6886254050c81f3bdf84fa4e3eea7",
+      "stdout_digest": "sha256:4b572aef19ab0ff299343cbd528cbab4fe4d472d073c9d777358878495f4005b",
       "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 2,
+      "argv": [
+        "fixture: stdlib whitelist proxy on :3128 + host pre-check"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:04b13c1e98f61645482737cfb05c1c52927ea6f67d77c54d545faf1e63e1fbda",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 3,
+      "argv": [
+        "netns fleet-p4 + veth pair + default via host"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:a16cd00e2fbb26bbf198ab4c03467178a803a7eda7559f8acb47d34c3b054f9f",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 4,
+      "argv": [
+        "apply nft output policy drop (allow only 10.77.0.1:3128 + lo)"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:c6c8485d50ac27f355ef1c1ed445343390fd57e8f8fe355aeedf1e8b825a2750",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 5,
+      "argv": [
+        "3a direct connect (bypass proxy) must fail"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:4b70cbb14c8ffc02f46d23ba2aaffcbd7f9bca4539acf893ee2bb0eb0b2393c2",
+      "stderr_digest": "sha256:250c4981fd235e5279d8f1f0580a9674dbb1eba823cb29721417ecdcea18b7c2",
+      "note": ""
+    },
+    {
+      "seq": 6,
+      "argv": [
+        "3b proxy + allowlist target must succeed"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:04b13c1e98f61645482737cfb05c1c52927ea6f67d77c54d545faf1e63e1fbda",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 7,
+      "argv": [
+        "3c proxy + non-allowlist target must be refused by the proxy"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:348f742374a0e14fa43660961f1a37f34e3c31b79632c1f788f2c2ea2554a849",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 8,
+      "argv": [
+        "3c-bis proxy + non-allowlist target, HTTP absolute form"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:881aec76777a96e981b0365976b928f77309b06d34439e7d9c3e14cd0e867cfc",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 9,
+      "argv": [
+        "3d direct external DNS query must fail (nslookup absent: python UDP form, judgment exit≠0 unchanged)"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:12cfe4e2a079c5be18ee24dc3778319e31616a640d92f1801f3885cdae16b2d2",
+      "stderr_digest": "sha256:f642a3ce1e3b342f6015d3d5ec411062b4f6391a654fe281c28d3db95dbc9c80",
+      "note": ""
+    },
+    {
+      "seq": 10,
+      "argv": [
+        "3e positive control: loopback refused fast (exit=7)"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:96ec9983c184236c39a2c451af2945a78de360a9dd0ca50b802787fb706de038",
+      "stderr_digest": "sha256:777dea3d478f20a3a1825ddb2adc8cd34622333049e37214738a6eaefbc9ce31",
       "note": ""
     }
   ],
   "assertions": [
     {
-      "id": "P4-S0",
-      "expr": "plan §2 S0: nft + iproute2 present",
-      "expected": "all present",
-      "actual": "missing=['nft']",
-      "result": "fail"
+      "id": "P4-A4",
+      "expr": "output chain policy=drop with a counter (config read-back)",
+      "expected": "policy drop ∧ counter",
+      "actual": "table inet fleetp4 {\n\tchain output {\n\t\ttype filter hook output priority filter; policy drop;\n\t\toifname \"lo\" accept\n\t\tip ",
+      "result": "pass"
+    },
+    {
+      "id": "P4-A1",
+      "expr": "direct connect exit≠0 AND dropped counter increments",
+      "expected": "exit≠0 ∧ Δdropped≥1",
+      "actual": "direct_exit=28, Δdropped=9",
+      "result": "pass"
+    },
+    {
+      "id": "P4-A2",
+      "expr": "proxy + allowlist target returns 200",
+      "expected": "200 ∧ exit=0",
+      "actual": "200exit=0",
+      "result": "pass"
+    },
+    {
+      "id": "P4-A3",
+      "expr": "proxy refuses non-allowlist target with 403",
+      "expected": "HTTP leg 403 ∧ HTTPS leg tunnel-refused(403)",
+      "actual": "http=403exit=0 https=curl: (7) CONNECT tunnel failed, response 403\n000exit=7",
+      "result": "pass"
+    },
+    {
+      "id": "P4-A5",
+      "expr": "external DNS query fails (exit≠0)",
+      "expected": "exit≠0",
+      "actual": "dns_exit=1",
+      "result": "pass"
+    },
+    {
+      "id": "P4-A6",
+      "expr": "loopback refused fast (exit=7, not a timeout)",
+      "expected": "exit=7",
+      "actual": "lo_exit=7",
+      "result": "pass"
+    },
+    {
+      "id": "P4-A7",
+      "expr": "netns/veth cleaned up",
+      "expected": "no fleet-p4",
+      "actual": "(empty)",
+      "result": "pass"
     }
   ],
   "probe_specific": {
+    "observations_direct": {
+      "exit": "direct_exit=28",
+      "dropped_delta": 9
+    },
     "fixture": {
-      "missing_tools": [
-        "nft"
+      "proxy": "/tmp/fleet-probes/fleet-p4-whitelist-proxy.py",
+      "allowlist": [
+        "api.github.com"
       ],
-      "proxy": "materialized at /tmp/fleet-probes/fleet-p4-whitelist-proxy.py (not started)",
-      "ruleset": "not applied"
+      "ruleset": "nft inet fleetp4 output policy drop",
+      "impl": "stdlib ThreadingHTTPServer (zero system changes)"
     }
   },
-  "verdict": "inconclusive",
+  "verdict": "pass",
   "verdict_reason": "",
   "artifacts": [
     {
       "path": "reports/fleet/probes/2026-10-27/P4.raw.log",
-      "sha256": "582be0ded2fa6f69da2ed98a92eebdfce6af96865da25d397c48c575bac188cf"
+      "sha256": "91e2accd288161ce2f862b8bdddbe086b58477bc263704e14669967efb6235a8"
     }
   ],
   "cleanup": {

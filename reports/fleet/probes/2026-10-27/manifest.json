@@ -1,12 +1,12 @@
 {
   "plan_version": "fleet-wsl-probe-plan v0.1",
-  "executed_at_utc": "2026-10-27T00:41:21.013874+00:00",
+  "executed_at_utc": "2026-10-27T01:12:35.435714+00:00",
   "verdicts": {
-    "P4": "inconclusive"
+    "P4": "pass"
   },
-  "overall": "BLOCKED",
-  "bundle_sha256": "449d153414fa379e4fe3908555361b7bdb0ca03f63f1ba981998b43a47628ce2",
+  "overall": "pass",
+  "bundle_sha256": "075c52aee045b94870334498f9f635394f1f273ec5b462c69884201977181c31",
   "fingerprints": {
-    "P4": "/home/hj/projects/rka-fleet-p7/reports/fleet/probes/2026-10-27/P4.fp.json"
+    "P4": "/home/hj/projects/repair-knowledge-assistant/reports/fleet/probes/2026-10-27/P4.fp.json"
   }
 }

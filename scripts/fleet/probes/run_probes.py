@@ -28,7 +28,7 @@ from pathlib import Path
 
 WSL_EXE = "/mnt/c/Windows/System32/wsl.exe"
 DISTRO = "Ubuntu"
-REPO = "/home/hj/projects/rka-fleet-p7"
+REPO = str(Path(__file__).resolve().parents[3])
 OUT_DIR = Path(REPO) / "reports/fleet/probes" / datetime.now(timezone.utc).strftime("%Y-%m-%d")
 WORK = Path("/tmp/fleet-probes")
 PLAN_VERSION = "fleet-wsl-probe-plan v0.1"
@@ -479,12 +479,12 @@ def probe_p3() -> Probe:
 # ── P4: proxy-only egress (stdlib whitelist proxy; filtering needs nft) ───
 
 P4_PROXY_SCRIPT = """#!/usr/bin/env python3
-\\"\"\"Fleet P4 fixture: stdlib whitelist forward proxy (plan Q1 option 3).
+\"\"\"Fleet P4 fixture: stdlib whitelist forward proxy (plan Q1 option 3).
 
 Listens 0.0.0.0:3128. Supports HTTP absolute-form GET and HTTPS CONNECT.
 Allowlist: api.github.com. Everything else -> 403 Connection not allowed.
 Synthetic fixture only; zero system changes; runs as the invoking user.
-\\"\"\"
+\"\"\"
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -666,12 +666,20 @@ def probe_p4() -> Probe:
         p.assert_("P4-A2", "proxy + allowlist target returns 200", "200 ∧ exit=0",
                   allowed.stdout.strip().splitlines()[-1], ok2)
 
-        denied = root("ip netns exec fleet-p4 curl -x http://10.77.0.1:3128 -m 15 -sS "
-                      "-o /dev/null -w '%{http_code}' https://example.com/")
-        p.step("3c proxy + non-allowlist target must be refused by the proxy", denied)
-        ok3 = denied.stdout.strip() == "403"
-        p.assert_("P4-A3", "proxy refuses non-allowlist target with 403", "403",
-                  denied.stdout.strip(), ok3)
+        denied_https = root("ip netns exec fleet-p4 curl -x http://10.77.0.1:3128 -m 15 -sS "
+                            "-o /dev/null -w '%{http_code}' https://example.com/ 2>&1; echo exit=$?")
+        p.step("3c proxy + non-allowlist target must be refused by the proxy", denied_https)
+        # A3 criteria (fix 2026-10-27, T0 retest): a denied CONNECT is a transport
+        # failure for curl (%{http_code}=000, exit=7, stderr "response 403"); the
+        # 403 itself is only observable on the HTTP absolute-form leg.
+        denied_http = root("ip netns exec fleet-p4 curl -x http://10.77.0.1:3128 -m 15 -sS "
+                           "-o /dev/null -w '%{http_code}' http://example.com/; echo exit=$?")
+        p.step("3c-bis proxy + non-allowlist target, HTTP absolute form", denied_http)
+        ok3 = ("response 403" in denied_https.stdout and "exit=7" in denied_https.stdout
+               and denied_http.stdout.strip().startswith("403") and "exit=0" in denied_http.stdout)
+        p.assert_("P4-A3", "proxy refuses non-allowlist target with 403",
+                  "HTTP leg 403 ∧ HTTPS leg tunnel-refused(403)",
+                  f"http={denied_http.stdout.strip()} https={denied_https.stdout.strip()[-60:]}", ok3)
 
         dns = root("ip netns exec fleet-p4 timeout 8 python3 -c "
                    "\"import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); "
