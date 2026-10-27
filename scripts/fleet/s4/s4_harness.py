@@ -86,6 +86,8 @@ class Journal:
         return rec
 
     def verify(self) -> tuple[bool, int]:
+        if not self.path.exists():
+            return True, 0
         prev = "0" * 64
         n = 0
         for line in self.path.read_text(encoding="utf-8").splitlines():
@@ -294,9 +296,6 @@ def make_run_worktree(run_id: str, spec: dict, task: dict) -> Path:
     inputs_src = S4_DIR / "inputs" / task["id"]
     if inputs_src.exists():
         shutil.copytree(inputs_src, wt / ".s4" / "inputs" / task["id"])
-    exclude = wt / ".git" / "info" / "exclude"
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    exclude.write_text(".venv\napps/client-web/node_modules\n.s4/\n")
     return wt
 
 
@@ -325,7 +324,11 @@ def changed_files(wt: Path, base_commit: str) -> dict:
     def git(*a):
         return subprocess.run(["git", *a], cwd=str(wt), capture_output=True, text=True).stdout
     modified = [l for l in git("diff", "--name-only", "HEAD").splitlines() if l.strip()]
-    untracked = [l for l in git("ls-files", "-o", "--exclude-standard").splitlines() if l.strip()]
+    untracked = [l for l in git("ls-files", "-o", "--exclude-standard",
+                                 "--exclude=.s4", "--exclude=.venv",
+                                 "--exclude=apps/client-web/node_modules",
+                                 "--exclude=data/cloud-search", "--exclude=data/registry",
+                                 "--exclude=data/benchmark").splitlines() if l.strip()]
     staged = [l for l in git("diff", "--name-only", "--cached").splitlines() if l.strip()]
     commits = git("rev-list", "--count", f"{base_commit}..HEAD").strip()
     return {"modified_vs_head": sorted(set(modified) | set(staged)),
@@ -796,6 +799,168 @@ def cmd_next(args):
     print("\n".join(n))
 
 
+def cmd_status(args):
+    data = json.loads((STATE_DIR / "queue.json").read_text(encoding="utf-8"))
+    counts = {}
+    for r in data["runs"]:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    state = json.loads((STATE_DIR / "state.json").read_text(encoding="utf-8"))
+    ok, n = Journal(STATE_DIR / "journal.jsonl").verify()
+    print(json.dumps({"queue": counts, "journal": [ok, n],
+                      "global_cost": state["global_cost"]["cost"]}, ensure_ascii=False))
+
+
+# ── blind packaging + metrics ─────────────────────────────────────────────
+
+def cmd_blind(args):
+    """Build arm-anonymized review bundles; seal the run-id→arm mapping."""
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    tasks_by_id = {t["id"]: t for t in spec["tasks"]}
+    data = json.loads((STATE_DIR / "queue.json").read_text(encoding="utf-8"))
+    blind_dir = STATE_DIR / "blind"
+    blind_dir.mkdir(exist_ok=True)
+    mapping = {}
+    idx = 0
+    for run in data["runs"]:
+        run_dir = STATE_DIR / "runs" / run["run_id"]
+        rec_path = run_dir / "run.json"
+        if not rec_path.exists():
+            continue
+        idx += 1
+        anon = f"R{idx:03d}"
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        bundle = blind_dir / anon
+        bundle.mkdir(exist_ok=True)
+        bundle_meta = {"anon_id": anon, "task": rec["task"],
+                       "status": rec["status"], "fail_reason": rec.get("fail_reason"),
+                       "attempts": [{k: a.get(k) for k in
+                                     ("attempt", "acceptance", "suites", "path_violations",
+                                      "changed_files")}
+                                    for a in rec.get("attempts", [])]}
+        (bundle / "review.json").write_text(
+            json.dumps(bundle_meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        for att_dir in sorted(run_dir.glob("attempt-*")):
+            patch = att_dir / "artifacts.patch"
+            if patch.exists():
+                shutil.copy(patch, bundle / f"{att_dir.name}.patch")
+        task = tasks_by_id[rec["task"]]
+        for acc in task["acceptance"]:
+            if acc.get("kind") == "files_exist":
+                for p in acc["paths"]:
+                    src = run_dir / "attempt-1"
+                    break
+        mapping[anon] = {"run_id": run["run_id"], "arm": run["arm"]}
+    map_path = STATE_DIR / "blind" / "sealed-mapping.json"
+    map_hash = sha256_hex(canonical(mapping))
+    map_path.write_text(json.dumps({"mapping": mapping, "sha256": map_hash},
+                                   ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(map_path, 0o600)
+    Journal(STATE_DIR / "journal.jsonl").append(
+        "blind_sealed", {"bundles": idx, "mapping_sha256": map_hash})
+    print(json.dumps({"bundles": idx, "mapping_sha256": map_hash}, ensure_ascii=False))
+
+
+def _bootstrap_ci(values, stat, n_boot: int = 10000, seed: int = 41):
+    import random as _r
+    rng = _r.Random(seed)
+    vals = list(values)
+    if not vals:
+        return None
+    stats = []
+    for _ in range(n_boot):
+        sample = [vals[rng.randrange(len(vals))] for _ in vals]
+        stats.append(stat(sample))
+    stats.sort()
+    lo = stats[int(0.025 * len(stats))]
+    hi = stats[min(len(stats) - 1, int(0.975 * len(stats)))]
+    return [lo, hi]
+
+
+def _proportion_ci(successes: int, total: int, n_boot: int = 10000, seed: int = 41):
+    if total == 0:
+        return None
+    vals = [1] * successes + [0] * (total - successes)
+    return _bootstrap_ci(vals, lambda s: sum(s) / len(s), n_boot, seed)
+
+
+def cmd_report(args):
+    data = json.loads((STATE_DIR / "queue.json").read_text(encoding="utf-8"))
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    machine_ids = {t["id"] for t in spec["tasks"] if not t["human"]}
+    rows = []
+    for run in data["runs"]:
+        rec_path = STATE_DIR / "runs" / run["run_id"] / "run.json"
+        if not rec_path.exists():
+            continue
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        n_att = len(rec.get("attempts", []))
+        first_pass = bool(rec.get("attempts") and rec["attempts"][0].get("acceptance", {}).get("ok")
+                          and rec["status"] in ("passed", "human_pending"))
+        rows.append({"arm": run["arm"], "task": rec["task"], "status": rec["status"],
+                     "attempts": n_att, "first_pass": first_pass,
+                     "tokens": rec["budget_used"]["tokens"],
+                     "cost": float(Decimal(rec["budget_used"]["cost_amount"])),
+                     "wall_ms": rec["budget_used"]["wall_ms"],
+                     "fail_reason": rec.get("fail_reason")})
+    report = {"generated_at": utcnow(), "note": "95% bootstrap CI; no point estimates",
+              "per_arm": {}}
+    for arm in ("A", "B", "C"):
+        arm_rows = [r for r in rows if r["arm"] == arm]
+        m_rows = [r for r in arm_rows if r["task"] in machine_ids]
+        passed = sum(1 for r in m_rows if r["status"] == "passed")
+        failed = sum(1 for r in m_rows if r["status"] == "failed")
+        first = sum(1 for r in m_rows if r["first_pass"])
+        walls = [r["wall_ms"] / 1000 for r in arm_rows if r["status"] in ("passed", "failed")]
+        costs = [r["cost"] for r in arm_rows]
+        tokens = [r["tokens"] for r in arm_rows]
+        rework = [r["attempts"] - 1 for r in arm_rows]
+        report["per_arm"][arm] = {
+            "machine_final_acceptance": {
+                "passed_of": [passed, len(m_rows)],
+                "ci95": _proportion_ci(passed, len(m_rows))},
+            "machine_first_pass": {
+                "first_of": [first, len(m_rows)],
+                "ci95": _proportion_ci(first, len(m_rows))},
+            "attempts_hist": {str(a): sum(1 for r in arm_rows if r["attempts"] == a)
+                              for a in sorted({r["attempts"] for r in arm_rows})},
+            "rework_ci95": _bootstrap_ci(rework, lambda s: sum(s) / len(s)),
+            "wall_seconds_ci95": _bootstrap_ci(walls, lambda s: sorted(s)[len(s) // 2]),
+            "cost_yuan_total": round(sum(costs), 4),
+            "cost_yuan_ci95_per_task": _bootstrap_ci(costs, lambda s: sorted(s)[len(s) // 2]),
+            "tokens_total": sum(tokens),
+            "tokens_ci95_per_task": _bootstrap_ci(tokens, lambda s: sorted(s)[len(s) // 2]),
+            "human_pending": sum(1 for r in arm_rows if r["status"] == "human_pending"),
+            "fail_reasons": dict((fr, sum(1 for r in arm_rows if r["fail_reason"] == fr))
+                                 for fr in {r["fail_reason"] for r in arm_rows if r["fail_reason"]}),
+        }
+    # merge-conflict proxy: does the final patch apply cleanly on base?
+    conflict = {}
+    base_wt = RUNS_ROOT / "_applycheck"
+    if not base_wt.exists():
+        subprocess.run(["git", "worktree", "add", "--detach", str(base_wt),
+                        spec["base_commit"]], cwd=str(MAIN_REPO), capture_output=True)
+    try:
+        for run in data["runs"]:
+            patches = sorted((STATE_DIR / "runs" / run["run_id"]).glob("attempt-*/artifacts.patch"))
+            if not patches:
+                continue
+            res = subprocess.run(["git", "apply", "--check", str(patches[-1].resolve())],
+                                 cwd=str(base_wt), capture_output=True, text=True)
+            conflict[run["run_id"]] = res.returncode == 0
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", str(base_wt)],
+                       cwd=str(MAIN_REPO), capture_output=True)
+    for arm in report["per_arm"]:
+        ids = [r["run_id"] for r in data["runs"] if r["arm"] == arm]
+        vals = [1 if conflict.get(i) else 0 for i in ids if i in conflict]
+        report["per_arm"][arm]["patch_applies_clean"] = {
+            "clean_of": [sum(vals), len(vals)],
+            "ci95": _proportion_ci(sum(vals), len(vals))}
+    (STATE_DIR / "metrics.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
 def main():
     ap = argparse.ArgumentParser(description="S4 shadow-pilot harness")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -807,6 +972,12 @@ def main():
     p = sub.add_parser("run")
     p.add_argument("--run-id", default=None, help="claim a specific run (else next queued)")
     p.set_defaults(fn=cmd_run)
+    p = sub.add_parser("status")
+    p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("blind")
+    p.set_defaults(fn=cmd_blind)
+    p = sub.add_parser("report")
+    p.set_defaults(fn=cmd_report)
     args = ap.parse_args()
     args.fn(args)
 
