@@ -1,0 +1,24 @@
+{
+  "schema_note": "fleet.data.v1 ProviderMatrixEntry(契约 §C-13);本文件为 DEC-002 供应商矩阵唯一权威承载,不含任何密钥",
+  "decision": "FLEET-DEC-002-R1",
+  "decided_by": "业务负责人",
+  "decided_at": "2026-10-27",
+  "scope_notes": [
+    "S4/S5 试点期最小批准;续期=重新批准,不自动展期,可提前废止",
+    "models 增列 = 重新批准;D3 结构性禁入不变(Schema 强制)",
+    "受控出口通道随 ModelRuntimeAdapter 实现期启用(G-01 口径,2026-10-26);启用前本条目不被任何运行时消费",
+    "每次外发判定全量审计(C-13);凭证仅环境变量注入,永不入库(N09)"
+  ],
+  "entries": [
+    {
+      "provider": "zhipu-bigmodel",
+      "allowed_classes": ["D1", "D2"],
+      "purpose": "舰队 S4/S5 试点运行(模型调用受控出口)",
+      "region_constraints": "cn",
+      "models": ["glm-5.3"],
+      "valid_until": "2026-12-31T23:59:59Z",
+      "approver": "业务负责人",
+      "approval_id": "FLEET-DEC-002-R1"
+    }
+  ]
+}

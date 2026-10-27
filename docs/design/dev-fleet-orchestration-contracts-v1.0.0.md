@@ -23,7 +23,9 @@
   **v1.4.0**(minor,2026-10-26,业务负责人批准:S2-P5 实现轮 3 个
   新码登记(验收轮即时登记路径),见 §0 冻结后修订 No.5)→
   **v1.5.0**(minor,2026-10-27:S2-P7 返工新增 MergeCandidate 状态
-  瞬态枚举 merging 登记,见 §0 冻结后修订 No.6)
+  瞬态枚举 merging 登记,见 §0 冻结后修订 No.6)→ **v1.5.1**(patch,
+  2026-10-27:DEC-002 试点期最小批准 R1 落档与 C-13 描述文字同步,
+  见 §0 冻结后修订 No.7)
 - 变更规则:semver;破坏性 = major;可选新增 = minor;文字 = patch;
   变更带版本与理由并人审;任何智能体不得放宽验收;冻结后修改一律走
   minor/patch 并登记修订记录
@@ -143,13 +145,23 @@ evidence-2026-10-27.json`)。语义(依 T0 裁定 s3-p7-rejected-n20):
 败者路径),不得视为 stale;④ 事件溯源照常,重放按事件重建状态,
 恢复期末残留 merging = 对账项(0 卡滞为断言)。枚举其余值语义不变。
 
+**冻结后修订 No.7(v1.5.1 patch,2026-10-27,业务负责人批准「选 2」)**:
+DEC-002 试点期最小批准 FLEET-DEC-002-R1 落档——矩阵唯一权威承载于
+`config/fleet/provider_matrix.json`(zhipu-bigmodel,D1/D2,models=
+[glm-5.3],S4/S5 试点用途,硬过期 2026-12-31;续期=重新批准,models
+增列=重新批准;条目经 C-13 约束离线校验)。C-13 ProviderMatrixEntry
+description 文字同步(原「当前矩阵为空」表述失效);BLOCKED 登记册行
+更新。D3 结构性禁入、全判定审计、凭证不入库均不变;受控通道随
+ModelRuntimeAdapter 实现期启用(G-01 口径),启用前本条目不被任何
+运行时消费。
+
 ---
 
 ## BLOCKED 登记册 / 待确认(冻结时点)
 
 | 项 | 状态 | 影响 |
 |----|------|------|
-| 供应商矩阵 | 空 = DEC-002 待决 | 外发结构性关闭(C-13 出口门禁运行时组件随 ModelRuntimeAdapter 实现期落地,G-01 范围裁定 2026-10-26;N6 I 态限定=判定语义已测锁定+结构性关闭,列 S4/S5 前置检查) |
+| 供应商矩阵 | **试点期最小批准 FLEET-DEC-002-R1(2026-10-27,业务负责人「选 2」)**:zhipu-bigmodel,D1/D2,models=[glm-5.3],硬过期 2026-12-31,承载 config/fleet/provider_matrix.json;续期=重新批准 | 受控出口随 ModelRuntimeAdapter 实现期启用(G-01);D3 仍结构性禁入;全判定审计 |
 | server_protection | unknown | 真实合并拒绝 |
 | WSL 能力探测 | **已执行并全部通过(2026-10-26 首测 + 2026-10-27 P4 复测)**:P1/P2/P3/P5 pass;P4 复测 pass(nftables 安装后,A1–A7 全过;复测中修复 runner 三缺陷:硬编码输出路径、代理夹具过度转义、A3 断据改为双腿可机判) | 探测前置解除;执行层 dry-run→真实执行的切换随 S4/S5 配置授权 |
 | 远端 Git 对象格式 | 本地实测 sha1;sha256 场景待确认 | 届时 major 升级 |
@@ -1189,7 +1201,7 @@ D3 限制(禁记录原始凭证与不必要 D3)、访问(追加仅控制面,读 
                    "valid_until": {"type": "string", "format": "date-time"},
                    "approver": {"type": "string"}, "approval_id": {"type": "string"}},
     "additionalProperties": false,
-    "description": "D3 结构性禁入。当前矩阵为空 = DEC-002 待决,不视为批准"},
+    "description": "D3 结构性禁入。矩阵唯一权威承载 = config/fleet/provider_matrix.json;空矩阵 = DEC-002 待决不视为批准(自 2026-10-27 起为试点期最小批准 FLEET-DEC-002-R1,见 BLOCKED 登记册;续期=重新批准)"},
   "EgressDecision": {"type": "object",
     "required": ["payload_class","classification_rule_version","provider","decision","reason_code"],
     "allOf": [
