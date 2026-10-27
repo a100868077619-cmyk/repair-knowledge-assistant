@@ -901,6 +901,91 @@ def cmd_next(args):
     print("\n".join(n))
 
 
+def cmd_repair_journal(args):
+    """Re-chain the journal after the pre-flock concurrent-write corruption.
+
+    Backs up the raw file first; record seq/ts/kind/data are preserved
+    byte-for-byte; only prev/hash are recomputed."""
+    jpath = STATE_DIR / "journal.jsonl"
+    if not jpath.exists():
+        print("no journal")
+        return
+    raw = jpath.read_bytes()
+    backup = STATE_DIR / f"journal.jsonl.bak-{int(time.time())}"
+    backup.write_bytes(raw)
+    records = []
+    for line in raw.decode("utf-8").splitlines():
+        if line.strip():
+            rec = json.loads(line)
+            records.append({"seq": rec["seq"], "ts": rec["ts"], "kind": rec["kind"],
+                            "data": rec["data"]})
+    records.sort(key=lambda r: r["seq"])
+    prev = "0" * 64
+    out = []
+    for rec in records:
+        rec["prev"] = prev
+        rec["hash"] = sha256_hex(canonical(rec))
+        prev = rec["hash"]
+        out.append(json.dumps(rec, ensure_ascii=False))
+    jpath.write_text("\n".join(out) + "\n", encoding="utf-8")
+    ok, n = Journal(jpath).verify()
+    Journal(jpath).append("journal_repaired", {
+        "backup": backup.name, "records": n, "verify_ok": ok,
+        "note": "prev/hash recomputed only; seq/ts/kind/data untouched"})
+    print(json.dumps({"backup": backup.name, "records": n, "verify_after_repair": [ok, n + 1]},
+                     ensure_ascii=False))
+
+
+def cmd_audit_baselines(args):
+    """Re-judge suite outcomes for runs judged against unparseable baselines.
+
+    Only attempts with stored fail_names_now can be re-judged post-hoc;
+    others are marked unjudgeable_posthoc and reported as such."""
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    tasks_by_id = {t["id"]: t for t in spec["tasks"]}
+    state = json.loads((STATE_DIR / "state.json").read_text(encoding="utf-8"))
+    audit = []
+    for rec_path in sorted((STATE_DIR / "runs").glob("*/run.json")):
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        task = tasks_by_id[rec["task"]]
+        if not task["baseline_suites"]:
+            continue
+        baseline = state["baselines"].get(rec["task"], {})
+        changed = False
+        for a in rec.get("attempts", []):
+            for i, suite in enumerate(a.get("suites", {}).get("suites", [])):
+                if suite.get("exit") in (0, "0") or suite.get("exit") == 0:
+                    continue
+                b_cnt = suite.get("baseline_fail_count")
+                if b_cnt not in (-1, None):
+                    continue
+                names = suite.get("fail_names_now")
+                verdict = "unjudgeable_posthoc"
+                if names:
+                    before = set((baseline.get("suites", {}).get(str(i), {})
+                                  .get("failed", [])))
+                    if not before:
+                        verdict = "baseline_green_now_new_failures"
+                    else:
+                        after = set(names)
+                        verdict = "no_new_failures" if after <= before else "new_failures_confirmed"
+                    if (verdict == "no_new_failures") != bool(suite.get("ok")):
+                        changed = True
+                        suite["rejudged_ok"] = verdict == "no_new_failures"
+                        suite["rejudged_verdict"] = verdict
+                else:
+                    suite["rejudged_verdict"] = verdict
+                    changed = True
+        if changed:
+            out = rec_path.parent / "rejudged.json"
+            out.write_text(json.dumps(rec, ensure_ascii=False, indent=2),
+                           encoding="utf-8")
+            audit.append({"run_id": rec["run_id"], "rejudged": str(out)})
+    Journal(STATE_DIR / "journal.jsonl").append(
+        "baseline_audit", {"runs": len(audit), "detail": audit})
+    print(json.dumps(audit, ensure_ascii=False, indent=2))
+
+
 def cmd_status(args):
     data = json.loads((STATE_DIR / "queue.json").read_text(encoding="utf-8"))
     counts = {}
@@ -1080,6 +1165,10 @@ def main():
     p.set_defaults(fn=cmd_blind)
     p = sub.add_parser("report")
     p.set_defaults(fn=cmd_report)
+    p = sub.add_parser("repair-journal")
+    p.set_defaults(fn=cmd_repair_journal)
+    p = sub.add_parser("audit-baselines")
+    p.set_defaults(fn=cmd_audit_baselines)
     args = ap.parse_args()
     args.fn(args)
 
