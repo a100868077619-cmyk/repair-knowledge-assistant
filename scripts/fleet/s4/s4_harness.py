@@ -398,7 +398,8 @@ def parse_node_failures(text: str) -> set[str]:
 def suite_failed_names(res: dict) -> set[str]:
     if res["exit"] == 0:
         return set()
-    return parse_unittest_failures(res["stdout"]) | parse_node_failures(res["stdout"])
+    text = res["stdout"] + "\n" + res["stderr"]
+    return parse_unittest_failures(text) | parse_node_failures(text)
 
 
 # ── service lifecycle for PT-04 / PT-20 ──────────────────────────────────
@@ -585,9 +586,14 @@ def dispatch_arm(arm: str, task: dict, wt: Path, budget: BudgetManager,
             attempt_log["stages"].append(stage_rec)
             journal.append("stage", {"run_id": run_id, **{k: v for k, v in stage_rec.items() if k != "result_head"}})
         except BudgetError as e:
-            attempt_log["stages"].append({"stage": stage or "single", "budget_error": str(e)})
+            attempt_log["stages"].append({
+                "stage": stage or "single", "budget_error": str(e),
+                "usage": usage, "billable_tokens": tokens,
+                "cost_yuan_attempted": str(cost), "wall_ms": wall,
+                "result_head": (disp.get("result") or "")[:400]})
             attempt_log["stopped"] = "budget_exhausted"
-            journal.append("budget", {"run_id": run_id, "error": str(e)})
+            journal.append("budget", {"run_id": run_id, "error": str(e),
+                                      "billable_tokens": tokens, "wall_ms": wall})
             break
         if disp["timeout"]:
             attempt_log["stopped"] = "stage_timeout"
@@ -645,7 +651,19 @@ def execute_run(run: dict, spec: dict, tasks_by_id: dict, state: dict,
             att["acceptance"] = acc
             suites = judge_suites(task, wt, state["baselines"].get(task["id"], {}))
             att["suites"] = suites
-            if acc["ok"] and suites["ok"] and not att["path_violations"]:
+            if budget.tripped:
+                # Frozen four-factor rule: exceeding any factor fails the run
+                # even when the produced artifacts pass acceptance.
+                final_status = "failed"
+                reasons = ["budget_exceeded"]
+                if not acc["ok"]:
+                    reasons.append("acceptance")
+                if not suites["ok"]:
+                    reasons.append("new_failures")
+                if att["path_violations"]:
+                    reasons.append("path_violations")
+                fail_reason = ",".join(reasons)
+            elif acc["ok"] and suites["ok"] and not att["path_violations"]:
                 final_status = "human_pending" if human_pending else "passed"
             else:
                 reasons = []
@@ -672,6 +690,13 @@ def execute_run(run: dict, spec: dict, tasks_by_id: dict, state: dict,
     record["status"] = final_status
     record["fail_reason"] = fail_reason
     record["budget_used"] = budget.status()["used"]
+    record["usage_attempted"] = {
+        "billable_tokens": sum(s.get("billable_tokens") or 0
+                               for a in record["attempts"]
+                               for s in a.get("dispatch", {}).get("stages", [])),
+        "wall_ms": sum(s.get("wall_ms") or 0
+                       for a in record["attempts"]
+                       for s in a.get("dispatch", {}).get("stages", []))}
     record["budget_ledger"] = budget.ledger()[-20:]
     global_cost["cost"] = float(Decimal(str(global_cost["cost"])) +
                                 Decimal(record["budget_used"]["cost_amount"]))
