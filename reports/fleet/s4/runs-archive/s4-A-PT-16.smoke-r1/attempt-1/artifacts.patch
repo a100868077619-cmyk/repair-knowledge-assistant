@@ -476,7 +476,7 @@ index 0000000..876de91
 +# Every value below is self-made and is not a working credential.
 +OSS_ACCESS_KEY_ID=LTAI_REDACTED
 +OSS_ACCESS_KEY_SECRET=c2VjcmV0REDACTED_SECRET
-+GITHUB_TOKEN=ghp_0000123456REDACTED_SECRET
++GITHUB_TOKEN=ghp_0REDACTED_SECRET
 +DATABASE_PASSWORD=c2VjcmV0LWRiLXBhc3N3b3JkLW5vdC1yZWFs
 +export OSS_SESSION_TOKEN=c2VjREDACTED_SECRET
 diff --git a/scripts/tests/fixtures/secrets_scan_dirty/json/integrations.json b/scripts/tests/fixtures/secrets_scan_dirty/json/integrations.json

@@ -12,7 +12,7 @@
 |---|------|------|------|
 | R-1 | base_commit | `3682f2cb73df974e9e336a624026c7da978cad8e`(S2 收官提交,2026-10-26) | 冻结清单 §1.1"S2 冻结时固定";该点含 T5 契约(PT-01 可直接复用 `assess_source_authority`),不含 S3 追加(试点任务不触及) |
 | R-2 | 运行时 | zcode CLI 0.17.0 无头模式(`-p --json --cwd --mode yolo`),逐运行独立进程 + 独立 worktree;三臂同模型(会话默认模型族) | ModelRuntimeAdapter 受控通道需凭证(环境现无 API key,凭证仅环境变量注入),DEC-002-R1 通道维持"启用前零消费";本运行时不经 C-13 通道、不处理任何密钥 |
-| R-3 | max_tokens 计量 | `inputTokens+outputTokens-cacheReadTokens+cacheWriteTokens`(排除缓存重读),原始分项全量留档 | 冻结清单未定义计数口径;含缓存重读会使低档任务(80K)被固定系统提示开销吞没,计量失真;排除口径使四要素真正约束任务本身 |
+| R-3 | max_tokens 计量 | `inputTokens+outputTokens-cacheReadTokens+cacheWriteTokens`(排除缓存重读),原始分项全量留档;CLI 终局 usage 为会话累计,按此口径直接适用 | 冻结清单未定义计数口径;实测(烟雾运行 PT-16 臂 A,28 回合):累计 raw 1.88M、cacheRead 1.74M、billable 134,172 > 低档 80K → 预算失败(验收另绿,如实分记)。**发现:按经济口径计量,低档 80K 冻结预算对单次完整智能体运行偏紧,低档任务预计系统性预算失败——此即试点要测量的预算校准事实,不放宽;若 T0/业务负责人另定口径,各运行原始分项足以重算,无需重跑** |
 | R-4 | max_cost 折算(OQ-4 未决) | 任务内线性插值 `unit=max_cost/max_tokens` 对 R-3 计量计价;总闸按清单合计 ¥172×1.1=¥189.2(72 次运行全局) | 不引入未经批准的外部价表;单价随冻结档位走,单调、可复核;OQ-4 正式确认后可按价表重算,token 事实不变 |
 | R-5 | OQ-2 未跟踪资产 | `data/cloud-search`/`data/registry` 以只读副本注入需数据集的运行(PT-04/PT-20);`data/benchmark` 一律运行内副本(含主仓已跟踪文件,严禁写穿主仓) | OQ-7 冻结清单自身口径:"输入包不含该数据集则 PT-04 降级条件样本"——注入使 PT-04 保持独立样本资格;副本隔离保证"产物只进隔离分支" |
 | R-6 | 环境前置 | `.venv`、`apps/client-web/node_modules` 以符号链接注入(清单 §2.2 同类) | 与主仓同源,不计任务输入 |
