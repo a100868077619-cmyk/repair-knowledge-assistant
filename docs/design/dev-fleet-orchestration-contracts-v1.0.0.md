@@ -21,7 +21,9 @@
   2026-10-26,业务负责人批准:S2-P4 实现轮 9 个新码登记(按 No.3
   立规的「验收轮即时登记」路径),见 §0 冻结后修订 No.4)→
   **v1.4.0**(minor,2026-10-26,业务负责人批准:S2-P5 实现轮 3 个
-  新码登记(验收轮即时登记路径),见 §0 冻结后修订 No.5)
+  新码登记(验收轮即时登记路径),见 §0 冻结后修订 No.5)→
+  **v1.5.0**(minor,2026-10-27:S2-P7 返工新增 MergeCandidate 状态
+  瞬态枚举 merging 登记,见 §0 冻结后修订 No.6)
 - 变更规则:semver;破坏性 = major;可选新增 = minor;文字 = patch;
   变更带版本与理由并人审;任何智能体不得放宽验收;冻结后修改一律走
   minor/patch 并登记修订记录
@@ -128,6 +130,18 @@ CANDIDATE_TASK_MISMATCH(均 retryable=否、escalate=否、不触发全局
 冻结)。按 No.3 立规的「验收轮即时登记」路径登记。仅新增主码,
 不改既有任何码语义。本修订后,S2 六包(P1–P6)引入的全部错误码
 均已登记完毕。
+
+**冻结后修订 No.6(v1.5.0 minor,2026-10-27,T0 按 P7 随包登记
+请求落字)**:MergeCandidate.status 枚举新增瞬态值 **merging**(来源
+S2-P7 返工提交 ae93af7,证据 `reports/fleet-s3-n20-cas-recheck-
+evidence-2026-10-27.json`)。语义(依 T0 裁定 s3-p7-rejected-n20):
+① merging 为合并决策的**原子围栏瞬态**——execute_merge 在同一存储
+事务内以 expected_version 乐观 CAS 将 active→merging,此后才执行
+干线动作;② 干线动作成功后 merging→merged 与 Merge 对象创建原子
+落地;失败则回滚 merging→active,回滚丢失 → MERGE_FROZEN + S0;
+③ merging 期间任何求值/重建按在途处理(REJECT_NOT_QUEUED 或 CAS
+败者路径),不得视为 stale;④ 事件溯源照常,重放按事件重建状态,
+恢复期末残留 merging = 对账项(0 卡滞为断言)。枚举其余值语义不变。
 
 ---
 
@@ -264,7 +278,7 @@ checkpoint_hash 不进入自身哈希输入;TraceSpan.seq 唯一性由 C-10 DDL
         "base_sha": {"$ref": "#/$defs/git_object_sha"}, "pr_head_sha": {"$ref": "#/$defs/git_object_sha"},
         "queue_predecessor_shas": {"type": "array", "items": {"$ref": "#/$defs/git_object_sha"}},
         "candidate_sha": {"$ref": "#/$defs/git_object_sha"}, "created_at": {"type": "string", "format": "date-time"},
-        "status": {"enum": ["active","stale","merged","reverted","rejected"]}},
+        "status": {"enum": ["active","merging","stale","merged","reverted","rejected"]}},
       "additionalProperties": false},
     "Effect": {"type": "object", "required": ["effect_id","idempotency_key","request_digest","target","idempotency_capability","state","created_at"],
       "properties": {"effect_id": {"$ref": "#/$defs/uuid"}, "idempotency_key": {"type": "string"},
