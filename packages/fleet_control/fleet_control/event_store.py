@@ -504,7 +504,10 @@ OBJECT_SCHEMAS: dict[str, tuple[frozenset, dict]] = {
             "candidate_id": _U, "task_id": _U, "base_sha": _S40, "pr_head_sha": _S40,
             "queue_predecessor_shas": _L(_S40, 0), "candidate_sha": _S40,
             "created_at": _DT,
-            "status": _EN("active", "stale", "merged", "reverted", "rejected"),
+            # "merging" added per T0 ruling s3-p7-rejected-n20 (2026-10-27):
+            # the in-flight state of an atomic merge decision (CAS flip);
+            # schema evolution to register with T1 (minor).
+            "status": _EN("active", "merging", "stale", "merged", "reverted", "rejected"),
         },
     ),
     "Effect": (

@@ -94,7 +94,7 @@ class N20ExpiryRebuildRaceTest(unittest.TestCase):
     # ── (b) rebuild race at the enforcement layer ────────────────────────
 
     def _merge_never_lands_on_invalidated_candidate(self, *, merge_first: bool,
-                                                    rounds: int = 60):
+                                                    rounds: int = 200):
         drift_codes = set()
         for round_index in range(rounds):
             world = predicate_world(Path(self.temp.name) / f"r{merge_first}-{round_index}")

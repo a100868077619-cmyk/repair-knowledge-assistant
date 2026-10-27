@@ -1,0 +1,12 @@
+{
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-27T00:41:21.013874+00:00",
+  "verdicts": {
+    "P4": "inconclusive"
+  },
+  "overall": "BLOCKED",
+  "bundle_sha256": "449d153414fa379e4fe3908555361b7bdb0ca03f63f1ba981998b43a47628ce2",
+  "fingerprints": {
+    "P4": "/home/hj/projects/rka-fleet-p7/reports/fleet/probes/2026-10-27/P4.fp.json"
+  }
+}
