@@ -1,0 +1,65 @@
+{
+  "fingerprint_version": "fleet.probe.fp.v1",
+  "probe_id": "P4",
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-27T00:41:21.013247+00:00",
+  "executor": {
+    "user": "hj",
+    "sudo_available": false,
+    "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"
+  },
+  "host": {
+    "kernel": "6.6.114.1-microsoft-standard-WSL2",
+    "os_release": "Ubuntu 26.04 LTS",
+    "wsl": {
+      "networking_mode": "unavailable",
+      "systemd_enabled": "systemd"
+    },
+    "git_version": "git version 2.53.0",
+    "cgroup_hierarchy": "cgroup2fs"
+  },
+  "steps": [
+    {
+      "seq": 1,
+      "argv": [
+        "dependency check: nft/ip/curl"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:258a2c821999cafd5777d4af6ab867e9e8f6886254050c81f3bdf84fa4e3eea7",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    }
+  ],
+  "assertions": [
+    {
+      "id": "P4-S0",
+      "expr": "plan §2 S0: nft + iproute2 present",
+      "expected": "all present",
+      "actual": "missing=['nft']",
+      "result": "fail"
+    }
+  ],
+  "probe_specific": {
+    "fixture": {
+      "missing_tools": [
+        "nft"
+      ],
+      "proxy": "materialized at /tmp/fleet-probes/fleet-p4-whitelist-proxy.py (not started)",
+      "ruleset": "not applied"
+    }
+  },
+  "verdict": "inconclusive",
+  "verdict_reason": "",
+  "artifacts": [
+    {
+      "path": "reports/fleet/probes/2026-10-27/P4.raw.log",
+      "sha256": "582be0ded2fa6f69da2ed98a92eebdfce6af96865da25d397c48c575bac188cf"
+    }
+  ],
+  "cleanup": {
+    "performed": true,
+    "residual": null,
+    "restores": null
+  },
+  "notes": "Stdlib whitelist proxy fixture (plan Q1 option 3, zero system changes), materialized from scripts/fleet/probes/run_probes.py at runtime. Filtering per plan §6 via nft in the fleet-p4 netns."
+}

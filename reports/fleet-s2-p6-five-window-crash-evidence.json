@@ -1,7 +1,7 @@
 {
   "all_pass": true,
   "deliverable": "S2-P6 Effect Reconciler \u2014 C-11 five crash windows",
-  "generated_at": "2026-10-26T04:20:47Z",
+  "generated_at": "2026-10-26T11:33:26Z",
   "method": "child-process dispatch with real SIGKILL at each window (n13_windows_child.py), fsynced F-TARGET call log as the side-effect source of truth, two recovery scans, full replay certification after recovery",
   "windows": {
     "W1": {

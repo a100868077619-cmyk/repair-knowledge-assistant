@@ -1,0 +1,14 @@
+{
+  "defect": "D-01/D-01b post-fix re-verification",
+  "date_utc": "2026-10-26T10:42:51.102401+00:00",
+  "scenario": "same 200-round probe as the red evidence (rebuild-first direction); fix = execute_merge pre-trunk re-check + CAS-aware stale-mark skip",
+  "stale_merge_leaks": 0,
+  "queue_tears": 0,
+  "raw_store_errors_escaping": 0,
+  "outcome_codes": {
+    "GATE_STALE_RECORD": 195,
+    "MERGED": 4,
+    "CANDIDATE_STALE": 1
+  },
+  "assertion": "no (stale \u2227 merged); no raw store errors; queue never torn"
+}

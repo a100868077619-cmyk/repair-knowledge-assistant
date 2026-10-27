@@ -1,0 +1,22 @@
+{
+  "defect": "D-01/D-01b",
+  "date_utc": "2026-10-26T08:14:04.038047+00:00",
+  "scenario": "execute_merge(C1) races build_candidate(base advance); 200 rounds, rebuild-first direction (pre-fix red evidence)",
+  "stale_merge_leaks": 1,
+  "leak_rate": "1/200",
+  "raw_store_errors_escaping_build_candidate": 0,
+  "outcome_codes": {
+    "GATE_STALE_RECORD": 187,
+    "MERGED": 12,
+    "VERSION_CONFLICT": 1
+  },
+  "leak_samples": [
+    {
+      "round": 25,
+      "code": "VERSION_CONFLICT",
+      "c1_status": "stale",
+      "merge": true
+    }
+  ],
+  "assertion_violated": "\u5148\u67e5\u540e\u5931\u6548\u4ecd\u653e\u884c (design \u00a72.20 \u2462(b); C-09 \u2463/\u00a74.5)"
+}

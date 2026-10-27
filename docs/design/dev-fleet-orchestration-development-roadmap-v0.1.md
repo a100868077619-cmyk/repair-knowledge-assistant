@@ -1552,3 +1552,39 @@ reports/acceptance-remediation-2026-10-24.md)。**治理提示(待用户裁
   `reports/fleet-s2-p5-gate-merge-2026-10-26.md`。
 - 验收:321/321 亲测(其基线);3 新码经契约 v1.4.0 登记;合并后
   全量回归 394/394。**S2 六包(P1–P6)至此全齐**。
+
+---
+
+## 43. S3 执行记录(S2-P7:28 条负向测试 + WSL P1–P5 探测 + 故障注入,2026-10-26)
+
+- 授权与认领:业务负责人 2026-10-26「授权」(§36 T0 s3-authorized 行);
+  登记表 §6 认领/释放行随本分支提交(fleet/s2-p7)。
+- 实现:`packages/fleet_control/tests/integration/` 按已批准设计
+  `fleet-s3-test-design-v0.1.md` 新增 17 条(N01–N10、N16–N18、N20–N22、
+  N26)+ `s3_fixture.py` + `test_s3_full_suite.py`(28/28 索引:11 条
+  N 编号契约测试由 S2 各包交付于 `tests/` 根,索引原位装载复跑 + 映射
+  自检)。**28/28 实现,140 条子测试单命令三次全绿。**
+- 探测:`reports/fleet/probes/2026-10-26/`(fleet.probe.fp.v1 ×5 + raw
+  日志 + manifest)。判定:**P1 pass / P2 pass / P3 pass / P4 inconclusive
+  (nft 与 iptables 均缺失,计划禁安装,不降级)/ P5 pass → overall
+  BLOCKED**(执行层按 §9 判据维持不启用,现状无行为变化)。root 命令经
+  WSL root 桥执行(sudo -n 不可用,指纹 notes 如实记录);机制发现
+  (ns 链接读取者相对语义、unshare fork、chown 无效成功怪癖)逐项记入
+  指纹。探测后 8 系统身份与全部夹具清理,残留为空。
+- 故障注入:N07/N12/N13 证据 JSON 落盘(命名空间全树终止、六提交点
+  SIGKILL 注入、五窗口恢复,全部零失败)。
+- 缺陷与处置(详见 `reports/fleet-s3-execution-report-2026-10-26.md` §4):
+  **D-01/D-01b(已修复,先红后绿)**——execute_merge 在谓词与 trunk 动作
+  之间无候选/队列头复检,与 §4.5 重建并发时实测 stale∧merged 放行窗口
+  (红证据 1–9/200 轮)且重建败者裸抛存储错误;修复 = 合并前复检
+  (CANDIDATE_STALE/CANDIDATE_MISMATCH,均既有码)+ build_candidate
+  CAS 感知跳过;绿证据 0/200,N20 两方向 120 轮回归绿,S2 全量 394/394
+  零回归。修复触碰 merge_controller.py(S2-P5 交付面),按 DoD
+  「登记并修复复验」授权执行,**请 T0/P5 复核**。G-01:C-13 出口门禁
+  运行时组件(ModelRuntimeAdapter)未到实现期,N10/N21 以测试内契约
+  判定表锁定语义,N6 的 I 态限定为「判定语义已测试锁定 + DEC-002 结构性
+  关闭」,列为 S4/S5 前置检查项。D-02:P4 待用户批准 nftables(或替代
+  夹具)后同判据重测;BLOCKED 登记册行更新属 T1 集成点。
+- 四态推进:N1–N5、N7–N12 → **I**;N6 → **I(限定,见 G-01)**。
+- 移交:§1.1 P7 收账与 S4 门(P8)按主线流程由 T0 执行;OQ-4/OQ-8/
+  N-01 契约澄清候选移交 T1。

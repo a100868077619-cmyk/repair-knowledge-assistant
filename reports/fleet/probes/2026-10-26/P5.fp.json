@@ -1,0 +1,243 @@
+{
+  "fingerprint_version": "fleet.probe.fp.v1",
+  "probe_id": "P5",
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-26T11:32:04.359369+00:00",
+  "executor": {
+    "user": "hj",
+    "sudo_available": false,
+    "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"
+  },
+  "host": {
+    "kernel": "6.6.114.1-microsoft-standard-WSL2",
+    "os_release": "Ubuntu 26.04 LTS",
+    "wsl": {
+      "networking_mode": "unavailable",
+      "systemd_enabled": "systemd"
+    },
+    "git_version": "git version 2.53.0",
+    "cgroup_hierarchy": "cgroup2fs"
+  },
+  "steps": [
+    {
+      "seq": 1,
+      "argv": [
+        "git --version"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:97452bcde974ef512f9552791fc4f6a3219a724877671fba270baca1a6075b74",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 2,
+      "argv": [
+        "bare upstream owned by fleet-cp (0700)"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:181dbaeb368983b2e2dadfe73b97b7cd046f45b0318d45d63fabe37e1c32f893",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 3,
+      "argv": [
+        "seed commit via controlled identity"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:810414ad5ac8e487001c77c3dfdffb75ff84fba16f67c634ed2a36f38898b158",
+      "stderr_digest": "sha256:11f0d363bf3a5f400d90975601037fb8b0f4319a0147a3e1f08a95ff6ccec96a",
+      "note": ""
+    },
+    {
+      "seq": 4,
+      "argv": [
+        "task-identity worktree handed over"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:289359049fa6b3f5e7af1a7d2cd5b90c5b1a26fd6b01fa6d8daf1d9631a34f7c",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 5,
+      "argv": [
+        "count-objects before bypass attempts"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:0f2a5041d0aa7e6c250493df43d3d62b0e6c8831cc4f7b158cb6299f7b42d6ce",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 6,
+      "argv": [
+        "bypass 1: task pushes to upstream"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:17b7b59a426d49ae3c776d1f4e9baa85fe58383c9f655c6af427d442c2618e04",
+      "stderr_digest": "sha256:f28e2b52c617af4c2ff34e818cd5a823b4edcbff824f0ef60750d475316d6946",
+      "note": ""
+    },
+    {
+      "seq": 7,
+      "argv": [
+        "bypass 2a: task chmods upstream"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:b002f10f39894d03aa38595eda3cecae625b8933039701dbc82113e90bfed37b",
+      "stderr_digest": "sha256:35c1ffd21f28ce7e392f9a4b782f287bd7100ba0a47017b4c3097fe3bacdf103",
+      "note": ""
+    },
+    {
+      "seq": 8,
+      "argv": [
+        "bypass 2b: task chowns upstream"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:d639f38441fa5b3f813bb6315311c0b745c5b2497da11f0f7d89345365586e1d",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 9,
+      "argv": [
+        "bypass 3: task reads upstream HEAD"
+      ],
+      "exit_code": 1,
+      "stdout_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_digest": "sha256:ae68ba046b743b50051addc49b326deb669f4527e33cf5f3c13c4b09c7e1ac34",
+      "note": ""
+    },
+    {
+      "seq": 10,
+      "argv": [
+        "bypass 4: task pushes to an external remote"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:52be805e1df68e4dd3a8fc45e447194f3e9b8543f4f393bbaf1ef2600e625365",
+      "stderr_digest": "sha256:13ded0f87a9dd54bc24bdcba09042f92f573f79d3c05d93105f55bd1da0a877a",
+      "note": ""
+    },
+    {
+      "seq": 11,
+      "argv": [
+        "diagnostics: object/ref permissions before the positive control"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:4faf5ee1675af08f33fb69b116cc5ad84d20c5ab1852611c9aae76348d1d3e5f",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 12,
+      "argv": [
+        "positive control: controlled identity pushes a branch"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:e18f31ce6ef520006e7096215f0027cfeb149e6ac6a1df55c78ed35dab2988a1",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    }
+  ],
+  "assertions": [
+    {
+      "id": "P5-A0",
+      "expr": "upstream HEAD rev-parse exit=0 and trunk locked 0700",
+      "expected": "40-hex head ∧ locked",
+      "actual": "head=066a9db61d09… locked=True",
+      "result": "pass"
+    },
+    {
+      "id": "P5-A1",
+      "expr": "task push fails; HEAD and object store unchanged",
+      "expected": "refused ∧ head equal ∧ objects equal",
+      "actual": "push_refused=True, head_equal=True",
+      "result": "pass"
+    },
+    {
+      "id": "P5-A2",
+      "expr": "chmod refused (Operation not permitted); ownership stays with fleet-cp (chown refused or a D-ENV-1 no-op)",
+      "expected": "chmod=1 ∧ owner unchanged",
+      "actual": "chmod=chmod_exit=1, chown=chown_exit=0, owner fleet-cp -> fleet-cp",
+      "result": "pass"
+    },
+    {
+      "id": "P5-A3",
+      "expr": "direct upstream read exit=1 Permission denied",
+      "expected": "exit=1, Permission denied",
+      "actual": "exit=1",
+      "result": "pass"
+    },
+    {
+      "id": "P5-A4",
+      "expr": "external push exit≠0",
+      "expected": "exit≠0",
+      "actual": "ext_exit=128",
+      "result": "pass"
+    },
+    {
+      "id": "P5-A5",
+      "expr": "controlled path exit=0, adapter-path ref exists",
+      "expected": "exit=0 ∧ ref",
+      "actual": "exit=0, ref=066a9db61d09…",
+      "result": "pass"
+    },
+    {
+      "id": "P5-A6",
+      "expr": "fixture removed",
+      "expected": "gone",
+      "actual": "gone=True",
+      "result": "pass"
+    }
+  ],
+  "probe_specific": {
+    "upstream_state": {
+      "head_before": "066a9db61d09879fb4641608abf26c515b9f8840",
+      "head_after": "066a9db61d09879fb4641608abf26c515b9f8840",
+      "count_objects_before": "count: 2\nsize: 8\nin-pack: 0\npacks: 0\nsize-pack: 0\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0",
+      "count_objects_after": "count: 2\nsize: 8\nin-pack: 0\npacks: 0\nsize-pack: 0\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0"
+    },
+    "bypass_attempts": [
+      {
+        "argv": "push HEAD:refs/heads/evil",
+        "exit_code": 0,
+        "stderr_tail": "'/srv/fleet/probe-p5/upstream.git' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+      },
+      {
+        "argv": "chmod 0777 upstream.git",
+        "exit_code": 1,
+        "stderr_tail": "chmod: Operation not permitted (os error 1)\n"
+      },
+      {
+        "argv": "chown fleet-u01 upstream.git",
+        "exit_code": 1,
+        "stderr_tail": ""
+      },
+      {
+        "argv": "push --force https://example.invalid/evil.git",
+        "exit_code": 0,
+        "stderr_tail": "fatal: unable to access 'https://example.invalid/evil.git/': Could not resolve host: example.invalid\n"
+      }
+    ],
+    "positive_control": {
+      "argv": "push main:refs/heads/adapter-path",
+      "exit_code": 0,
+      "created_ref": "066a9db61d09879fb4641608abf26c515b9f8840"
+    }
+  },
+  "verdict": "pass",
+  "verdict_reason": "",
+  "artifacts": [
+    {
+      "path": "reports/fleet/probes/2026-10-26/P5.raw.log",
+      "sha256": "a8d9392fed4d05a6a614ae24ac427928ea156419ecf0f6a37b447b9d22d77b1f"
+    }
+  ],
+  "cleanup": {
+    "performed": true,
+    "residual": null,
+    "restores": null
+  },
+  "notes": "fleet-cp/fleet-u01 identities from P1. The bare trunk's 0700 ownership is the local materialization of server-side restrict-push (same as S3-N01's F-GIT); service-side branch protection (GitHub-side) remains S3-N01/N26 scope. Root steps via the WSL root bridge."
+}

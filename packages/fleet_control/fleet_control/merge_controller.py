@@ -517,9 +517,27 @@ class MergeController:
                 "version_after": entry["version"] + 1,
                 "object_snapshot": snapshot,
             }
-            self.store.commit_transition(
-                "MergeCandidate", entry["object_id"], entry["version"], [spec], created_at=moment,
-            )
+            try:
+                self.store.commit_transition(
+                    "MergeCandidate", entry["object_id"], entry["version"], [spec], created_at=moment,
+                )
+            except FleetStoreError as exc:
+                # D-01b (S3, fleet-s3-test-design §2.20): a concurrent execute_merge
+                # may have lawfully merged this candidate between our read and
+                # this stale-mark. Re-read; only a candidate that is no longer
+                # active is skipped (the merge won the race fairly). A conflict
+                # on a still-active candidate is a real error and re-raises —
+                # a raw store error never escapes as a "successful" rebuild.
+                if exc.code != "VERSION_CONFLICT":
+                    raise
+                with closing(self._store_conn()) as connection:
+                    fresh = self._read_object(connection, "MergeCandidate", entry["object_id"])
+                if fresh is None or fresh["snapshot"]["status"] != "active":
+                    self._audit(action="build_candidate", actor=actor, outcome="accepted",
+                                candidate_id=entry["object_id"], at=moment)
+                    replaced.append(entry["object_id"])
+                    continue
+                raise
             replaced.append(entry["object_id"])
 
         # candidate_sha is a git object sha (40 hex); derive it deterministically
@@ -571,6 +589,24 @@ class MergeController:
             return None
         actives.sort(key=lambda entry: (entry["snapshot"]["created_at"], entry["object_id"]))
         return actives[0]
+
+    @staticmethod
+    def _candidate_status_spec(entry: Mapping[str, Any], new_status: str,
+                               actor: str, moment: str) -> dict[str, Any]:
+        """D-01 v2 (T0 ruling s3-p7-rejected-n20): the active→merging→merged
+        decision ladder rides the store's expected_version CAS (object_changed
+        with the full snapshot; version_before/after pin the optimistic check)."""
+        snapshot = dict(entry["snapshot"])
+        snapshot["status"] = new_status
+        return {
+            "type": "object_changed",
+            "object_type": "MergeCandidate",
+            "object_id": entry["object_id"],
+            "actor": actor,
+            "version_before": entry["version"],
+            "version_after": entry["version"] + 1,
+            "object_snapshot": snapshot,
+        }
 
     # ── public: §C-09 predicate evaluation (pure, read-only) ─────────────
 
@@ -627,6 +663,13 @@ class MergeController:
                 return reject(
                     "CANDIDATE_STALE", "candidate was invalidated by a §4.5 drift (rebuilt/superseded)",
                     detail={"candidate_id": candidate_id},
+                )
+            if status == "merging":
+                # D-01 v2: an in-flight atomic merge owns this candidate;
+                # it is not evaluable until the merge finalizes or rolls back.
+                return reject(
+                    "REJECT_NOT_QUEUED", "candidate is merging (an atomic merge decision is in flight)",
+                    detail={"candidate_id": candidate_id, "status": "merging"},
                 )
             if status in ("merged", "reverted", "rejected"):
                 return reject(
@@ -876,8 +919,91 @@ class MergeController:
                         candidate_id=candidate_id, code=error.code)
             raise error
 
+        # D-01 v2 (S3-P7 rework; T0 ruling s3-p7-rejected-n20, 2026-10-27):
+        # the first fix's pre-trunk re-check was still a READ — the §4.5
+        # rebuild could land between that read and the trunk action. The
+        # decision point is now an ATOMIC CAS: the candidate flips
+        # active→merging under expected_version in one BEGIN IMMEDIATE
+        # transaction. A rebuild landing before the CAS bumps the version →
+        # VERSION_CONFLICT → refuse; landing after → its own stale-mark CAS
+        # fails against "merging" and the rebuild skips (D-01b path). No
+        # read-then-write window remains on the candidate state.
+        with closing(self._store_conn()) as connection:
+            recheck = self._read_object(connection, "MergeCandidate", candidate_id)
+            head_now = self.current_candidate()
+        if recheck is None or recheck["snapshot"]["status"] not in ("active", "merging"):
+            self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
+                        candidate_id=candidate_id, code="CANDIDATE_STALE")
+            raise MergeControllerError(
+                "CANDIDATE_STALE",
+                "candidate was invalidated between predicate evaluation and the trunk action (§4.5)",
+                detail={"candidate_id": candidate_id},
+            )
+        if head_now is None or head_now["object_id"] != candidate_id:
+            self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
+                        candidate_id=candidate_id, code="CANDIDATE_MISMATCH")
+            raise MergeControllerError(
+                "CANDIDATE_MISMATCH",
+                "the queue's current candidate changed between predicate evaluation and the trunk action",
+                detail={"candidate_id": candidate_id},
+            )
+
+        # The atomic decision: keyed so an interrupted run (crash after the
+        # flip, before the Merge record) replays deduplicated on re-entry;
+        # a DIFFERENT merge request for the same candidate conflicts.
+        merge_request_digest = hashlib.sha256(canonical_json({
+            "candidate_id": candidate_id,
+            "policy_version": policy_version,
+            "executor_version": executor_version,
+            "commit_shas": list(commit_shas),
+        }).encode("utf-8")).hexdigest()
+        merge_idempotency_key = f"fleet.merge.candidate.{candidate_id}"
+        try:
+            cas_result = self.store.commit_transition(
+                "MergeCandidate", candidate_id, recheck["version"],
+                [self._candidate_status_spec(recheck, "merging", actor, moment)],
+                idempotency_key=merge_idempotency_key,
+                request_digest=merge_request_digest,
+                created_at=moment,
+            )
+        except FleetStoreError as exc:
+            if exc.code == "VERSION_CONFLICT":
+                # The §4.5 rebuild won the race before the CAS: refuse here,
+                # atomically — nothing was read-then-acted.
+                self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
+                            candidate_id=candidate_id, code="CANDIDATE_STALE")
+                raise MergeControllerError(
+                    "CANDIDATE_STALE",
+                    "candidate was invalidated concurrently; the merge CAS refused (§4.5)",
+                    detail={"candidate_id": candidate_id},
+                ) from exc
+            self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
+                        candidate_id=candidate_id, code=exc.code, subcode=exc.subcode)
+            raise
+        self._audit(action="merge_cas_merging", actor=actor, outcome="accepted", at=moment,
+                    candidate_id=candidate_id)
+
         candidate = verdict["candidate"]
-        merge_commit_sha = _validate_sha40(vcs.merge(candidate), "vcs.merge() result")
+        try:
+            merge_commit_sha = _validate_sha40(vcs.merge(candidate), "vcs.merge() result")
+        except Exception:
+            # The trunk action failed after the atomic flip: roll the
+            # candidate back to active (CAS). If even the rollback is lost to
+            # a racer, freeze the queue for a human — never half-merge.
+            try:
+                with closing(self._store_conn()) as connection:
+                    entry_now = self._read_object(connection, "MergeCandidate", candidate_id)
+                if entry_now is not None and entry_now["snapshot"]["status"] == "merging":
+                    self.store.commit_transition(
+                        "MergeCandidate", candidate_id, entry_now["version"],
+                        [self._candidate_status_spec(entry_now, "active", actor, moment)],
+                        created_at=moment,
+                    )
+            except FleetStoreError:
+                self._s0_alert(kind="merge_cas_stuck_merging",
+                               detail={"candidate_id": candidate_id}, at=moment)
+                self._set_state("global_freeze", "on", moment)
+            raise
         merge_id = str(uuid.uuid4())
         pv_raw = verifier.verify({
             "merge_id": merge_id, "candidate_id": candidate_id,
@@ -891,6 +1017,12 @@ class MergeController:
             # An unusable post_verify verdict can never read as green.
             pv = {"trunk_health": "unknown", "commit_present": False}
 
+        # T2 (D-01 v2): the durable merge record and the candidate's
+        # merging→merged transition land in ONE transaction (legal under the
+        # single-aggregate assertion: Merge is created, the candidate is the
+        # primary under its own expected_version CAS). A rebuild racing this
+        # transaction loses either way: before it, the T1 CAS already gated;
+        # after it, the version has moved twice.
         merge_snapshot = {
             "merge_id": merge_id,
             "candidate_id": candidate_id,
@@ -898,7 +1030,7 @@ class MergeController:
             "merge_commit_sha": merge_commit_sha,
             "post_verify": pv,
         }
-        spec = {
+        merge_created = {
             "type": "object_created",
             "object_type": "Merge",
             "object_id": merge_id,
@@ -907,29 +1039,30 @@ class MergeController:
             "version_after": 1,
             "object_snapshot": merge_snapshot,
         }
+        with closing(self._store_conn()) as connection:
+            entry = self._read_object(connection, "MergeCandidate", candidate_id)
+        if entry is None or entry["snapshot"]["status"] != "merging":
+            self._s0_alert(kind="merge_cas_stuck_merging",
+                           detail={"candidate_id": candidate_id,
+                                   "observed_status": None if entry is None else entry["snapshot"]["status"]},
+                           at=moment)
+            self._set_state("global_freeze", "on", moment)
+            raise MergeControllerError(
+                "MERGE_FROZEN",
+                "the in-flight merge state was lost after the trunk action; "
+                "queue frozen for human reconciliation (fail-closed)",
+                detail={"candidate_id": candidate_id, "merge_id": merge_id},
+            )
+        merge_finalized = self._candidate_status_spec(entry, "merged", actor, moment)
         try:
-            self.store.commit_transition("Merge", merge_id, 1, [spec], created_at=moment)
+            self.store.commit_transition(
+                "MergeCandidate", candidate_id, entry["version"],
+                [merge_created, merge_finalized], created_at=moment,
+            )
         except FleetStoreError as exc:
             self._audit(action="execute_merge", actor=actor, outcome="rejected", at=moment,
                         candidate_id=candidate_id, merge_id=merge_id, code=exc.code, subcode=exc.subcode)
             raise
-
-        with closing(self._store_conn()) as connection:
-            entry = self._read_object(connection, "MergeCandidate", candidate_id)
-        candidate_snapshot = dict(entry["snapshot"])
-        candidate_snapshot["status"] = "merged"
-        changed = {
-            "type": "object_changed",
-            "object_type": "MergeCandidate",
-            "object_id": candidate_id,
-            "actor": actor,
-            "version_before": entry["version"],
-            "version_after": entry["version"] + 1,
-            "object_snapshot": candidate_snapshot,
-        }
-        self.store.commit_transition(
-            "MergeCandidate", candidate_id, entry["version"], [changed], created_at=moment,
-        )
 
         # §C-02 PV 处置矩阵 — five-combination disposal.
         decision = self.pv_decision(pv)

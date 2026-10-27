@@ -1,0 +1,39 @@
+{
+  "artifact": "FLEET-S3-N20 CAS-recheck stress evidence (D-01 v2, atomic active→merging)",
+  "track": "S2-P7/S3 rework",
+  "ruling": "T0 s3-p7-rejected-n20 (2026-10-27)",
+  "fix": "execute_merge flips the candidate active→merging under expected_version inside one store transaction before the trunk action; T2 lands Merge creation + merging→merged atomically; vcs.merge failure rolls merging→active (loss → MERGE_FROZEN + S0)",
+  "executed_at_utc": "2026-10-27T00:36:15.513291+00:00",
+  "directions": [
+    {
+      "rounds": 200,
+      "merge_first": false,
+      "stale_merge_leaks": 0,
+      "leak_rounds": [],
+      "queue_tears": 0,
+      "raw_store_errors": 0,
+      "stuck_merging_at_round_end": 0,
+      "outcome_codes": {
+        "GATE_STALE_RECORD": 194,
+        "CANDIDATE_STALE": 1,
+        "MERGED": 5
+      }
+    },
+    {
+      "rounds": 200,
+      "merge_first": true,
+      "stale_merge_leaks": 0,
+      "leak_rounds": [],
+      "queue_tears": 0,
+      "raw_store_errors": 0,
+      "stuck_merging_at_round_end": 0,
+      "outcome_codes": {
+        "GATE_STALE_RECORD": 194,
+        "MERGED": 5,
+        "CANDIDATE_STALE": 1
+      }
+    }
+  ],
+  "assertion": "no (stale ∧ merged); no queue tears; no raw store errors; no stuck merging at round end",
+  "all_green": true
+}

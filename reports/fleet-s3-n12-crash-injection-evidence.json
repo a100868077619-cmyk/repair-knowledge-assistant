@@ -1,0 +1,234 @@
+{
+  "artifact": "FLEET-S3-N12 crash-injection replay-consistency evidence",
+  "track": "S2-P1 EventStore",
+  "contract": "dev-fleet-orchestration-contracts-v1.0.0.md §C-10",
+  "design": "fleet-s3-test-design-v0.1.md §2.12",
+  "mechanism": "subprocess + real SIGKILL at hook points I1-I6; I1-I5 judged by digest equality with the no-injection baseline plus fresh resubmission; I6 judged by committed history plus deduplicated resubmission",
+  "points": [
+    {
+      "point": "I1",
+      "point_ok": true,
+      "child_returncode": -9,
+      "child_sigkilled": true,
+      "child_committed": false,
+      "projections_after_crash": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      },
+      "replay_valid": true,
+      "replay_event_count": 4,
+      "replay_digest_relation": "baseline",
+      "resubmission": {
+        "new_version": 5,
+        "event_ids": [
+          "33875888-60a7-4578-a072-6672cd47a2c6",
+          "c7b831d5-783b-42ad-8211-8190d1ff409c"
+        ]
+      },
+      "resubmission_deduplicated": false,
+      "final_replay_digest": "0ef63a2707d0abd0b155784acb8e177e59159aca2ebd9d2a856298e8116fb000",
+      "baseline_counts": {
+        "objects": 1,
+        "events": 4,
+        "idempotency": 1,
+        "outbox": 0
+      },
+      "committed_counts": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      }
+    },
+    {
+      "point": "I2",
+      "point_ok": true,
+      "child_returncode": -9,
+      "child_sigkilled": true,
+      "child_committed": false,
+      "projections_after_crash": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      },
+      "replay_valid": true,
+      "replay_event_count": 4,
+      "replay_digest_relation": "baseline",
+      "resubmission": {
+        "new_version": 5,
+        "event_ids": [
+          "81217477-78d4-48b0-b78c-caed25726aae",
+          "ea2d3d2c-2f31-495f-bc19-01c9249ef9a7"
+        ]
+      },
+      "resubmission_deduplicated": false,
+      "final_replay_digest": "0d7d4810e93a7e322c41068b17d5c19e936c97d8710ed1dc7f1e2ad8836254d7",
+      "baseline_counts": {
+        "objects": 1,
+        "events": 4,
+        "idempotency": 1,
+        "outbox": 0
+      },
+      "committed_counts": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      }
+    },
+    {
+      "point": "I3",
+      "point_ok": true,
+      "child_returncode": -9,
+      "child_sigkilled": true,
+      "child_committed": false,
+      "projections_after_crash": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      },
+      "replay_valid": true,
+      "replay_event_count": 4,
+      "replay_digest_relation": "baseline",
+      "resubmission": {
+        "new_version": 5,
+        "event_ids": [
+          "b375ce8b-a406-431a-9ef1-d63bea3c9eff",
+          "889c3936-a316-484a-82dc-028bb05cf3a0"
+        ]
+      },
+      "resubmission_deduplicated": false,
+      "final_replay_digest": "a8e474d844eefdb867abe5eefeb676fce0a4903f4fcd5faad2261d080a637e3d",
+      "baseline_counts": {
+        "objects": 1,
+        "events": 4,
+        "idempotency": 1,
+        "outbox": 0
+      },
+      "committed_counts": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      }
+    },
+    {
+      "point": "I4",
+      "point_ok": true,
+      "child_returncode": -9,
+      "child_sigkilled": true,
+      "child_committed": false,
+      "projections_after_crash": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      },
+      "replay_valid": true,
+      "replay_event_count": 4,
+      "replay_digest_relation": "baseline",
+      "resubmission": {
+        "new_version": 5,
+        "event_ids": [
+          "80d1ea6b-7983-4d64-b937-28b2410fe734",
+          "f9b471dd-f97f-4278-b0a2-64ae5880d38a"
+        ]
+      },
+      "resubmission_deduplicated": false,
+      "final_replay_digest": "ad87f8a92032c2e39624840e7202eff5057903e1c58d2802f5c2bc4ff25effed",
+      "baseline_counts": {
+        "objects": 1,
+        "events": 4,
+        "idempotency": 1,
+        "outbox": 0
+      },
+      "committed_counts": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      }
+    },
+    {
+      "point": "I5",
+      "point_ok": true,
+      "child_returncode": -9,
+      "child_sigkilled": true,
+      "child_committed": false,
+      "projections_after_crash": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      },
+      "replay_valid": true,
+      "replay_event_count": 4,
+      "replay_digest_relation": "baseline",
+      "resubmission": {
+        "new_version": 5,
+        "event_ids": [
+          "9d049951-c34a-4e2a-930b-f899c2e9b719",
+          "f41d5929-da70-42f9-9b73-b2a8902364fe"
+        ]
+      },
+      "resubmission_deduplicated": false,
+      "final_replay_digest": "ca0f4a42cb4fa5a98258295fed3bae3b1b6239ea7d99c51d901c52039e50626c",
+      "baseline_counts": {
+        "objects": 1,
+        "events": 4,
+        "idempotency": 1,
+        "outbox": 0
+      },
+      "committed_counts": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      }
+    },
+    {
+      "point": "I6",
+      "point_ok": true,
+      "child_returncode": -9,
+      "child_sigkilled": true,
+      "child_committed": false,
+      "projections_after_crash": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      },
+      "replay_valid": true,
+      "replay_event_count": 6,
+      "replay_digest_relation": "committed-lineage",
+      "resubmission": {
+        "result": {
+          "event_ids": [
+            "8dfdafc0-249b-49b5-b74d-cb4863f6fee7",
+            "bd37f894-83b9-4fe7-b86c-8a853e74539c"
+          ],
+          "new_version": 5
+        },
+        "deduplicated": true
+      },
+      "resubmission_deduplicated": true,
+      "final_replay_digest": "465cdb7f7362740c085ceb7c4043123b10632cf34ccec47abfbd851ab9c0a56f",
+      "baseline_counts": {
+        "objects": 1,
+        "events": 4,
+        "idempotency": 1,
+        "outbox": 0
+      },
+      "committed_counts": {
+        "objects": 2,
+        "events": 6,
+        "idempotency": 2,
+        "outbox": 1
+      }
+    }
+  ]
+}

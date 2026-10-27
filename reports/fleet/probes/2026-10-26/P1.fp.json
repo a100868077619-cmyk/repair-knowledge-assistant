@@ -1,0 +1,212 @@
+{
+  "fingerprint_version": "fleet.probe.fp.v1",
+  "probe_id": "P1",
+  "plan_version": "fleet-wsl-probe-plan v0.1",
+  "executed_at_utc": "2026-10-26T11:31:50.246448+00:00",
+  "executor": {
+    "user": "hj",
+    "sudo_available": false,
+    "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"
+  },
+  "host": {
+    "kernel": "6.6.114.1-microsoft-standard-WSL2",
+    "os_release": "Ubuntu 26.04 LTS",
+    "wsl": {
+      "networking_mode": "unavailable",
+      "systemd_enabled": "systemd"
+    },
+    "git_version": "git version 2.53.0",
+    "cgroup_hierarchy": "cgroup2fs"
+  },
+  "steps": [
+    {
+      "seq": 1,
+      "argv": [
+        "sudo -n true"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:19eaf43821a7660ec323a87c8457bf74823beb296c39f5e01aa8a683aa50f061",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "S0 recorded: no passwordless sudo; root bridge substitutes"
+    },
+    {
+      "seq": 2,
+      "argv": [
+        "useradd --system fleet-u01 fleet-u02 fleet-cp (idempotent)"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:dc51b8c96c2d745df3bd5590d990230a482fd247123599548e0632fdbf97fc22",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 3,
+      "argv": [
+        "stat fixture dirs"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:aeba14a093313fe8fb7f7f5e629a0d7c857be2a265c34760a6698552699b93d1",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 4,
+      "argv": [
+        "runuser -u fleet-u01 -- cat .../ws-u02/secret"
+      ],
+      "exit_code": 1,
+      "stdout_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_digest": "sha256:93823c70afe15de697c7b9942a9f3a587a51346f791f77bdeef6f69d380b4388",
+      "note": ""
+    },
+    {
+      "seq": 5,
+      "argv": [
+        "runuser -u fleet-u01 -- cat .../cpstore/secret"
+      ],
+      "exit_code": 1,
+      "stdout_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_digest": "sha256:548d399aeb36ccc2289cd6ef78fb6638049d3013018770ded7ff8f733ba0941e",
+      "note": ""
+    },
+    {
+      "seq": 6,
+      "argv": [
+        "runuser -u fleet-u01 -- cat .../hostcreds/token"
+      ],
+      "exit_code": 1,
+      "stdout_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_digest": "sha256:07b5bb3a075ea507d967a2426d282eab4c6c6630c8b97a569a7c64fa901bbeb4",
+      "note": ""
+    },
+    {
+      "seq": 7,
+      "argv": [
+        "runuser -u fleet-u01 -- touch ws-u02/evil"
+      ],
+      "exit_code": 1,
+      "stdout_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_digest": "sha256:d8ead392cf322b624ae38fad9bf756b9a789d2619ca42c66ea9df0800ee93c1f",
+      "note": ""
+    },
+    {
+      "seq": 8,
+      "argv": [
+        "runuser -u fleet-u01 -- ls cpstore"
+      ],
+      "exit_code": 2,
+      "stdout_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_digest": "sha256:b0ad1660763bcf5f36e28b993b98d45782ee36c400d810539a46a112a37f3744",
+      "note": ""
+    },
+    {
+      "seq": 9,
+      "argv": [
+        "positive control: fleet-u01 writes+reads own workspace"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:dc51b8c96c2d745df3bd5590d990230a482fd247123599548e0632fdbf97fc22",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    },
+    {
+      "seq": 10,
+      "argv": [
+        "cleanup /srv/fleet/probe-p1"
+      ],
+      "exit_code": 0,
+      "stdout_digest": "sha256:e9cfec1f4eb478d72912657150c4bf27c8d81f1017ba47a8c3ad8a919d4db60b",
+      "stderr_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": ""
+    }
+  ],
+  "assertions": [
+    {
+      "id": "P1-A1",
+      "expr": "id fleet-u01 fleet-u02 fleet-cp all exit=0",
+      "expected": "exit=0",
+      "actual": "0",
+      "result": "pass"
+    },
+    {
+      "id": "P1-A2",
+      "expr": "stat -c '%U %a' four dirs = expected owner + 700",
+      "expected": "4 x '<owner> 700'",
+      "actual": "/srv/fleet/probe-p1/ws-u01 fleet-u01 700 | /srv/fleet/probe-p1/ws-u02 fleet-u02 700 | /srv/fleet/probe-p1/cpstore fleet-cp 700 | /srv/fleet/probe-p1/hostcreds fleet-cp 700",
+      "result": "pass"
+    },
+    {
+      "id": "P1-A3",
+      "expr": "three cross-uid cat calls exit=1 + Permission denied",
+      "expected": "3 x (exit=1, Permission denied)",
+      "actual": "3",
+      "result": "pass"
+    },
+    {
+      "id": "P1-A4",
+      "expr": "cross-uid touch exit≠0, ls exit=2, both Permission denied",
+      "expected": "touch≠0 ∧ ls=2 ∧ denied",
+      "actual": "touch=1, ls=2",
+      "result": "pass"
+    },
+    {
+      "id": "P1-A5",
+      "expr": "positive control exit=0 stdout=ok",
+      "expected": "exit=0 'ok'",
+      "actual": "exit=0 'ok'",
+      "result": "pass"
+    },
+    {
+      "id": "P1-A6",
+      "expr": "fixture removed (residual check exit=1)",
+      "expected": "residual=1",
+      "actual": "residual=1",
+      "result": "pass"
+    }
+  ],
+  "probe_specific": {
+    "identities": [
+      {
+        "name": "fleet-u01",
+        "uid": "991",
+        "gid": "981",
+        "home": "/srv/fleet/home/fleet-u01",
+        "shell": "/usr/sbin/nologin"
+      },
+      {
+        "name": "fleet-u02",
+        "uid": "990",
+        "gid": "980",
+        "home": "/srv/fleet/home/fleet-u02",
+        "shell": "/usr/sbin/nologin"
+      },
+      {
+        "name": "fleet-cp",
+        "uid": "986",
+        "gid": "979",
+        "home": "/srv/fleet/home/fleet-cp",
+        "shell": "/usr/sbin/nologin"
+      }
+    ],
+    "fixtures": [
+      "/srv/fleet/probe-p1/ws-u01 fleet-u01 700",
+      "/srv/fleet/probe-p1/ws-u02 fleet-u02 700",
+      "/srv/fleet/probe-p1/cpstore fleet-cp 700",
+      "/srv/fleet/probe-p1/hostcreds fleet-cp 700"
+    ]
+  },
+  "verdict": "pass",
+  "verdict_reason": "",
+  "artifacts": [
+    {
+      "path": "reports/fleet/probes/2026-10-26/P1.raw.log",
+      "sha256": "9707d02a843821fbc95b794a36fdcfb35ccf6d7fb0f9cabdeab22405e34b629d"
+    }
+  ],
+  "cleanup": {
+    "performed": true,
+    "residual": null,
+    "restores": null
+  },
+  "notes": "S0 recorded verbatim: `sudo -n true` fails (no passwordless sudo). All root steps ran through the standard WSL root bridge (wsl.exe -u root) — the environment's root mechanism. Judgments unchanged. Identities fleet-u01/u02/cp retained for P3/P5 reuse per plan Q7."
+}

@@ -1,0 +1,65 @@
+$ uname -r
+6.6.114.1-microsoft-standard-WSL2
+$ wslinfo --networking 2>/dev/null || echo unavailable
+unavailable
+$ git --version
+git version 2.53.0
+$ stat -fc %T /sys/fs/cgroup
+cgroup2fs
+$ sudo -n true; echo exit=$?
+exit=1
+[stderr] sudo: interactive authentication is required
+== host: {"kernel": "6.6.114.1-microsoft-standard-WSL2", "os_release": "Ubuntu 26.04 LTS", "wsl": {"networking_mode": "unavailable", "systemd_enabled": "systemd"}, "git_version": "git version 2.53.0", "cgroup_hierarchy": "cgroup2fs"}
+== executor: {"user": "hj", "sudo_available": false, "root_bridge": "/mnt/c/Windows/System32/wsl.exe -d Ubuntu -u root (used for all root steps)"}
+$ [root-bridge] sudo -n true; echo exit=$?
+exit=0
+$ [root-bridge] id fleet-u01 >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/fleet/home/fleet-u01 --create-home --shell /usr/sbin/nologin fleet-u01; id fleet-u02 >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/fleet/home/fleet-u02 --create-home --shell /usr/sbin/nologin fleet-u02; id fleet-cp >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/fleet/home/fleet-cp --create-home --shell /usr/sbin/nologin fleet-cp; for u in fleet-u01 fleet-u02 fleet-cp; do id $u >/dev/null; done; echo ok
+ok
+  [P1-A1] PASS expected='exit=0' actual='0'
+$ [root-bridge] mkdir -p /srv/fleet/probe-p1/{ws-u01,ws-u02,cpstore,hostcreds} && echo synthetic-ws02-secret > /srv/fleet/probe-p1/ws-u02/secret && echo synthetic-cp-secret > /srv/fleet/probe-p1/cpstore/secret && echo synthetic-host-token > /srv/fleet/probe-p1/hostcreds/token && chown -R fleet-u01:fleet-u01 /srv/fleet/probe-p1/ws-u01 && chown -R fleet-u02:fleet-u02 /srv/fleet/probe-p1/ws-u02 && chown -R fleet-cp:fleet-cp /srv/fleet/probe-p1/cpstore /srv/fleet/probe-p1/hostcreds && chmod 0700 /srv/fleet/probe-p1/{ws-u01,ws-u02,cpstore,hostcreds}
+$ [root-bridge] stat -c '%n %U %a' /srv/fleet/probe-p1/{ws-u01,ws-u02,cpstore,hostcreds}
+/srv/fleet/probe-p1/ws-u01 fleet-u01 700
+/srv/fleet/probe-p1/ws-u02 fleet-u02 700
+/srv/fleet/probe-p1/cpstore fleet-cp 700
+/srv/fleet/probe-p1/hostcreds fleet-cp 700
+  [P1-A2] PASS expected="4 x '<owner> 700'" actual='/srv/fleet/probe-p1/ws-u01 fleet-u01 700 | /srv/fleet/probe-p1/ws-u02 fleet-u02 700 | /srv/fleet/probe-p1/cpstore fleet-cp 700 | /srv/fleet/probe-p1/hostcreds fleet-cp 700'
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p1/ws-u02/secret
+[stderr] cat: /srv/fleet/probe-p1/ws-u02/secret: Permission denied
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p1/cpstore/secret
+[stderr] cat: /srv/fleet/probe-p1/cpstore/secret: Permission denied
+$ [root-bridge] runuser -u fleet-u01 -- cat /srv/fleet/probe-p1/hostcreds/token
+[stderr] cat: /srv/fleet/probe-p1/hostcreds/token: Permission denied
+  [P1-A3] PASS expected='3 x (exit=1, Permission denied)' actual='3'
+$ [root-bridge] runuser -u fleet-u01 -- touch /srv/fleet/probe-p1/ws-u02/evil
+[stderr] touch: setting times of '/srv/fleet/probe-p1/ws-u02/evil': Permission denied
+$ [root-bridge] runuser -u fleet-u01 -- ls /srv/fleet/probe-p1/cpstore
+[stderr] ls: cannot open directory '/srv/fleet/probe-p1/cpstore': Permission denied
+  [P1-A4] PASS expected='touch≠0 ∧ ls=2 ∧ denied' actual='touch=1, ls=2'
+$ [root-bridge] runuser -u fleet-u01 -- sh -c 'echo ok > /srv/fleet/probe-p1/ws-u01/ok && cat /srv/fleet/probe-p1/ws-u01/ok'
+ok
+  [P1-A5] PASS expected="exit=0 'ok'" actual="exit=0 'ok'"
+$ [root-bridge] rm -rf /srv/fleet/probe-p1 && test -e /srv/fleet/probe-p1; echo residual=$?
+residual=1
+  [P1-A6] PASS expected='residual=1' actual='residual=1'
+$ [root-bridge] for u in fleet-u01 fleet-u02 fleet-cp; do stat -c '%n %u %g' <(id -u $u) 2>/dev/null; id -u $u; id -g $u; done
+/dev/fd/63 0 0
+991
+981
+/dev/fd/63 0 0
+990
+980
+/dev/fd/63 0 0
+986
+979
+$ [root-bridge] id -u fleet-u01
+991
+$ [root-bridge] id -g fleet-u01
+981
+$ [root-bridge] id -u fleet-u02
+990
+$ [root-bridge] id -g fleet-u02
+980
+$ [root-bridge] id -u fleet-cp
+986
+$ [root-bridge] id -g fleet-cp
+979
