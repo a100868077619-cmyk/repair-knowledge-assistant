@@ -288,6 +288,11 @@ def make_run_worktree(run_id: str, spec: dict, task: dict) -> Path:
     wt = RUNS_ROOT / run_id
     if wt.exists():
         shutil.rmtree(wt, ignore_errors=True)
+    # clear stale git worktree registration from any earlier crashed attempt
+    subprocess.run(["git", "worktree", "remove", "--force", str(wt)],
+                   cwd=str(MAIN_REPO), capture_output=True, text=True)
+    subprocess.run(["git", "worktree", "prune"], cwd=str(MAIN_REPO),
+                   capture_output=True, text=True)
     for attempt in range(5):
         proc = subprocess.run(
             ["git", "worktree", "add", "--detach", str(wt), spec["base_commit"]],
