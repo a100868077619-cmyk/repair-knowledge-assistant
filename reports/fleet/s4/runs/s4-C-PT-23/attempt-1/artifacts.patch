@@ -1,0 +1,220 @@
+diff --git a/docs/contracts/semantic-vs-structure-review-2026-batch14.md b/docs/contracts/semantic-vs-structure-review-2026-batch14.md
+new file mode 100644
+index 0000000..0330a50
+--- /dev/null
++++ b/docs/contracts/semantic-vs-structure-review-2026-batch14.md
+@@ -0,0 +1,214 @@
++# 语义 vs 结构边界复核记录(2026 第十四批)
++
++- **状态**:复核记录(评审文档)。不是契约、不是错误契约、不是生产授权依据。
++- **对象**:
++  - 语义候选层:`scripts/contract_draft_validation.py::assess_vehicle_context`(L141-303,含常量 L17-43 与辅助函数 L93-138)
++  - 结构层:`docs/contracts/vehicle-applicability.schema.draft.json`(Draft 2020-12,全 456 行,Ajv 2020 校验)
++- **基准**:commit `3682f2c`(2026-10-27 复核时 HEAD)。本文所有行号均为该 commit 下的行号;
++  每条另附函数/常量/blocker 码锚点,行号漂移时可按锚点重定位。
++- **任务来源**:`docs/design/fleet-pilot-tasklist-draft-v0.1.md` PT-23,NEXT_STEPS 2026-10-23
++  第十四批第 1–2 条(复核离线矩阵;候选检查器说明和调用边界;不把
++  `candidate_identity_complete` 解释为完整契约验证结果)。
++- **性质**:纯只读复核 + 本记录文件。不改代码、Schema、测试、登记表;§5 所列未覆盖面一律不实现。
++
++---
++
++## §1 复核范围与两层职责
++
++| 维度 | 语义候选层 | 结构层 |
++|---|---|---|
++| 载体 | `assess_vehicle_context`(Python,离线脚本) | `vehicle-applicability.schema.draft.json` + Ajv 2020(`apps/client-web/tests/contract-schema.test.mjs:20`,`allErrors: true`) |
++| 职责 | 字段证据覆盖/每字段唯一/状态裁决/证据值与上下文一致/时间相对判断(未来、过期)/冲突存在性/DRAFT 与运行时禁用语义 | 类型/必填存在性/枚举/const/pattern/format/additionalProperties/items/if-then 形状 |
++| 诊断输出 | blocker 字符串列表,`sorted(set(...))` 稳定排序去重(L296,VEH-31) | 实例路径 + 关键字,顺序不保证(VEH-39) |
++| 时间概念 | 有(`as_of` 参数,L142;`_now` L119-124) | 无(Schema 无 now) |
++| 运行时姿态 | 模块 docstring L1-6:deliberately not imported by the API/runtime | `x-contract-status:"DRAFT"`、`x-runtime-enabled:false`(L7-8) |
++| 通过的含义 | 仅"候选语义 blocker 为空",恒 `sample_only=true`、`production_use_allowed=false` | 仅"形状合法",description L5 自声明 not evidence that a real vehicle has been verified |
++
++跨引擎证据(引用,不重跑):`docs/contracts/offline-contract-test-matrix.md`
++VEH-17..42,尤其 VEH-19/20/21/28/30(结构过、语义阻断)、VEH-22/23/24/25(双层同拒)、
++VEH-39(两层诊断各自独立)、VEH-42(语义过、结构拒);Node 套件断言
++`contract-schema.test.mjs:128`("vehicle schema is structural: semantic evidence gaps remain
++for the Python candidate checker")与 `:223`("Ajv rejects the nested unknown override used
++in the semantic-only assessment boundary test")。
++
++---
++
++## §2 逐条对应表
++
++编号 1–30 为 `assess_vehicle_context` 的全部候选语义规则(按函数体自上而下枚举,
++与常量 L17-43、辅助函数 L93-138 联动处随条注明);31–32 为输出契约行,分别指向 §4/§3。
++"对应"= 两侧判据同向且触发面基本一致;"部分对应"= 两侧都拒但判据或覆盖面有口径差异
++(逐条注记);"不对应"= 另一层无该判据。
++
++### 表 A:对应层(含部分对应,口径差异注记)
++
++| # | 语义规则(代码行 / blocker 码) | Schema 关键字(JSON 路径 / 行) | 对应关系与口径差异 | 样例 |
++|---|---|---|---|---|
++| 1 | L148-155 输入非 dict 早退 `context_must_be_object` | 根 `type:"object"`(L9) | 对应。差异:语义短路返回固定五字段结果(L149-155);Ajv 在根路径报 type 错。都拒 | — |
++| 2 | L157-158 `approval_status != "draft"` → `approval_status_must_remain_draft` | `properties.approval_status.const:"draft"`(L32-34) | 对应 | VEH-26 |
++| 3 | L159-160 `runtime_enabled is not False` → `runtime_must_remain_disabled` | `properties.runtime_enabled.const:false`(L35-37) | 对应。与根 `x-runtime-enabled:false`(L8)同方向 | VEH-26 |
++| 4 | L162-163 → `contract_id_invalid` | `properties.contract_id.const:"vehicle-applicability-context"`(L25-27) | 对应 | VEH-27 |
++| 5 | L164-169 正则 `draft-[0-9]+\.[0-9]+` fullmatch(L167)→ `contract_version_invalid` | `properties.contract_version.type:"string"` + `pattern:"^draft-[0-9]+\.[0-9]+$"`(L28-31) | 对应,同一锚点正则 | VEH-27 |
++| 6 | L171-173 按 `VEHICLE_CONTEXT_TOP_LEVEL_FIELDS`(L36-40)查缺键 → `contract_field_missing:{field}` | 根 `required` 11 键(L11-23) | 对应。键集一致性由示例漂移守卫间接锁定(L863-866,`*_schema_required_fields_drift_from_example` / `*_schema_properties_drift_from_example`) | VEH-25/26 |
++| 7 | L174-175 顶层未知键 → `unknown_context_field:{field}` | 根 `additionalProperties:false`(L10) | 对应;守卫 L859-860 锁 `additionalProperties is not False` 即报 | VEH-25 |
++| 8 | L177-179 → `vin_handling_must_be_object` | `properties.vin_handling.type:"object"`(L143-144) | 对应 | — |
++| 9 | L181-183 按 `VEHICLE_VIN_HANDLING_FIELDS`(L41-43)查缺键 → `vin_handling_field_missing:{field}` | `vin_handling.required` 3 键(L146-150) | 对应 | VEH-24 |
++| 10 | L184-185 → `vin_handling_field_unknown:{field}` | `vin_handling.additionalProperties:false`(L145) | 对应 | — |
++| 11 | L186-187 `raw_vin_in_knowledge_service is not False` → `raw_vin_must_not_enter_knowledge_service` | `vin_handling.properties.raw_vin_in_knowledge_service.const:false`(L152-154) | 对应 | VEH-23 |
++| 12 | L189-196 `decoder_system`/`decode_reference` 非 None 且非非空文本(`_nonempty_text` L103-104)→ `vin_handling_field_invalid:{field}` | 两键 `$ref #/$defs/nonEmptyStringOrNull`(`$defs` L262-272;引用处 L155-161) | 部分对应。口径差异:`nonEmptyStringOrNull` 仅 `minLength:1`,**全空白串(如 `" "`)结构放行**;语义 strip 后判空则阻断。且 vin 两键无 `pattern:"\S"` 兜底(对照 #28 source 三键有),不对称点列入 §5.2 | — |
++| 13 | L197-198 `(decoder_system is None) != (decode_reference is None)` → `vin_decoder_provenance_incomplete` | 根 `allOf[0]`(L184-222)/`allOf[1]`(L223-260)两条 if/then 配对门禁 | 部分对应(VEH-24 双层同拒)。口径差异:语义以 **None** 判"未提供";Schema 以 **required + `minLength:1` 非空串** 判"已提供"。只给一侧、或给空串,两端都拒,但触发判据不同 | VEH-24 |
++| 14 | L200-202 → `catalog_must_be_object` / `vehicle_must_be_object` | `properties.catalog.type:"object"`(L42)/`properties.vehicle.type:"object"`(L58) | 对应 | VEH-37 |
++| 15 | L213-220 六必需字段非空(`VEHICLE_REQUIRED_FIELDS` L17-24;`_nonempty` L93-100;`_field_value` L127-138 把 `market`→`catalog.market`、`catalog_version`→`catalog.version`)→ `required_field_missing:{field}` | `catalog.required` 2 键(L44-47)+ `vehicle.required` 13 键(L60-74),值均可空(`nonEmptyStringOrNull` 等) | **部分对应**,四个口径差异:(a) Schema 只要求键存在、值可 null;语义要求非空——`brand_id:null` 结构过、语义阻断;(b) Schema 要求 13 个 vehicle 键全部存在;语义只要求 6 字段非空,`model_id`/`production_date`/`transmission_code`/`chassis_code`/`variant_id`/`trim`/`options` 整键缺失时语义不阻断(结构拒,见表 C3);(c) 空白串:`" "` 通过 `minLength:1` 但被 `_nonempty` strip 判空阻断;(d) market/catalog_version 的语义取值点在 catalog 子对象(L134-137) | VEH-02/37 |
++| 17 | L222-226 `conflicts` 非 list → `conflicts_must_be_list`;非空 → `vehicle_field_conflicts_present` | `properties.conflicts.type:"array"` + `items.$ref #/$defs/fieldConflict`(L169-174;def L399-454) | **部分对应**:结构校验数组与条目形状,不裁决"冲突存在性";语义只裁决存在性,不解析条目内容(表 C10) | VEH-21/30 |
++| 18 | L228-231 → `field_evidence_must_be_list`(并置 `evidence=[]` 继续) | `properties.field_evidence.type:"array"`(L163-164) | 对应 | VEH-41 |
++| 19 | L234-237 非对象条目 → `field_evidence_entry_must_be_object`(逐条 `continue`) | `field_evidence.items.$ref #/$defs/fieldEvidence` + `fieldEvidence.type:"object"`(L164-167、L315-316) | 对应。差异:语义对坏条目跳过后续字段级检查继续;Ajv 逐条独立报错。诊断粒度不同,都拒 | VEH-38/41 |
++| 20 | L238-241 `field` 非 str 或空白 → `field_evidence_field_missing` | `fieldEvidence.properties.field.type:"string"`(L329-330) | 部分对应:Schema 无 `minLength`,但空白串不在 `enum`(L331-347)亦拒;语义把"缺失/非串/空白"合并为一个码 | — |
++| 21 | L242-243 `field` 不在 `VEHICLE_EVIDENCE_FIELDS`(L25-29)→ `field_evidence_field_unknown:{field}` | `fieldEvidence.properties.field.enum` 16 值(L331-347) | 对应;守卫 L871-879(`vehicle_schema_evidence_enum_mismatch`)锁定枚举与 frozenset 集合相等,冲突条目枚举同锁(L918-919) | VEH-22 |
++| 24 | L267-270 `status` 不在 `VEHICLE_EVIDENCE_STATUSES`(L32-34)→ `field_evidence_status_unknown:{field}` | `fieldEvidence.properties.status.$ref #/$defs/vehicleEvidenceStatus`(`enum` L306-314;引用 L371-373) | 对应;守卫 L889-890 锁定枚举相等 | VEH-29 |
++| 28 | L278-283 source 三键:`None`/空白串 → `field_evidence_source_missing:{field}:{required}`;非 str → `field_evidence_source_invalid:{field}:{required}` | `source_system`/`source_record_id`/`source_version`:`type:"string"` + `minLength:1` + `pattern:"\S"`(L374-388) | 对应(VEH-34)。口径差异:语义把 null/空白归 missing、非串归 invalid;结构把 null 归 type、空白归 minLength/pattern——同拒不同码 | VEH-34 |
++| 29 | L285-290 `observed_at` 解析失败(`_parse_datetime` L107-116,要求 ISO-8601 且含时区)→ `field_evidence_observed_at_invalid:{field}`;`observed_at > now` → `field_evidence_observed_at_in_future:{field}` | `fieldEvidence.properties.observed_at.type:"string"` + `format:"date-time"`(L389-392,不允许 null) | **部分对应**:格式层对应(无时区双层同拒,VEH-35);"晚于 as_of"是时间相对判断,Schema 无 now 概念,无从表达——语义专属 | VEH-35 |
++| 30 | L291-294 `valid_until` 解析失败 → `field_evidence_valid_until_invalid:{field}`;`valid_until <= now` → `field_evidence_expired:{field}` | `fieldEvidence.properties.valid_until.type:"string"` + `format:"date-time"`(L393-396) | **部分对应**:格式对应;"已过期"语义专属。等值边界:当前实现 `observed_at == as_of` 不算未来、`valid_until == as_of` 算过期(VEH-36;正式 SLA 仍 BLOCKED,见 §5.2) | VEH-05/16/20/36 |
++| 31 | L296 `blockers = sorted(set(blockers))` 稳定排序去重 | Ajv `allErrors:true` 输出路径+关键字,不保证错误数组顺序 | 排序契约不同 → 两层诊断不合并的理由之一,见 §4 | VEH-31/39 |
++| 32 | L297-303 返回五字段契约(`sample_only`/`candidate_identity_complete`/`blockers`/`production_use_allowed`/`production_blocker`) | Schema 无此输出概念 | → §3 声明 | VEH-17/42 |
++
++### 表 B:不对应——语义专属(结构合法,语义阻断)
++
++| # | 语义规则(代码行 / blocker 码) | Schema 侧为何无对应 | 样例 |
++|---|---|---|---|
++| 16 | L217-218 `engine_code`/`powertrain_code` 至少一项非空 → `required_field_missing:engine_code_or_powertrain_code` | 跨字段条件必需(两键 OR);`vehicle.required` 只表达无条件存在性,两键值均可 null | VEH-08 |
++| 22 | L246-255 必需证据覆盖:六必需字段 + 已填的 `engine_code`/`powertrain_code` 各需独立证据记录(L249-252)→ `field_evidence_missing:{field}` | Schema 只约束 `field_evidence` 数组形状,不表达"每字段必须有证据";来源不可用时语义不补造证据 | VEH-03/19/28 |
++| 23 | L260-264 每字段证据唯一(`len(records) != 1`)→ `field_evidence_duplicate:{field}` | 条目级 `uniqueItems` 只能表达整条记录去重,无法表达"按 `field` 键唯一";`fieldEvidence` 未设 `uniqueItems` | VEH-09/14 |
++| 25 | L271-272 `status == "conflict"` → `field_evidence_conflict:{field}` | `conflict` 是合法枚举值(L308-313);结构上证据状态为 conflict 完全合法 | VEH-30 |
++| 26 | L273-274 `status` 为 candidate/unknown → `field_evidence_not_verified:{field}` | 同上,candidate/unknown 是合法枚举值 | VEH-04/11 |
++| 27 | L275-276 `record["value"] != _field_value(context, field)` → `field_evidence_value_mismatch:{field}` | 证据 `value` 与 `vehicle`/`catalog` 字段值分属两个位置;Schema 不做跨记录一致性比较 | VEH-06/12/32 |
++
++### 表 C:不对应——Schema 专属(结构拒绝或结构约束,语义层无对应检查)
++
++| # | Schema 关键字(JSON 路径 / 行) | 语义侧行为(为何不覆盖) | 样例 |
++|---|---|---|---|
++| C1 | `properties.catalog.additionalProperties:false`(L43) | 语义只查顶层(L174-175)与 `vin_handling`(L184-185)未知键,不查 `catalog` 内部未知键——不对称点 | — |
++| C2 | `properties.vehicle.additionalProperties:false`(L59) | 同上,不查 `vehicle` 内部未知键 | VEH-42 |
++| C3 | `properties.vehicle.required` 13 键(L60-74) | 语义只要求 6 字段 + 动力总成 OR 非空(#15(b));`model_id` 等整键缺失语义不阻断 | VEH-18 |
++| C4 | `vehicle.model_year`:`anyOf[integer 1886–2200, ^\d{4}$, null]`(L85-100) | 语义仅 `_nonempty`(L93-100);如 `"85"` 或 `1800` 结构拒、语义可过 | — |
++| C5 | `vehicle.production_date`:`anyOf[string format:date, null]`(L101-111) | 不在六必需字段;形状无语义检查(仅当提供证据时做值一致比较 #27) | — |
++| C6 | `vehicle.options`:`type:"array"` + `uniqueItems:true` + items `minLength:1`(L133-140) | 语义无 options 形状检查(证据 value 仅相等比较) | VEH-38 |
++| C7 | `properties.notes`:`type:"array"` + `minItems:1` + items `minLength:1`(L175-182) | 语义仅查 `notes` 键存在(L171-173),不查类型与内容 | — |
++| C8 | `properties.context_id`:`$ref #/$defs/nonEmptyStringOrNull`(L38-40) | 语义仅查键存在(L171-173) | — |
++| C9 | `fieldEvidence.value`:`anyOf` 六类型(L349-369;`$defs.evidenceValue` L284-305 同构) | 语义仅做相等比较(L275-276),无类型白名单 | — |
++| C10 | `$defs.fieldConflict`:`type/additionalProperties/required/field.enum/source_values.minItems:2`(L399-454) | 语义不解析冲突条目内容(L222-226 仅存在性裁决) | VEH-21 |
++
++枚举一致性背书(表 A #21/#24 的锁定证据):`validate_draft_schema_markers`
++(L808 起)守卫 `vehicle_schema_evidence_enum_mismatch`(L878-879)、
++`vehicle_schema_evidence_status_enum_mismatch`(L889-890)及冲突条目枚举守卫
++`vehicle_schema_conflict_enum_mismatch`(L918-919)
++把 Schema 枚举与 Python 词表锁定为同集;词表漂移即守卫失败(VEH-40)。
++
++---
++
++## §3 声明:语义通过 ≠ 结构通过(且与函数行为一致)
++
++**声明:语义通过不等于结构通过;结构通过也不等于语义通过。两层判据不同(#12/#13/#15/#29/#30
++的口径差异、表 B 与表 C 的互斥缺口),任一层通过都不能替代或豁免另一层。**
++
++该声明与 `assess_vehicle_context` 的返回契约(L297-303)逐字段一致:
++
++1. **`sample_only` 恒为 `True`**(L298):即使全部 blocker 为空,结果仍只对合成/人工样本负责。
++2. **`candidate_identity_complete = not blockers`**(L299):只反映**语义候选层** blocker 集为空;
++   它不读取、不缓存、不推断 Ajv 结构校验结果,也不含真实车辆核验与 rights/authority 族检查。
++   **`candidate_identity_complete=true` 不得解释为完整契约验证结果**(第十四批第 2 条原文要求)。
++3. **`production_use_allowed` 恒为 `False`**、**`production_blocker` 恒为 `"contract_not_approved"`**
++   (L301-302):与契约未批准状态硬绑定,不随 blocker 集变化——函数没有任何"生产放行"分支。
++
++双向反例(矩阵既有样例,引用不重跑):
++
++- **结构过、语义阻断**:VEH-19(必需证据缺失,#22)、VEH-20/36(过期/等值边界,#30)、
++  VEH-21/30(冲突存在性,#17/#25)、VEH-28(来源不可用不补造证据,#22)。
++- **语义过、结构拒**:VEH-42(`vehicle` 加嵌套未知键,Ajv 经 `additionalProperties` 拒,
++  Python 可返回 `candidate_identity_complete=true`;Node 断言 `contract-schema.test.mjs:223` 佐证;
++  对应表 C2)。
++- **双层同拒亦不授权**:VEH-22/23/24/25/26/27;即使 VEH-17 双层全过,
++  `production_use_allowed` 仍为 `False`(矩阵"永久安全断言"节)。
++
++Node 套件定位声明(`contract-schema.test.mjs:128`)与本文一致:vehicle schema 是结构层,
++语义证据缺口由 Python 候选检查器承担——两层是分工,不是冗余。
++
++---
++
++## §4 两层诊断不合并为正式错误契约的调用边界
++
++1. **各自独立调用,互不替代**。结构层由 client-web 契约测试调用 Ajv
++   (`contract-schema.test.mjs:20`,`allErrors:true`);语义层由
++   `scripts/tests/test_contract_draft_validation.py` 与脚本入口 `main`(L1411)离线调用。
++   惯例顺序是先结构(定形状)后语义(定证据),但该顺序是调用方约定,不是函数契约;
++   两层都通过仍不放开生产(§3 第 3 条)。
++2. **不合并的理由**:
++   - **输出形态不同**:语义层输出 `{rule}:{field}[:{sub}]` 形态的 blocker 字符串列表,
++     经 `sorted(set(...))` 稳定排序去重(L296,VEH-31);Ajv 输出实例路径+关键字+消息,
++     错误数组顺序不保证(VEH-39)。对齐两者需先定义错误码表、排序协议与字段命名映射——
++     均未定义、未批准(矩阵 L5:"正式 schema、枚举和错误契约仍待责任人审批")。
++   - **粒度不同**:语义层对非对象输入短路返回(L148-155)、对坏证据条目 `continue`(L236-240),
++     后续字段级检查被跳过;Ajv `allErrors` 全量报告。强行合并会失真。
++   - **blocker 码是候选诊断码,不是 API 错误契约**:可随草案版本增删,消费方不得依赖其稳定性。
++3. **运行时禁入**:语义层模块 docstring(L1-6)声明 deliberately not imported by the
++   API/runtime;Schema 侧 `x-contract-status:"DRAFT"`、`x-runtime-enabled:false`(L7-8)且
++   description 自声明不得用作生产授权。当前两层均无生产调用点,不存在合并的运行时动力。
++4. **边界结论**:两层诊断按"结构归 Ajv、语义归候选检查器、结果各自呈报"的原则并存;
++   在错误契约获批之前,任何调用方不得把两层输出拼装为单一正式错误协议,也不得用其中一层
++   的通过结论覆盖另一层的拒绝结论(§3)。
++
++---
++
++## §5 剩余未覆盖面清单(只列,不实现)
++
++### §5.1 对应第 1 条("复核离线矩阵")的剩余面
++
++1. 本记录只逐条复核 vehicle 契约族(`assess_vehicle_context` ↔ vehicle Schema);
++   RIGHTS 族(`assess_source_rights_use`,L306 起)与 AUTH 族(`assess_source_authority`,
++   L506 起)与各自 Schema 的同等逐条复核不在本次范围。
++2. Ajv 跨引擎结构测试尚未覆盖 source-authority 契约(矩阵"来源权威 Schema 守卫"节既知留白);
++   AUTH-01..15 目前仅 Python 侧。
++3. 全部样例为合成夹具,无真实实车样本;合成通过不能证适用性(Schema description L5 亦自声明
++   not evidence that a real vehicle has been verified)。
++4. 原件索引年款(`source_year`)与车辆 `model_year` 的分离目前只有契约文字声明
++   (`vehicle-applicability-contract-draft.md` 第 3、40 行),无数据层核验样例。
++5. 本记录基准为单 commit(3682f2c);代码或 Schema 后续演进后,§2 的对应关系结论需随锚点复核更新,
++   不自动延续。
++
++### §5.2 对应第 2 条("候选检查器说明和调用边界")的剩余面
++
++1. 正式错误契约未定义未批准:blocker 码表、排序协议、与 Ajv 诊断的字段映射均待责任人审批;
++   本记录不定义任何错误码(§4)。
++2. `candidate_identity_complete` 只覆盖字段证据语义层,不含结构校验、真实车辆核验、
++   rights/authority 族;函数无任何"综合通过"输出(§3),不得当作完整契约验证结果消费。
++3. `as_of` 时钟源策略未定:VEH-36 等值边界(`observed_at == as_of` 不算未来、
++   `valid_until == as_of` 算过期)是当前实现行为,不是批准的 SLA。
++4. `source_version` 跨版本一致性政策留白(VEH-33:fixture-v1→v2 双层均不拒,不擅自推导)。
++5. 语义层无 `catalog`/`vehicle` 嵌套未知键检查(表 C1/C2);若 Schema 放宽
++   `additionalProperties` 需另立语义规则再评审。
++6. 语义层无 `model_year`/`production_date`/`options`/`notes`/`context_id` 形状检查(表 C4–C8)。
++7. 证据 `value` 无类型白名单语义(表 C9);冲突条目内容不解析(表 C10)。
++8. vin 两键全空白串:语义拒(#12)、结构放行(`nonEmptyStringOrNull` 无 `pattern:"\S"` 兜底,
++   对照 source 三键 L374-388);Schema 侧是否补 pattern 待责任人决定。
++9. 未来若需运行时语义检查,须先批准契约与错误码;当前零运行时调用点的边界(§4.3)不因本记录改变。
++
++---
++
++## §6 机器辅助验收记录
++
++基准 commit `3682f2c`,执行于 2026-10-27(WSL 仓库根;`py` = `.venv/bin/python`):
++
++| 命令 | 结果 | 退出码 |
++|---|---|---|
++| `test -f docs/contracts/semantic-vs-structure-review-2026-batch14.md` | 文件存在 | 0 |
++| `py -m unittest discover -s scripts/tests -p 'test_contract_draft_validation.py'` | `Ran 94 tests ... OK`,零新增失败 | 0 |
++| `cd apps/client-web && node --test tests/contract-schema.test.mjs` | `# tests 14 / # pass 14 / # fail 0`,零新增失败 | 0 |
++| `py scripts/contract_draft_validation.py` | `PASS vehicle/rights/authority JSON Schemas remain DRAFT, runtime-disabled, and aligned with candidate rules` + `PASS runtime guard: these candidate rules do not enable production use` | 0 |
++
++注:矩阵 L4 记载的 Node 入口为 `npm test`,但 `apps/client-web/package.json` 无 test 脚本,
++实际入口为 `node --test tests/contract-schema.test.mjs`,与矩阵第十批扩展节的实际执行方式一致。
++本文档不被两套套件读取,上述结果与写入前基线一致(94 OK / 14 pass / PASS),满足
++"两套既有契约套件零新增失败"判据。
++
++---
++
++*本记录为 PT-23 评审产物,不构成契约修订;不修改任何代码、Schema、测试或登记表。*

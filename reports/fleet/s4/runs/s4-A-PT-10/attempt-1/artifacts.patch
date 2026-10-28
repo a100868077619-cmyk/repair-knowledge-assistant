@@ -1,0 +1,89 @@
+diff --git a/apps/wechat-mini-repair/lib/format.js b/apps/wechat-mini-repair/lib/format.js
+index cb5be31..c118e89 100644
+--- a/apps/wechat-mini-repair/lib/format.js
++++ b/apps/wechat-mini-repair/lib/format.js
+@@ -49,7 +49,6 @@ function compactEvidenceItem(item, apiBase) {
+     snippet: cleanText(item.text),
+     sourceFile: item.source_file || "",
+     documentTitle: item && item.document && item.document.title ? item.document.title : "",
+-    manualLink: item && item.document && item.document.manual_link ? item.document.manual_link : (item.source_uri || ""),
+     primaryImage,
+     pageImages,
+     extraImageCount: pageImages.length > 1 ? pageImages.length - 1 : 0,
+@@ -70,7 +69,7 @@ function compactQueryResult(data, apiBase) {
+       evidenceCount: typeof verification.evidence_count === "number" ? verification.evidence_count : evidence.length,
+       issues: Array.isArray(verification.issues) ? verification.issues : [],
+     },
+-    clarification: data.query_clarification || null,
++    clarification: data.clarification || null,
+     evidence: evidence.map((item) => compactEvidenceItem(item, apiBase)),
+   };
+ }
+diff --git a/services/api-query/src/api_query/app.py b/services/api-query/src/api_query/app.py
+index 4374f65..1086647 100755
+--- a/services/api-query/src/api_query/app.py
++++ b/services/api-query/src/api_query/app.py
+@@ -1437,42 +1437,45 @@ def _mini_query_response(payload: dict[str, Any]) -> dict[str, Any]:
+ 
+ def _mini_evidence_item(item: dict[str, Any]) -> dict[str, Any]:
+     document = item.get("document") or _document_summary_from_evidence(item) or {}
+-    page_images = []
+-    for image in item.get("page_images", []) or []:
+-        url = str(image.get("url") or "").strip()
+-        if not url:
+-            continue
+-        page_images.append(
+-            {
+-                "page": image.get("page"),
+-                "label": image.get("label") or (
+-                    f"第 {_safe_int(image.get('page'))} 页" if _safe_int(image.get("page")) else "原文页图"
+-                ),
+-                "url": url,
+-            }
+-        )
+     return {
+         "title": document.get("title") or item.get("source_file") or "维修资料页面",
+         "source_file": item.get("source_file"),
+-        "source_uri": item.get("source_uri"),
+         "page_start": item.get("page_start"),
+         "page_end": item.get("page_end"),
+         "text": item.get("text") or "",
+         "page_image_notice": item.get("page_image_notice") or "",
+-        "page_images": page_images,
++        "page_images": _mini_page_images(item.get("page_images", []) or []),
+         "document": {
+             "title": document.get("title"),
+-            "source_file": document.get("source_file"),
+             "brand": document.get("brand"),
+             "model": document.get("model"),
+             "year": document.get("year"),
+             "system": document.get("system"),
+             "doc_type": document.get("doc_type"),
+-            "manual_link": document.get("manual_link"),
+         },
+     }
+ 
+ 
++def _mini_page_images(images: list[dict[str, Any]]) -> list[dict[str, Any]]:
++    # The mini program only consumes same-origin relative preview URLs;
++    # absolute or storage-scheme URLs must not leak into the mini response.
++    page_images = []
++    for image in images:
++        url = str(image.get("url") or "").strip()
++        if not url.startswith("/"):
++            continue
++        page_images.append(
++            {
++                "page": image.get("page"),
++                "label": image.get("label") or (
++                    f"第 {_safe_int(image.get('page'))} 页" if _safe_int(image.get("page")) else "原文页图"
++                ),
++                "url": url,
++            }
++        )
++    return page_images
++
++
+ TECHNICAL_CARD_SCHEMA_VERSION = "technical-card.knowledge.v1"
+ TECHNICAL_CARD_SECTION_STATUSES = ("ready", "conditional", "missing", "restricted", "error")
+ 

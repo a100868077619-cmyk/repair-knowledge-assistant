@@ -1,0 +1,446 @@
+{
+  "run_id": "s4-A-PT-12",
+  "task": "PT-12",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:05:09.635603Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:05:11.834625Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12156,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_parse_task_status.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/parse-task-status.test.mjs"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/fc-oss-ingest/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "- tests"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:05:26.294908Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12124,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_parse_task_status.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/parse-task-status.test.mjs"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/fc-oss-ingest/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "- tests"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 3,
+      "started_at": "2026-10-27T07:05:40.494184Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11327,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_parse_task_status.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/parse-task-status.test.mjs"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/fc-oss-ingest/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "- tests"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T07:05:09.700351Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/fc-oss-ingest/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      },
+      "1": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "fail_count": 1
+      },
+      "2": {
+        "argv": [
+          "node",
+          "--test",
+          "tests/"
+        ],
+        "exit": 1,
+        "failed": [
+          "- tests"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T07:05:53.919379Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 35607,
+    "attempts": 3
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 35607
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:05:11Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:05:23Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12156
+      }
+    },
+    {
+      "at": "2026-10-27T07:05:26Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:05:38Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12124
+      }
+    },
+    {
+      "at": "2026-10-27T07:05:40Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 3
+      }
+    },
+    {
+      "at": "2026-10-27T07:05:51Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11327
+      }
+    }
+  ]
+}

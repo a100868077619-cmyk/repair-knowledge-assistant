@@ -1,0 +1,149 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T04:15:48.454393Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 337634,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 23,
+          "inputTokens": 881613,
+          "outputTokens": 17509,
+          "totalTokens": 899122,
+          "cacheReadTokens": 837120,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 62002,
+        "cost_yuan": "2.4801",
+        "tripped_after": false,
+        "result_head": "规划完成，计划已写入 `.s4/plan.md`。核心结论：\n\n**泄漏点(已核实代码)**\n- `_mini_evidence_item`(app.py:1438)顶层输出 `source_uri`(OSS 内部 URI),以及 `document.manual_link` —— 后者在注册表路径取 `manual_link or canonical_source_uri or source_uri`(app.py:1331),在回退路径直接等于 `source_uri`(app.py:1401),两条路都是 `oss://` 内部路径。\n- material-unit id / chunk_id / document_id / score 等**当前并未**出现在 mini 输出里，禁含清单属回归护栏。\n- `_mini_query_response` 顶层结构已合规，预计零改动；收紧全部落在 `_mini_evidence_item`(删 `source_uri` 键、document 子字典删 `manual_link`)。\n\n**改动面(3 个文件)**\n1. `app.py` —— 仅 `_mini_evidence_item` 一个函数；\n2. 新建 `test_mini_response_shape.py` —— 纯合成夹具单元测试(镜像 test_api_query.py 的 sys.path 约定，不依赖任何 data 文件)，9 个用例：顶层/verification/evidence/document/page_images 五层键集合精确相等 + 禁含清单逐项 assertNotIn + 整响应 JSON 值级扫描不含 `oss://`;先红点是用例 3/4/6(当前代码即漏 `source_uri`、`manual_link`);\n3. `app"
+      },
+      {
+        "stage": "implement",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 205674,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 21,
+          "inputTokens": 689003,
+          "outputTokens": 11863,
+          "totalTokens": 700866,
+          "cacheReadTokens": 652480,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 48386,
+        "cost_yuan": "1.9354",
+        "tripped_after": false,
+        "result_head": "任务完成，验收通过。按 plan §4 顺序先红后绿全程走完，改动严格限定在三个允许路径内。\n\n## 结果摘要\n\n**改动(净 -3 行，含新增测试)**\n- `services/api-query/src/api_query/app.py` — 仅 `_mini_evidence_item` 删两行：顶层 `source_uri`(OSS 内部 URI)和 document 子字典 `manual_link`(回退链最终也是 OSS 路径)。收紧后 evidence item 键集合精确为 `{title, source_file, page_start, page_end, text, page_image_notice, page_images, document}`,document 子字典为 `{title, source_file, brand, model, year, system, doc_type}`。`_mini_query_response` 顶层确认本就合规，零改动；完整 `/query` 响应不受影响。\n- `services/api-query/tests/test_mini_response_shape.py` — 新增 9 用例，合成夹具(每个易漏输入位都埋 `oss://` 与 material-unit/chunk/score 等内部字段)，已 `git add` 未 commit。\n- `apps/wechat-mini-repair/lib/format.js` — 删无渲染点的 `manualLink` 字段;`clarification` 取值键 `query_clarification` 修正为 mini 实际键名 `clarification`(原先是恒 null 的死分支)。\n\n**验收(逐条退出码见 `.s4/final"
+      },
+      {
+        "stage": "verify",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 193860,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 14,
+          "inputTokens": 412038,
+          "outputTokens": 11866,
+          "totalTokens": 423904,
+          "cacheReadTokens": 384896,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 39008,
+        "cost_yuan": "1.5603",
+        "tripped_after": false,
+        "result_head": "验证审查完成，结论已写入 `.s4/review.md`:**验收通过，无缺陷，无修复项**。本阶段未改动任何实现代码。\n\n**验收命令结果(独立复跑)：**\n\n| 命令 | 退出码 | 结论 |\n|---|---|---|\n| 新测试 `test_mini_response_shape.py` | 0 | 9/9 全绿 |\n| api-query 全套件(9 个测试文件) | 1 | 62 例，唯一 error 为既有基线问题 |\n| `node --check format.js` | 0 | 语法通过 |\n| 展示层残留字段扫描(含全文件类型) | 1(零匹配) | 无 `manual_link`/`source_uri` 等残留 |\n\n**逐条核对要点：**\n\n- **去内部化成立**:`_mini_evidence_item` 收紧为 8 键白名单 + document 7 键白名单(diff 仅删 `source_uri`、`manual_link` 两行);无 document 回退路径经 `_document_summary_from_evidence` 时也因白名单逐键构造而不泄漏;完整 `/query` 契约未动。\n- **保留项成立**:页码、手册标题、原文、`page_images`(相对预览地址 `/page-images/...`,非 OSS 路径)均保留并有逐值断言。\n- **零新增失败成立**：全套件唯一 error 是 `test_api_query.py:64` 模块导入期读取本工作树缺失的 git-ignore fixture(`data/local-pipeline-demo/doc_b48_oil_service.chunks.jsonl`),发生在任何 app.py 逻辑执行之前，与删 2 个 dict 键的 diff 因果无关；"
+      },
+      {
+        "stage": "fix",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 101392,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 8,
+          "inputTokens": 187705,
+          "outputTokens": 4249,
+          "totalTokens": 191954,
+          "cacheReadTokens": 172032,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 19922,
+        "cost_yuan": "0.7969",
+        "tripped_after": false,
+        "result_head": "收尾完成。结论如下：\n\n**复核结论为全部通过、无修复项，本阶段未做任何代码改动**(符合收尾规则：只在 review 列出问题时才改代码)。\n\n我独立重跑了全部验收命令，结果与 review 记录一致：\n\n| 验收项 | 结果 |\n|---|---|\n| 新测试 `test_mini_response_shape.py` | `Ran 9 tests / OK`,exit 0 ✅ |\n| api-query 全套件(62 例) | 唯一 error 为任务前即存在的 `test_api_query` 模块导入期 fixture 缺失(`data/local-pipeline-demo/*.jsonl` 不在本工作树)，与基线逐 error 一致，**零新增失败** ✅ |\n| `node --check format.js` | 语法通过，exit 0 ✅ |\n| 展示层残留 grep(全文件类型) | 零匹配 ✅ |\n| 边界核对 | `git status` 仅三个允许路径(app.py、format.js、已 add 的新测试)，HEAD 仍为 `3682f2c` 未 commit;app.py diff 逐行核对全部位于 `_mini_evidence_item`(删 `source_uri`、`manual_link` 两键)✅ |\n\n最终状态已写入 `.s4/final.md`(改动清单、测试说明、逐条验收命令与退出码、未尽事项)。任务完成。"
+      }
+    ],
+    "arm": "C"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "apps/wechat-mini-repair/lib/format.js",
+      "services/api-query/src/api_query/app.py",
+      "services/api-query/tests/test_mini_response_shape.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "services/api-query/tests/test_mini_response_shape.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

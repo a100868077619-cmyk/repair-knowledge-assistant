@@ -1,0 +1,98 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T03:46:49.850927Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 271638,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 13,
+          "inputTokens": 459429,
+          "outputTokens": 13490,
+          "totalTokens": 472919,
+          "cacheReadTokens": 423488,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 49431,
+        "cost_yuan": "1.8537",
+        "tripped_after": false,
+        "result_head": "规划阶段完成，`.s4/plan.md` 已写入(本阶段唯一产物，未触碰任何其他文件)。\n\n**核心结论**\n\n- **字段语义已固化**(任务最大的歧义点，规划期内用代码证据裁决并写入 plan,防执行阶段重新解释)：\n  - 「单位」= `repair_refs[].material_unit_type`(`packages/catalog/catalog/material_mapping.py:22` 将其列为 repair_ref 必填字段)\n  - 「摘要」= `section_title`(`services/api-query/src/api_query/app.py:2173-2182` 的 `_material_unit_summary` 即以它作为 material-unit 的摘要出口)\n- **输入形态**：两个路径参数，各为「顶层 JSON 数组、元素为 material mapping 记录」，与 `build_material_mappings` 输出及 `config/catalog/material_mapping.schema.json` 同构；夹具用 `.json` 数组(生产侧虽是 JSONL,但冻结的夹具 glob 是 `material_sync_*.json`)。\n- **退出码**：0 一致 / 1 检出漂移或记录级结构问题 / 2 输入错误(坏 JSON、非数组)。\n\n**新建 4 个文件**(全部属允许路径，无任何修改项)：\n\n1. `scripts/check_material_mapping_sync.py` — stdlib-only,`load_mapping_records` / 纯函数 `collect_findings` / `main(argv)` 三段式；不 import packages/,保证既有 b"
+      },
+      {
+        "stage": "implement",
+        "budget_error": "Budget factor tokens is exhausted for task PT-15",
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 22,
+          "inputTokens": 785390,
+          "outputTokens": 18795,
+          "totalTokens": 804185,
+          "cacheReadTokens": 751040,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 53145,
+        "cost_yuan_attempted": "1.9929",
+        "wall_ms": 436261,
+        "result_head": "PT-15 实现完成，全部验收通过。\n\n**改动(全部新增，已 git add 仅暂存、未 commit):**\n- `scripts/check_material_mapping_sync.py` — 一致性检查脚本(stdlib-only)。`load_mapping_records` 处理输入错误(不可读/坏 JSON/顶层非数组 → exit 2);`collect_findings` 校验三类冻结内容：id 集合双向一致(含同文件重复 id)、`repair_refs[*].material_unit_type` 多重集未漂移(顺序无关)、`section_title` 精确比较(一侧缺一侧有为漂移，两侧均缺为相等)；JSON 报告打 stdout,退出码 0=一致 / 1=检出 / 2=输入错误。\n- `scripts/tests/test_check_material_map"
+      }
+    ],
+    "arm": "C",
+    "stopped": "budget_exhausted"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "scripts/check_material_mapping_sync.py",
+      "scripts/tests/fixtures/material_sync_source.json",
+      "scripts/tests/fixtures/material_sync_synced_clean.json",
+      "scripts/tests/fixtures/material_sync_synced_drift.json",
+      "scripts/tests/test_check_material_mapping_sync.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_check_material_mapping_sync.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "packages/catalog/tests/test_material_mapping_builder.py"
+        ],
+        "exit": 0,
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

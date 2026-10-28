@@ -1,0 +1,189 @@
+diff --git a/packages/observability/observability/retrieval_trace.py b/packages/observability/observability/retrieval_trace.py
+index 5b8ab72..f53a129 100644
+--- a/packages/observability/observability/retrieval_trace.py
++++ b/packages/observability/observability/retrieval_trace.py
+@@ -36,7 +36,7 @@ def build_query_trace(
+             "retrieved_count": len(evidence),
+             "candidate_counts": _candidate_counts(candidate_counts),
+             "core_entities": _core_entity_summaries(core_entities),
+-            "core_entity_gate": _core_entity_gate_summary(core_entity_gate),
++            "core_entity_gate": _core_entity_gate_summary(core_entity_gate, core_entities),
+             "top_chunks": [_chunk_summary(chunk) for chunk in evidence],
+         },
+         "verification": verification,
+@@ -104,11 +104,34 @@ def _core_entity_summaries(core_entities: list[dict[str, Any]] | None) -> list[d
+     return summaries
+ 
+ 
+-def _core_entity_gate_summary(core_entity_gate: dict[str, Any] | None) -> dict[str, Any]:
++def _core_entity_gate_summary(
++    core_entity_gate: dict[str, Any] | None,
++    core_entities: list[dict[str, Any]] | None = None,
++) -> dict[str, Any]:
+     gate = core_entity_gate or {}
++    matched_query_entities = int(gate.get("matched_query_entities", 0))
++    pre_filter_candidate_count = int(gate.get("pre_filter_candidate_count", 0))
++    post_filter_candidate_count = int(gate.get("post_filter_candidate_count", 0))
++    # Gate decision fields for post-hoc failure attribution: when the gate is
++    # armed (query matched core entities), gate_hits is the candidate count the
++    # gate let through; when unarmed, the filter never applies, so every
++    # pre-filter candidate passes.
++    gate_armed = matched_query_entities > 0
+     return {
+-        "matched_query_entities": int(gate.get("matched_query_entities", 0)),
+-        "pre_filter_candidate_count": int(gate.get("pre_filter_candidate_count", 0)),
+-        "post_filter_candidate_count": int(gate.get("post_filter_candidate_count", 0)),
++        "matched_query_entities": matched_query_entities,
++        "pre_filter_candidate_count": pre_filter_candidate_count,
++        "post_filter_candidate_count": post_filter_candidate_count,
+         "blocked_all_candidates": bool(gate.get("blocked_all_candidates", False)),
++        "gate_hits": post_filter_candidate_count if gate_armed else pre_filter_candidate_count,
++        "gate_blocked": bool(gate.get("blocked_all_candidates", False)),
++        "gate_entity_families": _gate_entity_families(core_entities),
++    }
++
++
++def _gate_entity_families(core_entities: list[dict[str, Any]] | None) -> list[str]:
++    families = {
++        str(entity.get("entity_type"))
++        for entity in core_entities or []
++        if isinstance(entity, dict) and entity.get("entity_type")
+     }
++    return sorted(families)
+diff --git a/packages/observability/tests/test_retrieval_trace.py b/packages/observability/tests/test_retrieval_trace.py
+index 240f7cc..f2ae586 100644
+--- a/packages/observability/tests/test_retrieval_trace.py
++++ b/packages/observability/tests/test_retrieval_trace.py
+@@ -5,6 +5,7 @@ import sys
+ import tempfile
+ import unittest
+ from pathlib import Path
++from typing import Any
+ 
+ ROOT = Path(__file__).resolve().parents[3]
+ sys.path.insert(0, str(ROOT / "packages" / "observability"))
+@@ -84,6 +85,124 @@ class RetrievalTraceTest(unittest.TestCase):
+         self.assertEqual(payload["material_units"][0]["material_unit_id"], "material_1")
+         self.assertEqual(payload["verification"]["status"], "verified")
+ 
++    def _build_gate_trace(
++        self,
++        *,
++        core_entities: list[dict[str, Any]] | None,
++        core_entity_gate: dict[str, Any] | None,
++    ) -> dict[str, Any]:
++        return build_query_trace(
++            question="比亚迪 起动型铁电池 端子图",
++            filters={"brand": "比亚迪"},
++            top_k=3,
++            evidence=[],
++            verification={"status": "insufficient_evidence", "confidence": 0.0},
++            duration_ms=2.5,
++            core_entities=core_entities,
++            core_entity_gate=core_entity_gate,
++        )
++
++    def test_core_entity_gate_decision_fields_blocked(self) -> None:
++        trace = self._build_gate_trace(
++            core_entities=[
++                {
++                    "entity_id": "component.low_voltage_starter_lfp_battery",
++                    "entity_type": "component",
++                    "canonical_name": "起动型铁电池",
++                    "matched_terms": ["起动型铁电池"],
++                    "system_id": "low_voltage",
++                },
++                {
++                    "entity_id": "communication_bus.can_bus",
++                    "entity_type": "communication_bus",
++                    "canonical_name": "CAN通信",
++                    "matched_terms": ["CAN通信"],
++                    "system_id": "powertrain",
++                },
++                {
++                    "entity_id": "component.high_voltage_interlock",
++                    "entity_type": "component",
++                    "canonical_name": "高压互锁",
++                    "matched_terms": ["高压互锁"],
++                    "system_id": "high_voltage",
++                },
++            ],
++            core_entity_gate={
++                "matched_query_entities": 3,
++                "pre_filter_candidate_count": 4,
++                "post_filter_candidate_count": 0,
++                "blocked_all_candidates": True,
++            },
++        )
++
++        gate = trace["retrieval"]["core_entity_gate"]
++        self.assertIsInstance(gate["gate_hits"], int)
++        self.assertNotIsInstance(gate["gate_hits"], bool)
++        self.assertIsInstance(gate["gate_blocked"], bool)
++        self.assertIsInstance(gate["gate_entity_families"], list)
++        self.assertTrue(
++            all(isinstance(family, str) for family in gate["gate_entity_families"])
++        )
++        self.assertEqual(gate["gate_hits"], 0)
++        self.assertIs(gate["gate_blocked"], True)
++        self.assertEqual(gate["gate_entity_families"], ["communication_bus", "component"])
++        for legacy_key in (
++            "matched_query_entities",
++            "pre_filter_candidate_count",
++            "post_filter_candidate_count",
++            "blocked_all_candidates",
++        ):
++            self.assertIn(legacy_key, gate)
++
++    def test_core_entity_gate_decision_fields_partial_hits(self) -> None:
++        trace = self._build_gate_trace(
++            core_entities=[
++                {
++                    "entity_id": "reference.ecu_terminal_diagram",
++                    "entity_type": "reference",
++                    "canonical_name": "ECU端子图",
++                    "matched_terms": ["ECU端子图"],
++                    "system_id": "body_control",
++                }
++            ],
++            core_entity_gate={
++                "matched_query_entities": 1,
++                "pre_filter_candidate_count": 5,
++                "post_filter_candidate_count": 2,
++                "blocked_all_candidates": False,
++            },
++        )
++
++        gate = trace["retrieval"]["core_entity_gate"]
++        self.assertEqual(gate["gate_hits"], 2)
++        self.assertIs(gate["gate_blocked"], False)
++        self.assertEqual(gate["gate_entity_families"], ["reference"])
++
++    def test_core_entity_gate_decision_fields_default_when_unarmed(self) -> None:
++        disabled_trace = self._build_gate_trace(core_entities=None, core_entity_gate=None)
++        disabled_gate = disabled_trace["retrieval"]["core_entity_gate"]
++        self.assertIsInstance(disabled_gate["gate_hits"], int)
++        self.assertNotIsInstance(disabled_gate["gate_hits"], bool)
++        self.assertIsInstance(disabled_gate["gate_blocked"], bool)
++        self.assertIsInstance(disabled_gate["gate_entity_families"], list)
++        self.assertEqual(disabled_gate["gate_hits"], 0)
++        self.assertIs(disabled_gate["gate_blocked"], False)
++        self.assertEqual(disabled_gate["gate_entity_families"], [])
++
++        unarmed_trace = self._build_gate_trace(
++            core_entities=None,
++            core_entity_gate={
++                "matched_query_entities": 0,
++                "pre_filter_candidate_count": 6,
++                "post_filter_candidate_count": 6,
++                "blocked_all_candidates": False,
++            },
++        )
++        unarmed_gate = unarmed_trace["retrieval"]["core_entity_gate"]
++        self.assertEqual(unarmed_gate["gate_hits"], 6)
++        self.assertIs(unarmed_gate["gate_blocked"], False)
++        self.assertEqual(unarmed_gate["gate_entity_families"], [])
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

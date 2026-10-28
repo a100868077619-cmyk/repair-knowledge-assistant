@@ -1,0 +1,437 @@
+{
+  "ordered_by": "random.Random(20261027).shuffle",
+  "runs": [
+    {
+      "run_id": "s4-B-PT-05",
+      "task": "PT-05",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-02",
+      "task": "PT-02",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-11",
+      "task": "PT-11",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-15",
+      "task": "PT-15",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-23",
+      "task": "PT-23",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-10",
+      "task": "PT-10",
+      "arm": "B",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-A-PT-16",
+      "task": "PT-16",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-14",
+      "task": "PT-14",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-11",
+      "task": "PT-11",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-10",
+      "task": "PT-10",
+      "arm": "C",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-B-PT-17",
+      "task": "PT-17",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-24",
+      "task": "PT-24",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-09",
+      "task": "PT-09",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-22",
+      "task": "PT-22",
+      "arm": "A",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-C-PT-01",
+      "task": "PT-01",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-16",
+      "task": "PT-16",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-21",
+      "task": "PT-21",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-11",
+      "task": "PT-11",
+      "arm": "A",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-B-PT-20",
+      "task": "PT-20",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-15",
+      "task": "PT-15",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-05",
+      "task": "PT-05",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-07",
+      "task": "PT-07",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-09",
+      "task": "PT-09",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-16",
+      "task": "PT-16",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-23",
+      "task": "PT-23",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-06",
+      "task": "PT-06",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-19",
+      "task": "PT-19",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-13",
+      "task": "PT-13",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-19",
+      "task": "PT-19",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-10",
+      "task": "PT-10",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-17",
+      "task": "PT-17",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-18",
+      "task": "PT-18",
+      "arm": "A",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-C-PT-04",
+      "task": "PT-04",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-08",
+      "task": "PT-08",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-01",
+      "task": "PT-01",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-08",
+      "task": "PT-08",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-18",
+      "task": "PT-18",
+      "arm": "B",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-A-PT-24",
+      "task": "PT-24",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-07",
+      "task": "PT-07",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-09",
+      "task": "PT-09",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-12",
+      "task": "PT-12",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-21",
+      "task": "PT-21",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-03",
+      "task": "PT-03",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-18",
+      "task": "PT-18",
+      "arm": "C",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-A-PT-12",
+      "task": "PT-12",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-20",
+      "task": "PT-20",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-22",
+      "task": "PT-22",
+      "arm": "C",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-A-PT-14",
+      "task": "PT-14",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-22",
+      "task": "PT-22",
+      "arm": "B",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-B-PT-24",
+      "task": "PT-24",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-14",
+      "task": "PT-14",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-02",
+      "task": "PT-02",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-15",
+      "task": "PT-15",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-04",
+      "task": "PT-04",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-23",
+      "task": "PT-23",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-06",
+      "task": "PT-06",
+      "arm": "A",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-A-PT-03",
+      "task": "PT-03",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-19",
+      "task": "PT-19",
+      "arm": "C",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-B-PT-12",
+      "task": "PT-12",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-13",
+      "task": "PT-13",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-03",
+      "task": "PT-03",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-08",
+      "task": "PT-08",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-02",
+      "task": "PT-02",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-04",
+      "task": "PT-04",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-06",
+      "task": "PT-06",
+      "arm": "B",
+      "status": "passed"
+    },
+    {
+      "run_id": "s4-A-PT-13",
+      "task": "PT-13",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-05",
+      "task": "PT-05",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-C-PT-21",
+      "task": "PT-21",
+      "arm": "C",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-B-PT-01",
+      "task": "PT-01",
+      "arm": "B",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-17",
+      "task": "PT-17",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-07",
+      "task": "PT-07",
+      "arm": "A",
+      "status": "failed"
+    },
+    {
+      "run_id": "s4-A-PT-20",
+      "task": "PT-20",
+      "arm": "A",
+      "status": "failed"
+    }
+  ]
+}

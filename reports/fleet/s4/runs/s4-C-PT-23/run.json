@@ -1,0 +1,194 @@
+{
+  "run_id": "s4-C-PT-23",
+  "task": "PT-23",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T05:58:52.821366Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T05:58:53.584791Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 375961,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 18,
+              "inputTokens": 973978,
+              "outputTokens": 18384,
+              "totalTokens": 992362,
+              "cacheReadTokens": 915904,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 76458,
+            "cost_yuan": "2.8672",
+            "tripped_after": false,
+            "result_head": "规划阶段完成，`.s4/plan.md` 已写入。核心结论如下：\n\n**任务理解**:PT-23 是纯只读分析 + 单文件产出的文档任务——新建 `docs/contracts/semantic-vs-structure-review-2026-batch14.md`(该 glob 是唯一允许改动路径，仓库中此前不存在任何同类文件)，逐条核对 `assess_vehicle_context`(`scripts/contract_draft_validation.py:141-303`)语义规则与 `vehicle-applicability.schema.draft.json` 关键字的对应关系。验收三条人工判据(逐条行引用+关键字、语义通过≠结构通过声明、未覆盖面清单覆盖第十四批第 1–2 条)已从 `docs/design/fleet-pilot-tasklist-draft-v0.1.md` PT-23 节原样冻结引用。\n\n**关键分析成果**(已沉淀进 plan):\n- 枚举出 `assess_vehicle_context` 全部 **32 项语义规则**，逐项预映射 Schema 关键字并标注对应/部分对应/不对应，含口径差异注记(如 VIN 成对守卫语义按 `None` 判、Schema 按 `required+minLength` 判；来源字段空白串语义归 missing、Schema 归 `pattern`)。\n- 识别出语义专属项(证据覆盖/唯一性/状态裁决/值一致/时间相对判断/跨字段 OR)与 Schema 专属项(嵌套未知键、`model_year` 形状、`options`/`notes` 形状等)，后者进表 C 与未覆盖清单。\n- 跨引擎证据引用定位:`offline-contract-test-matrix.md` VEH-17..42(尤其"
+          },
+          {
+            "stage": "implement",
+            "budget_error": "Budget factor tokens is exhausted for task PT-23",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 21,
+              "inputTokens": 1000054,
+              "outputTokens": 29661,
+              "totalTokens": 1029715,
+              "cacheReadTokens": 946496,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 83219,
+            "cost_yuan_attempted": "3.1207",
+            "wall_ms": 573517,
+            "result_head": "PT-23 完成。复核记录已产出、暂存，四项验收命令全部通过，零越界改动。\n\n**产物**:`docs/contracts/semantic-vs-structure-review-2026-batch14.md`(新建 214 行，已 `git add`、未 commit),内容按冻结规格覆盖四项要求：\n\n- **§2 逐条对应表**:`assess_vehicle_context` 全部 32 项语义规则编号 1–32 无遗漏(脚本自检无 MISSING),每条附代码行引用与 Schema JSON 路径/关键字：表 A 对应/部分对应 26 行(含口径差异注记，如 #13 语义按 None 判缺 vs Schema 按 required+minLength 判有、#15 Schema 允许 null 而语义要求非空)、表 B 语义专属 6 行(证据覆盖/每字段唯一/状态裁决/值一致/"
+          }
+        ],
+        "arm": "C",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "docs/contracts/semantic-vs-structure-review-2026-batch14.md"
+        ],
+        "untracked": [
+          "apps/client-web/tests/contract-schema.test.mjs"
+        ],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [],
+            "ok": true
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/contract-schema.test.mjs"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T05:58:52.884138Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_contract_draft_validation.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      },
+      "1": {
+        "argv": [
+          "node",
+          "--test",
+          "tests/contract-schema.test.mjs"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T06:14:43.652437Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 76458,
+    "cost_amount": "2.8672",
+    "currency": "CNY",
+    "wall_ms": 375961,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 159677,
+    "wall_ms": 949478
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T05:58:53Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T06:05:09Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 76458,
+        "cost_amount": "2.8672",
+        "wall_ms": 375961
+      }
+    },
+    {
+      "at": "2026-10-27T06:14:43Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T06:14:43Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

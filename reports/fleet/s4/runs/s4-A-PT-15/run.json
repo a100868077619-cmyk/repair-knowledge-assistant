@@ -1,0 +1,191 @@
+{
+  "run_id": "s4-A-PT-15",
+  "task": "PT-15",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:09:19.364839Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:09:19.421789Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 9753,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_material_mapping_sync.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/catalog/tests/test_material_mapping_builder.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:09:29.460743Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 10898,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_material_mapping_sync.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/catalog/tests/test_material_mapping_builder.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T03:46:49.675751Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "packages/catalog/tests/test_material_mapping_builder.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T07:09:40.573118Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 20651,
+    "attempts": 2
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 20651
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:09:19Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:09:29Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 9753
+      }
+    },
+    {
+      "at": "2026-10-27T07:09:29Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:09:40Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 10898
+      }
+    }
+  ]
+}

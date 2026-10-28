@@ -1,0 +1,222 @@
+{
+  "run_id": "s4-C-PT-06",
+  "task": "PT-06",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T06:01:24.033203Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T06:01:25.987598Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 1149831,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 60,
+              "inputTokens": 4907664,
+              "outputTokens": 54250,
+              "totalTokens": 4961914,
+              "cacheReadTokens": 4800192,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 161722,
+            "cost_yuan": "6.4689",
+            "tripped_after": false,
+            "result_head": "规划阶段完成，`.s4/plan.md` 已产出，工作树零污染(未改动任何被跟踪文件)。\n\n## 核心结论\n\n**任务理解**：五态即 `app.py:1477` 的 `(\"ready\",\"conditional\",\"missing\",\"restricted\",\"error\")`。材料单元类型不需要新检索——evidence items 上已挂 `material_unit` 摘要，类型码在其 `repair_refs[].material_unit_type`,中文名查维修树 `material_unit_types`(16 码)。状态迁移：有码→ready,无码→missing(不虚构)，检索未执行→conditional,检索失败→error,restricted 不适用。两条保护既有用例的不变量：新节**不参与 card_status 聚合**、schema_version 保持 v1。\n\n**关键去风险(规划阶段实测)**：客户端“渲染节点断言”无现成设施，我用 `@vue/compiler-sfc` 编译真实 SFC + `vue/server-renderer` SSR 渲染的 harness 在本工作树完整跑通(所有节点断言标记通过)，并踩平三个坑，均已写入计划：\n1. SFC 的 `from 'vue'` 必须重写到 `vue/index.mjs` 文件 URL,与 server-renderer 共享同一运行时实例(直连 esm-bundler 会双实例崩溃);\n2. 编译出的 `setup(__props, {expose})` 必须传第二参；\n3. `renderToString` 收 app 不收组件，且需 `compileScript({inlineTemplate:false})` + `compileTemplate` 分离编译后手动调 se"
+          },
+          {
+            "stage": "implement",
+            "budget_error": "Budget factor tokens is exhausted for task PT-06",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 55,
+              "inputTokens": 4198577,
+              "outputTokens": 30415,
+              "totalTokens": 4228992,
+              "cacheReadTokens": 4113152,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 115840,
+            "cost_yuan_attempted": "4.6336",
+            "wall_ms": 1668376,
+            "result_head": "PT-06 任务完成。技术卡新增可选「材料单元类型」卡节，双端实现、双端测试、全部验收已跑完并写入 `.s4/final.md` 与 `.s4/implement.md`。\n\n## 交付内容\n\n**服务端**(`services/api-query/src/api_query/app.py`):\n- 新增 `_material_unit_types_from_evidence()`:从 evidence items 的 `material_unit.repair_refs` 提取类型码，去重保序，每码统计含该码的 evidence 条数；\n- 新增 `_technical_card_material_unit_types_section()`:按五态语义判定——evidence 节 conditional/error 直接沿袭；有类型码 → `ready`,并从 `repair_syste"
+          }
+        ],
+        "arm": "C",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "apps/client-web/src/views/TechnicalCardView.vue",
+          "apps/client-web/tests/technical-card.test.mjs",
+          "services/api-query/src/api_query/app.py",
+          "services/api-query/tests/test_technical_card.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_technical_card.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/technical-card.test.mjs"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": " execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n# [Vue warn]: resolveComponent can only be used in render() or setup().\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n# [Vue warn]: resolveComponent can only be used in render() or setup().\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n# [Vue warn]: resolveComponent can only be used in render() or setup().\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: withDirectives can only be used inside render functions.\n# Subtest: technical card posts catalog ids and intent, never label-only scope\nok 1 - technical card posts catalog ids and intent, never label-only scope\n  ---\n  duration_ms: 2.840587\n  type: 'test'\n  ...\n# Subtest: technical card sanitizes non-string scope fields into honest empty values\nok 2 - technical card sanitizes non-string scope fields into honest empty values\n  ---\n  duration_ms: 0.266779\n  type: 'test'\n  ...\n# Subtest: technical card view renders the material-unit-type section when ready\nok 3 - technical card view renders the material-unit-type section when ready\n  ---\n  duration_ms: 135.845827\n  type: 'test'\n  ...\n# Subtest: technical card view renders material-unit-type section as missing without chips\nok 4 - technical card view renders material-unit-type section as missing without chips\n  ---\n  duration_ms: 2.739866\n  type: 'test'\n  ...\n# Subtest: technical card view omits material-unit-type section for legacy payloads\nok 5 - technical card view omits material-unit-type section for legacy payloads\n  ---\n  duration_ms: 2.930587\n  type: 'test'\n  ...\n1..5\n# tests 5\n# suites 0\n# pass 5\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 464.759133\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "- tests"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T06:01:24.095488Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "fail_count": 1
+      },
+      "1": {
+        "argv": [
+          "node",
+          "--test",
+          "tests/"
+        ],
+        "exit": 1,
+        "failed": [
+          "- tests"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T06:48:27.439669Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 161722,
+    "cost_amount": "6.4689",
+    "currency": "CNY",
+    "wall_ms": 1149831,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 277562,
+    "wall_ms": 2818207
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T06:01:25Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T06:20:35Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 161722,
+        "cost_amount": "6.4689",
+        "wall_ms": 1149831
+      }
+    },
+    {
+      "at": "2026-10-27T06:48:24Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T06:48:24Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

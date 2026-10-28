@@ -1,0 +1,70 @@
+{
+  "anon_id": "R024",
+  "task": "PT-16",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_secrets_static.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_secrets_static.py",
+          "scripts/tests/fixtures/secrets_scan_clean/blob.bin",
+          "scripts/tests/fixtures/secrets_scan_clean/config_sample.py",
+          "scripts/tests/fixtures/secrets_scan_clean/public.env",
+          "scripts/tests/fixtures/secrets_scan_clean/readme.md",
+          "scripts/tests/fixtures/secrets_scan_dirty/app_settings.py",
+          "scripts/tests/fixtures/secrets_scan_dirty/deploy.yml",
+          "scripts/tests/fixtures/secrets_scan_dirty/fake_key.pem",
+          "scripts/tests/fixtures/secrets_scan_dirty/service.env",
+          "scripts/tests/test_check_secrets_static.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

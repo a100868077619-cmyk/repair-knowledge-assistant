@@ -1,0 +1,343 @@
+{
+  "baselines": {
+    "PT-16": {
+      "measured_at": "2026-10-27T04:03:29.322849Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "scripts/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-02": {
+      "measured_at": "2026-10-27T03:37:49.426049Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "scripts/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-17": {
+      "measured_at": "2026-10-27T04:18:10.257872Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "services/api-query/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_api_query (unittest.loader._FailedTest.test_api_query)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-22": {
+      "measured_at": "2026-10-27T04:31:19.967387Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "scripts/tests/test_contract_draft_validation.py"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        },
+        "1": {
+          "argv": [
+            "node",
+            "--test",
+            "tests/contract-schema.test.mjs"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        }
+      }
+    },
+    "PT-01": {
+      "measured_at": "2026-10-27T05:21:54.799942Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "scripts/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-11": {
+      "measured_at": "2026-10-27T05:36:23.488277Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "infra/aliyun/tests/test_cloud_parse_worker.py"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        }
+      }
+    },
+    "PT-07": {
+      "measured_at": "2026-10-27T05:51:31.036139Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "services/api-query/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_api_query (unittest.loader._FailedTest.test_api_query)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-23": {
+      "measured_at": "2026-10-27T05:58:52.884138Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "scripts/tests/test_contract_draft_validation.py"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        },
+        "1": {
+          "argv": [
+            "node",
+            "--test",
+            "tests/contract-schema.test.mjs"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        }
+      }
+    },
+    "PT-19": {
+      "measured_at": "2026-10-27T06:14:43.795014Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "packages/observability/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        },
+        "1": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "packages/retriever/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+            "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+            "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+            "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+            "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+          ],
+          "fail_count": 5
+        }
+      }
+    },
+    "PT-13": {
+      "measured_at": "2026-10-27T06:20:39.204086Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "packages/catalog/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        }
+      }
+    },
+    "PT-18": {
+      "measured_at": "2026-10-27T06:51:19.366037Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "services/api-query/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_api_query (unittest.loader._FailedTest.test_api_query)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-03": {
+      "measured_at": "2026-10-27T07:04:05.865414Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "packages/retriever/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+            "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+            "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+            "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+            "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+          ],
+          "fail_count": 5
+        }
+      }
+    },
+    "PT-14": {
+      "measured_at": "2026-10-27T07:06:35.135682Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "scripts/tests",
+            "-p",
+            "test_*.py"
+          ],
+          "exit": 1,
+          "failed": [
+            "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+          ],
+          "fail_count": 1
+        }
+      }
+    },
+    "PT-24": {
+      "measured_at": "2026-10-27T07:06:59.606702Z",
+      "suites": {
+        "0": {
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "scripts/tests/test_contract_draft_validation.py"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        },
+        "1": {
+          "argv": [
+            "node",
+            "--test",
+            "tests/contract-schema.test.mjs"
+          ],
+          "exit": 0,
+          "failed": [],
+          "fail_count": 0
+        }
+      }
+    }
+  },
+  "global_cost": {
+    "cost": 91.0243
+  },
+  "experiment_started_at": "2026-10-27T02:44:14.437357Z"
+}

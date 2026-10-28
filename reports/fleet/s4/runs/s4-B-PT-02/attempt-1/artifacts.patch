@@ -1,0 +1,138 @@
+diff --git a/scripts/tests/fixtures/qin_retrieval_benchmark.jsonl b/scripts/tests/fixtures/qin_retrieval_benchmark.jsonl
+new file mode 100644
+index 0000000..8983f3c
+--- /dev/null
++++ b/scripts/tests/fixtures/qin_retrieval_benchmark.jsonl
+@@ -0,0 +1,4 @@
++{"case_id":"qin_2018_anti_theft_ecu_terminal","question":"2018年比亚迪秦防盗系统ECU端子图","expected_chunk_types":["system_diagram"],"expected_answer_contains":["ECU","端子"],"expected_metadata":{"brand":"比亚迪","model":"秦","system":"防盗系统"},"expected_source_uri_contains":"anti_theft","expected_page_start":11}
++{"case_id":"qin_trunk_lid_adjustment","question":"秦行李箱盖调整","expected_chunk_types":["procedure"],"expected_answer_contains":["行李箱盖","调整"],"expected_metadata":{"brand":"比亚迪","model":"秦","system":"门系统"},"expected_source_uri_contains":"door_system","expected_page_start":15}
++{"case_id":"qin_window_control_system","question":"比亚迪秦窗控系统","expected_chunk_types":["wiring"],"expected_answer_contains":["窗控系统"],"expected_metadata":{"brand":"比亚迪","model":"秦","system":"窗控系统"},"expected_source_uri_contains":"window_control","expected_page_start":7}
++{"case_id":"qin_window_symptom_table","question":"窗控系统故障症状表","expected_chunk_types":["wiring"],"expected_answer_contains":["故障症状表"],"expected_metadata":{"brand":"比亚迪","model":"秦","system":"窗控系统"},"expected_source_uri_contains":"window_control","expected_page_start":7}
+diff --git a/scripts/tests/fixtures/qin_synthetic_chunks.jsonl b/scripts/tests/fixtures/qin_synthetic_chunks.jsonl
+new file mode 100644
+index 0000000..151095d
+--- /dev/null
++++ b/scripts/tests/fixtures/qin_synthetic_chunks.jsonl
+@@ -0,0 +1,11 @@
++{"chunk_id":"qin_anti_theft_ecu_terminal","chunk_type":"system_diagram","section_title":"防盗系统 ECU 端子图","text":"比亚迪秦 防盗系统 ECU 端子图 端子号 线色 端子描述 G2R-28 W/R 防盗ECU电源正极 G2R-15 B 搭铁 G2S-06 G 防盗报警控制信号","source_file":"ha-16-防盗系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/anti_theft/repair_manual/ha-16-防盗系统20170224.pdf","page_start":11,"page_end":12,"brand":"比亚迪","year_start":2017,"year_end":2019,"model":"秦","system":"防盗系统","subsystem":"防盗ECU","doc_type":"repair_manual","metadata":{"detected_values":{"wiring_refs":["G2R-28","G2R-15","G2S-06"]},"content_unit":{"unit_type":"ecu_terminal_reference","complete_pages":[11,12]}}}
++{"chunk_id":"qin_anti_theft_system_overview","chunk_type":"system_diagram","text":"防盗系统 系统框图 智能钥匙 车身控制器 防盗控制器 CAN 通信","source_file":"ha-16-防盗系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/anti_theft/repair_manual/ha-16-防盗系统20170224.pdf","page_start":5,"page_end":5,"brand":"比亚迪","model":"秦","system":"防盗系统"}
++{"chunk_id":"qin_anti_theft_toc","chunk_type":"text","text":"秦乘用车维修手册 防盗系统 目录 / 系统概述 5 系统框图 6 ECU 端子图 11 端子图 11 故障症状表 13","source_file":"ha-16-防盗系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/anti_theft/repair_manual/ha-16-防盗系统20170224.pdf","page_start":2,"page_end":2,"brand":"比亚迪","model":"秦"}
++{"chunk_id":"qin_ac_ecu_terminal","chunk_type":"system_diagram","text":"空调系统 ECU 端子图 端子号 线色 端子描述 G3K-12 W/B 空调ECU电源正极 G3K-08 B 搭铁","source_file":"ha-17-空调系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/hvac/repair_manual/ha-17-空调系统20170224.pdf","page_start":21,"page_end":22,"brand":"比亚迪","model":"秦","system":"空调系统"}
++{"chunk_id":"qin_trunk_lid_adjustment","chunk_type":"procedure","section_title":"行李箱盖调整","text":"图 6-3 行李箱盖调整示意图 1、松开行李箱盖铰链固定螺栓; 2、调整行李箱盖与车身轮廓平齐; 3、调整行李箱盖锁扣位置; 4、可靠地拧紧每一个螺栓; 5、确认行李箱盖开启正常并可锁止。","source_file":"ha-16a门系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/door_system/repair_manual/ha-16a门系统20170224.pdf","page_start":15,"page_end":15,"brand":"比亚迪","model":"秦","system":"门系统","subsystem":"行李箱盖","metadata":{"content_unit":{"unit_type":"remove_install","complete_pages":[15]}}}
++{"chunk_id":"qin_trunk_lid_removal","chunk_type":"procedure","text":"行李箱盖拆卸 断开行李箱盖线束连接器 拆下行李箱盖铰链螺栓并取下行李箱盖 行李箱盖安装按拆卸相反顺序进行。","source_file":"ha-16a门系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/door_system/repair_manual/ha-16a门系统20170224.pdf","page_start":13,"page_end":13,"brand":"比亚迪","model":"秦","system":"门系统"}
++{"chunk_id":"qin_door_toc","chunk_type":"text","text":"秦乘用车维修手册 门系统 目录 门锁控制 5 后视镜 10 行李箱盖拆卸与安装 13 行李箱盖装配与调整 15","source_file":"ha-16a门系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/door_system/repair_manual/ha-16a门系统20170224.pdf","page_start":2,"page_end":2,"brand":"比亚迪","model":"秦"}
++{"chunk_id":"qin_window_diagnostic_entry","chunk_type":"wiring","section_title":"秦乘用车维修手册","text":"秦乘用车维修手册 7 结束 故障症状表 故障描述 可能发生部位 整个窗控系统不工作 左前玻璃升降器开关组配电 玻璃升降器电机电源电路 左前车窗开关无法控制左前车窗升降 保险 左前车窗电机 左前车窗开关 线束","source_file":"ha16-窗控系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/window_control/repair_manual/ha16-窗控系统20170224.pdf","page_start":7,"page_end":8,"brand":"比亚迪","model":"秦","system":"窗控系统","metadata":{"content_unit":{"unit_type":"diagnostic_procedure","complete_pages":[7,8]}}}
++{"chunk_id":"qin_window_flow_fragment","chunk_type":"procedure","text":"正常 更换线束 异常 正常 跳转到对应玻璃升降器回路检查 B 检查窗控系统电源 A","source_file":"ha16-窗控系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/window_control/repair_manual/ha16-窗控系统20170224.pdf","page_start":26,"page_end":26,"system":"窗控系统"}
++{"chunk_id":"qin_window_header","chunk_type":"text","text":"秦乘用车维修手册 3 窗控系统","source_file":"ha16-窗控系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/window_control/repair_manual/ha16-窗控系统20170224.pdf","page_start":3,"page_end":3}
++{"chunk_id":"qin_window_frame_diagram","chunk_type":"system_diagram","text":"窗控系统 系统框图 玻璃升降器电机 车窗开关 车身控制器 LIN 通信","source_file":"ha16-窗控系统20170224.pdf","source_uri":"oss://repair-knowledge/raw/byd/qin/window_control/repair_manual/ha16-窗控系统20170224.pdf","page_start":5,"page_end":5,"system":"窗控系统"}
+diff --git a/scripts/tests/test_retrieval_benchmark.py b/scripts/tests/test_retrieval_benchmark.py
+index bc75817..3282d38 100644
+--- a/scripts/tests/test_retrieval_benchmark.py
++++ b/scripts/tests/test_retrieval_benchmark.py
+@@ -8,9 +8,18 @@ ROOT = Path(__file__).resolve().parents[2]
+ sys.path.insert(0, str(ROOT / "scripts"))
+ 
+ from run_retrieval_benchmark import run_benchmark
++from retriever import LocalRetriever
++
++QIN_CHUNKS = ROOT / "scripts" / "tests" / "fixtures" / "qin_synthetic_chunks.jsonl"
++QIN_CASES = ROOT / "scripts" / "tests" / "fixtures" / "qin_retrieval_benchmark.jsonl"
+ 
+ 
+ class RetrievalBenchmarkTest(unittest.TestCase):
++    @unittest.skipUnless(
++        (ROOT / "data" / "local-pipeline-demo" / "doc_b48_oil_service.chunks.jsonl").exists()
++        and (ROOT / "data" / "benchmark" / "retrieval_benchmark.jsonl").exists(),
++        "demo benchmark data not present in this worktree (data/ is gitignored)",
++    )
+     def test_local_benchmark_passes(self) -> None:
+         outcomes = run_benchmark(
+             chunks_path=ROOT / "data" / "local-pipeline-demo" / "doc_b48_oil_service.chunks.jsonl",
+@@ -21,5 +30,87 @@ class RetrievalBenchmarkTest(unittest.TestCase):
+         self.assertTrue(all(outcome.passed for outcome in outcomes), outcomes)
+ 
+ 
++class QinSyntheticRetrievalBenchmarkTest(unittest.TestCase):
++    """Qin synthetic-corpus benchmark: dedicated evidence must rank before generic weak-token hits."""
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        cls.retriever = LocalRetriever.from_jsonl(QIN_CHUNKS)
++        cls.outcomes = {
++            outcome.case_id: outcome for outcome in run_benchmark(QIN_CHUNKS, QIN_CASES)
++        }
++
++    def assert_ranking(self, question: str, evidence_id: str, weaker_ids: list[str]) -> None:
++        results = self.retriever.search(question, top_k=11)
++        ranking = [(result.chunk["chunk_id"], result.score) for result in results]
++        ids = [chunk_id for chunk_id, _ in ranking]
++        ranks = {chunk_id: rank for rank, chunk_id in enumerate(ids)}
++
++        self.assertTrue(ids, f"no results recalled for question: {question}")
++        self.assertEqual(
++            ids[0], evidence_id, f"expected evidence at rank 1, got {ranking}"
++        )
++        for weaker_id in weaker_ids:
++            self.assertIn(weaker_id, ids, f"distractor {weaker_id} not recalled: {ranking}")
++            self.assertGreater(
++                ranks[weaker_id],
++                ranks[evidence_id],
++                f"distractor {weaker_id} must rank after evidence {evidence_id}: {ranking}",
++            )
++
++    def test_anti_theft_ecu_terminal_evidence_before_generic_hits(self) -> None:
++        outcome = self.outcomes["qin_2018_anti_theft_ecu_terminal"]
++        self.assertTrue(outcome.passed, outcome)
++        self.assertEqual(outcome.top_chunk_id, "qin_anti_theft_ecu_terminal")
++        self.assert_ranking(
++            "2018年比亚迪秦防盗系统ECU端子图",
++            "qin_anti_theft_ecu_terminal",
++            [
++                "qin_anti_theft_toc",
++                "qin_ac_ecu_terminal",
++                "qin_anti_theft_system_overview",
++            ],
++        )
++
++    def test_trunk_lid_adjustment_evidence_before_generic_hits(self) -> None:
++        outcome = self.outcomes["qin_trunk_lid_adjustment"]
++        self.assertTrue(outcome.passed, outcome)
++        self.assertEqual(outcome.top_chunk_id, "qin_trunk_lid_adjustment")
++        self.assert_ranking(
++            "秦行李箱盖调整",
++            "qin_trunk_lid_adjustment",
++            ["qin_door_toc", "qin_trunk_lid_removal"],
++        )
++
++    def test_window_control_system_evidence_before_generic_hits(self) -> None:
++        outcome = self.outcomes["qin_window_control_system"]
++        self.assertTrue(outcome.passed, outcome)
++        self.assertEqual(outcome.top_chunk_id, "qin_window_diagnostic_entry")
++        self.assert_ranking(
++            "比亚迪秦窗控系统",
++            "qin_window_diagnostic_entry",
++            [
++                "qin_window_frame_diagram",
++                "qin_window_flow_fragment",
++                "qin_window_header",
++            ],
++        )
++
++    def test_window_symptom_table_evidence_before_generic_hits(self) -> None:
++        outcome = self.outcomes["qin_window_symptom_table"]
++        self.assertTrue(outcome.passed, outcome)
++        self.assertEqual(outcome.top_chunk_id, "qin_window_diagnostic_entry")
++        self.assert_ranking(
++            "窗控系统故障症状表",
++            "qin_window_diagnostic_entry",
++            [
++                "qin_anti_theft_toc",
++                "qin_window_frame_diagram",
++                "qin_window_flow_fragment",
++                "qin_window_header",
++            ],
++        )
++
++
+ if __name__ == "__main__":
+     unittest.main()

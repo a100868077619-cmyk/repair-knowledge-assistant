@@ -1,0 +1,115 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T07:18:43.888678Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 14667,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "A"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_validate_vehicle_catalog_seed.py"
+        ],
+        "exit": 1,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/validate_vehicle_catalog_seed.py",
+          "--seed",
+          "config/catalog/vehicle_catalog.cn.full.seed.json"
+        ],
+        "exit": 2,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/validate_vehicle_catalog_seed.py",
+          "--seed",
+          "scripts/tests/fixtures/catalog_seed_corrupt_enum.json"
+        ],
+        "exit": 2,
+        "expect": "nonzero",
+        "ok": true,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/validate_vehicle_catalog_seed.py",
+          "--seed",
+          "scripts/tests/fixtures/catalog_seed_corrupt_ref.json"
+        ],
+        "exit": 2,
+        "expect": "nonzero",
+        "ok": true,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/validate_vehicle_catalog_seed.py",
+          "--seed",
+          "scripts/tests/fixtures/catalog_seed_corrupt_dupid.json"
+        ],
+        "exit": 2,
+        "expect": "nonzero",
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/catalog/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 0,
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

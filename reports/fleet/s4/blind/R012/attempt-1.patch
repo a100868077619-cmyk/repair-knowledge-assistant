@@ -1,0 +1,649 @@
+diff --git a/docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json b/docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json
+new file mode 100644
+index 0000000..def8a35
+--- /dev/null
++++ b/docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json
+@@ -0,0 +1,109 @@
++{
++  "contract_id": "vehicle-applicability-context",
++  "contract_version": "draft-0.1",
++  "approval_status": "draft",
++  "runtime_enabled": false,
++  "context_id": "synthetic-time-boundary-naive-context-v1",
++  "catalog": {
++    "version": "synthetic-catalog-v1",
++    "market": "CN"
++  },
++  "vehicle": {
++    "brand_id": "synthetic-brand",
++    "series_id": "synthetic-series",
++    "model_id": null,
++    "model_year": "2025",
++    "production_date": null,
++    "energy_type": "BEV",
++    "engine_code": null,
++    "powertrain_code": "synthetic-powertrain",
++    "transmission_code": null,
++    "chassis_code": null,
++    "variant_id": null,
++    "trim": null,
++    "options": []
++  },
++  "vin_handling": {
++    "raw_vin_in_knowledge_service": false,
++    "decoder_system": null,
++    "decode_reference": null
++  },
++  "field_evidence": [
++    {
++      "field": "brand_id",
++      "value": "synthetic-brand",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-brand_id",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    },
++    {
++      "field": "series_id",
++      "value": "synthetic-series",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-series_id",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    },
++    {
++      "field": "model_year",
++      "value": "2025",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-model_year",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    },
++    {
++      "field": "energy_type",
++      "value": "BEV",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-energy_type",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    },
++    {
++      "field": "powertrain_code",
++      "value": "synthetic-powertrain",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-powertrain_code",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    },
++    {
++      "field": "market",
++      "value": "CN",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-market",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    },
++    {
++      "field": "catalog_version",
++      "value": "synthetic-catalog-v1",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-naive-record-catalog_version",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T00:00:00",
++      "valid_until": "2027-01-01T00:00:00"
++    }
++  ],
++  "conflicts": [],
++  "notes": [
++    "SYNTHETIC TEST FIXTURE ONLY. Not a real VIN, vehicle, catalog, source, or approval.",
++    "All evidence timestamps deliberately omit a timezone offset (naive date-time): the candidate checker must block every row with field_evidence_observed_at_invalid and field_evidence_valid_until_invalid (VEH-35 file-level artifact).",
++    "This fixture never authorizes production use; production stays blocked on contract_not_approved."
++  ]
++}
+diff --git a/docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json b/docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json
+new file mode 100644
+index 0000000..983b0e9
+--- /dev/null
++++ b/docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json
+@@ -0,0 +1,110 @@
++{
++  "contract_id": "vehicle-applicability-context",
++  "contract_version": "draft-0.1",
++  "approval_status": "draft",
++  "runtime_enabled": false,
++  "context_id": "synthetic-time-boundary-context-v1",
++  "catalog": {
++    "version": "synthetic-catalog-v1",
++    "market": "CN"
++  },
++  "vehicle": {
++    "brand_id": "synthetic-brand",
++    "series_id": "synthetic-series",
++    "model_id": null,
++    "model_year": "2025",
++    "production_date": null,
++    "energy_type": "BEV",
++    "engine_code": null,
++    "powertrain_code": "synthetic-powertrain",
++    "transmission_code": null,
++    "chassis_code": null,
++    "variant_id": null,
++    "trim": null,
++    "options": []
++  },
++  "vin_handling": {
++    "raw_vin_in_knowledge_service": false,
++    "decoder_system": null,
++    "decode_reference": null
++  },
++  "field_evidence": [
++    {
++      "field": "brand_id",
++      "value": "synthetic-brand",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-brand_id",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    },
++    {
++      "field": "series_id",
++      "value": "synthetic-series",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-series_id",
++      "source_version": "fixture-v2",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    },
++    {
++      "field": "model_year",
++      "value": "2025",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-model_year",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    },
++    {
++      "field": "energy_type",
++      "value": "BEV",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-energy_type",
++      "source_version": "fixture-v3",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    },
++    {
++      "field": "powertrain_code",
++      "value": "synthetic-powertrain",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-powertrain_code",
++      "source_version": "fixture-v2",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    },
++    {
++      "field": "market",
++      "value": "CN",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-market",
++      "source_version": "fixture-v1",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    },
++    {
++      "field": "catalog_version",
++      "value": "synthetic-catalog-v1",
++      "status": "verified",
++      "source_system": "synthetic-fixture-only",
++      "source_record_id": "synthetic-time-boundary-record-catalog_version",
++      "source_version": "fixture-v4",
++      "observed_at": "2026-01-01T08:00:00+08:00",
++      "valid_until": "2027-01-01T08:00:00+08:00"
++    }
++  ],
++  "conflicts": [],
++  "notes": [
++    "SYNTHETIC TEST FIXTURE ONLY. Not a real VIN, vehicle, catalog, source, or approval.",
++    "All evidence timestamps deliberately carry a non-UTC +08:00 offset: the candidate checker must normalize to UTC before comparing against as_of (VEH-35/VEH-36 green anchor).",
++    "source_version values are deliberately heterogeneous across records: no cross-record consistency policy is approved, and the checker must not compare them (VEH-33).",
++    "This fixture never authorizes production use; production stays blocked on contract_not_approved."
++  ]
++}
+diff --git a/scripts/tests/test_contract_draft_validation_time_boundary.py b/scripts/tests/test_contract_draft_validation_time_boundary.py
+new file mode 100644
+index 0000000..59800ab
+--- /dev/null
++++ b/scripts/tests/test_contract_draft_validation_time_boundary.py
+@@ -0,0 +1,412 @@
++"""Boundary regression suite for the offline vehicle-applicability candidate checker.
++
++Pins the four semantic boundaries registered in
++docs/contracts/offline-contract-test-matrix.md without setting new policy:
++
++- VEH-35/VEH-36 naive vs timezone-aware timestamps: naive is invalid; aware
++  values (including non-UTC offsets) are normalized to UTC before comparison;
++  observed_at == as_of is not future, valid_until == as_of is expired.
++- VEH-34 source_system/source_record_id/source_version type rejection:
++  number/bool/array/dict -> invalid, None/empty/whitespace -> missing
++  (bool False lands on invalid, not missing, because it is not None).
++- VEH-32 catalog_version drift matrix: the checker compares context versus
++  evidence, never a hardcoded catalog version.
++- VEH-33 cross-record source_version comparison stays BLOCKED as policy:
++  the checker must not compare source_version across records or against
++  catalog.version, and production use stays blocked regardless.
++
++Shared fixtures (both SYNTHETIC TEST FIXTURE ONLY):
++- docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json
++  (timezone-aware green anchor, heterogeneous source_version)
++- docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json
++  (file-level naive artifact that must fail closed on every row)
++"""
++from __future__ import annotations
++
++import json
++import re
++import sys
++import unittest
++from datetime import datetime, timezone
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT / "scripts"))
++
++from contract_draft_validation import assess_vehicle_context  # noqa: E402
++
++
++AS_OF = datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc)
++TIMEZONED_FIXTURE = "vehicle-applicability-time-boundary.synthetic.test.json"
++NAIVE_FIXTURE = "vehicle-applicability-time-boundary-naive.synthetic.test.json"
++EVIDENCE_FIELDS = (
++    "brand_id", "series_id", "model_year", "energy_type",
++    "powertrain_code", "market", "catalog_version",
++)
++SOURCE_METADATA_FIELDS = ("source_system", "source_record_id", "source_version")
++AWARE_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$")
++NAIVE_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
++
++
++def timezoned_context() -> dict:
++    return json.loads(
++        (ROOT / "docs/contracts" / TIMEZONED_FIXTURE).read_text(encoding="utf-8")
++    )
++
++
++def naive_context() -> dict:
++    return json.loads(
++        (ROOT / "docs/contracts" / NAIVE_FIXTURE).read_text(encoding="utf-8")
++    )
++
++
++def record_for(context: dict, field: str) -> dict:
++    return next(item for item in context["field_evidence"] if item["field"] == field)
++
++
++def assess(context: dict) -> dict:
++    return assess_vehicle_context(context, as_of=AS_OF)
++
++
++class TimeBoundaryFixtureHygieneTest(unittest.TestCase):
++    """The shared fixtures themselves must stay valid green/red anchors."""
++
++    def test_boundary_fixture_is_complete_candidate_but_never_production(self) -> None:
++        result = assess(timezoned_context())
++        self.assertTrue(result["candidate_identity_complete"])
++        self.assertEqual(result["blockers"], [])
++        self.assertTrue(result["sample_only"])
++        self.assertFalse(result["production_use_allowed"])
++        self.assertEqual(result["production_blocker"], "contract_not_approved")
++
++    def test_naive_fixture_is_blocked_on_every_evidence_row(self) -> None:
++        result = assess(naive_context())
++        for field in EVIDENCE_FIELDS:
++            with self.subTest(field=field):
++                self.assertIn(
++                    f"field_evidence_observed_at_invalid:{field}", result["blockers"]
++                )
++                self.assertIn(
++                    f"field_evidence_valid_until_invalid:{field}", result["blockers"]
++                )
++        self.assertFalse(result["candidate_identity_complete"])
++
++    def test_fixture_files_stay_synthetic_draft_and_timezone_declared(self) -> None:
++        matched = {
++            path.name
++            for path in (ROOT / "docs/contracts").glob("*time-boundary*.synthetic*.json")
++        }
++        self.assertEqual(
++            matched, {TIMEZONED_FIXTURE, NAIVE_FIXTURE},
++            "the allowed fixture glob must match exactly the two boundary fixtures",
++        )
++        for name, timestamp_pattern in (
++            (TIMEZONED_FIXTURE, AWARE_TIMESTAMP),
++            (NAIVE_FIXTURE, NAIVE_TIMESTAMP),
++        ):
++            fixture = json.loads(
++                (ROOT / "docs/contracts" / name).read_text(encoding="utf-8")
++            )
++            with self.subTest(fixture=name):
++                self.assertEqual(fixture["approval_status"], "draft")
++                self.assertFalse(fixture["runtime_enabled"])
++                self.assertTrue(
++                    any("SYNTHETIC TEST FIXTURE ONLY" in note for note in fixture["notes"])
++                )
++                for item in fixture["field_evidence"]:
++                    self.assertIsNotNone(
++                        timestamp_pattern.match(item["observed_at"]),
++                        f"{name} observed_at must match the declared timestamp shape",
++                    )
++                    self.assertIsNotNone(
++                        timestamp_pattern.match(item["valid_until"]),
++                        f"{name} valid_until must match the declared timestamp shape",
++                    )
++
++
++class TimezoneAwareTimestampBoundaryTest(unittest.TestCase):
++    """VEH-35/VEH-36: naive rejected; aware values compared on the UTC instant."""
++
++    def test_naive_timestamps_are_invalid_for_every_field(self) -> None:
++        for field in EVIDENCE_FIELDS:
++            with self.subTest(field=field):
++                context = timezoned_context()
++                record_for(context, field)["observed_at"] = "2026-01-01T00:00:00"
++                record_for(context, field)["valid_until"] = "2027-01-01T00:00:00"
++                blockers = assess(context)["blockers"]
++                self.assertIn(
++                    f"field_evidence_observed_at_invalid:{field}", blockers
++                )
++                self.assertIn(
++                    f"field_evidence_valid_until_invalid:{field}", blockers
++                )
++
++    def test_non_timestamp_shapes_fail_closed(self) -> None:
++        # The lowercase-"z" spelling pins the current candidate-rule strictness
++        # (it is rejected today and Ajv rejects it too); it is not new policy.
++        for value in (
++            1760000000, None, [ "2026" ], "", "not-a-date",
++            "2026-01-01", "2026-10-22t12:00:00z",
++        ):
++            with self.subTest(value=value):
++                context = timezoned_context()
++                record_for(context, "brand_id")["observed_at"] = value
++                blockers = assess(context)["blockers"]
++                self.assertIn("field_evidence_observed_at_invalid:brand_id", blockers)
++
++    def test_observed_at_equality_is_not_future_and_valid_until_equality_is_expired(
++        self,
++    ) -> None:
++        for as_of_spelling in (
++            "2026-10-22T12:00:00Z",
++            "2026-10-22T12:00:00+00:00",
++            "2026-10-22T20:00:00+08:00",
++        ):
++            with self.subTest(as_of=as_of_spelling):
++                observed_context = timezoned_context()
++                for item in observed_context["field_evidence"]:
++                    item["observed_at"] = as_of_spelling
++                blockers = assess(observed_context)["blockers"]
++                self.assertFalse(
++                    any("field_evidence_observed_at_in_future" in b for b in blockers)
++                )
++
++                valid_context = timezoned_context()
++                for item in valid_context["field_evidence"]:
++                    item["valid_until"] = as_of_spelling
++                blockers = assess(valid_context)["blockers"]
++                for field in EVIDENCE_FIELDS:
++                    self.assertIn(f"field_evidence_expired:{field}", blockers)
++
++    def test_one_second_around_as_of_flips_boundary(self) -> None:
++        contexts = {
++            "observed+1s": ("2026-10-22T12:00:01Z", "field_evidence_observed_at_in_future:brand_id", True),
++            "observed-1s": ("2026-10-22T11:59:59Z", "field_evidence_observed_at_in_future:brand_id", False),
++            "valid-1s": ("2026-10-22T11:59:59Z", "field_evidence_expired:brand_id", True),
++            "valid+1s": ("2026-10-22T12:00:01Z", "field_evidence_expired:brand_id", False),
++        }
++        for label, (timestamp, blocker, expected) in contexts.items():
++            with self.subTest(case=label):
++                context = timezoned_context()
++                if label.startswith("observed"):
++                    record_for(context, "brand_id")["observed_at"] = timestamp
++                else:
++                    record_for(context, "brand_id")["valid_until"] = timestamp
++                blockers = assess(context)["blockers"]
++                if expected:
++                    self.assertIn(blocker, blockers)
++                else:
++                    self.assertNotIn(blocker, blockers)
++
++    def test_non_utc_offsets_compare_on_utc_instant(self) -> None:
++        contexts = {
++            "observed-equal": ("2026-10-22T20:00:00+08:00", "field_evidence_observed_at_in_future:brand_id", False),
++            "observed-after": ("2026-10-22T20:00:01+08:00", "field_evidence_observed_at_in_future:brand_id", True),
++            "observed-before": ("2026-10-22T19:59:59+08:00", "field_evidence_observed_at_in_future:brand_id", False),
++            "valid-before": ("2026-10-22T19:59:59+08:00", "field_evidence_expired:brand_id", True),
++            "valid-after": ("2026-10-22T20:00:01+08:00", "field_evidence_expired:brand_id", False),
++        }
++        for label, (timestamp, blocker, expected) in contexts.items():
++            with self.subTest(case=label):
++                context = timezoned_context()
++                if label.startswith("observed"):
++                    record_for(context, "brand_id")["observed_at"] = timestamp
++                else:
++                    record_for(context, "brand_id")["valid_until"] = timestamp
++                blockers = assess(context)["blockers"]
++                if expected:
++                    self.assertIn(blocker, blockers)
++                else:
++                    self.assertNotIn(blocker, blockers)
++
++
++class SourceMetadataTypeBoundaryTest(unittest.TestCase):
++    """VEH-34: non-text and empty-text source metadata fail closed."""
++
++    def test_number_boolean_and_array_types_are_rejected_for_all_source_fields(self) -> None:
++        for field_key in ("brand_id", "market", "catalog_version"):
++            for meta in SOURCE_METADATA_FIELDS:
++                for value in (123, 4.5, True, False, ["synthetic"], {"id": "synthetic"}):
++                    with self.subTest(field=field_key, meta=meta, value=value):
++                        context = timezoned_context()
++                        record_for(context, field_key)[meta] = value
++                        result = assess(context)
++                        self.assertIn(
++                            f"field_evidence_source_invalid:{field_key}:{meta}",
++                            result["blockers"],
++                        )
++                        self.assertFalse(result["candidate_identity_complete"])
++                        self.assertFalse(result["production_use_allowed"])
++
++    def test_null_empty_and_whitespace_strings_are_rejected_as_missing(self) -> None:
++        for field_key in ("brand_id", "market", "catalog_version"):
++            for meta in SOURCE_METADATA_FIELDS:
++                for value in (None, "", "  "):
++                    with self.subTest(field=field_key, meta=meta, value=value):
++                        context = timezoned_context()
++                        record_for(context, field_key)[meta] = value
++                        result = assess(context)
++                        self.assertIn(
++                            f"field_evidence_source_missing:{field_key}:{meta}",
++                            result["blockers"],
++                        )
++                        self.assertFalse(result["production_use_allowed"])
++
++
++class CatalogVersionDriftMatrixTest(unittest.TestCase):
++    """VEH-32: drift blocks only when context and evidence disagree."""
++
++    def test_catalog_version_drift_matrix(self) -> None:
++        def baseline(context: dict) -> None:
++            pass
++
++        def catalog_side(context: dict) -> None:
++            context["catalog"]["version"] = "synthetic-catalog-v2"
++
++        def evidence_side(context: dict) -> None:
++            record_for(context, "catalog_version")["value"] = "synthetic-catalog-v2"
++
++        def both_consistent(context: dict) -> None:
++            context["catalog"]["version"] = "synthetic-catalog-v2"
++            record_for(context, "catalog_version")["value"] = "synthetic-catalog-v2"
++
++        def catalog_empty(context: dict) -> None:
++            context["catalog"]["version"] = ""
++
++        def catalog_null(context: dict) -> None:
++            context["catalog"]["version"] = None
++
++        def evidence_dropped(context: dict) -> None:
++            context["field_evidence"].remove(record_for(context, "catalog_version"))
++
++        matrix = (
++            ("baseline", baseline, [], True),
++            (
++                "catalog-side",
++                catalog_side,
++                ["field_evidence_value_mismatch:catalog_version"],
++                False,
++            ),
++            (
++                "evidence-side",
++                evidence_side,
++                ["field_evidence_value_mismatch:catalog_version"],
++                False,
++            ),
++            # A consistent rewrite to a new value stays complete: the checker
++            # compares context versus evidence, not a hardcoded version.
++            ("both-consistent", both_consistent, [], True),
++            (
++                "catalog-empty",
++                catalog_empty,
++                [
++                    "required_field_missing:catalog_version",
++                    "field_evidence_value_mismatch:catalog_version",
++                ],
++                False,
++            ),
++            (
++                "catalog-null",
++                catalog_null,
++                [
++                    "required_field_missing:catalog_version",
++                    "field_evidence_value_mismatch:catalog_version",
++                ],
++                False,
++            ),
++            (
++                "evidence-dropped",
++                evidence_dropped,
++                ["field_evidence_missing:catalog_version"],
++                False,
++            ),
++        )
++        for label, mutate, expected_blockers, expected_complete in matrix:
++            with self.subTest(case=label):
++                context = timezoned_context()
++                mutate(context)
++                result = assess(context)
++                self.assertEqual(
++                    result["candidate_identity_complete"], expected_complete
++                )
++                for blocker in expected_blockers:
++                    self.assertIn(blocker, result["blockers"])
++                if expected_complete:
++                    self.assertEqual(result["blockers"], [])
++                self.assertFalse(result["production_use_allowed"])
++
++
++class SourceVersionPolicyBoundaryTest(unittest.TestCase):
++    """VEH-33: cross-record source_version comparison stays BLOCKED as policy.
++
++    No approved consistency policy exists, so the checker must not compare
++    source_version across records or against catalog.version. These tests pin
++    the absence of such comparison; they do not approve one.
++    """
++
++    def test_cross_record_source_version_heterogeneity_introduces_no_comparison_blocker(
++        self,
++    ) -> None:
++        # The time-boundary fixture is deliberately heterogeneous on
++        # source_version (fixture-v1/v2/v3/v4 across records) and still passes.
++        result = assess(timezoned_context())
++        self.assertEqual(result["blockers"], [])
++        self.assertFalse(
++            any("source_version" in blocker for blocker in result["blockers"])
++        )
++        self.assertFalse(result["production_use_allowed"])
++
++    def test_uniform_rewrite_of_source_version_adds_no_policy_blocker(self) -> None:
++        context = timezoned_context()
++        for item in context["field_evidence"]:
++            item["source_version"] = "fixture-v9"
++        result = assess(context)
++        self.assertTrue(result["candidate_identity_complete"])
++        self.assertEqual(result["blockers"], [])
++
++    def test_single_record_source_version_drift_stays_complete(self) -> None:
++        context = timezoned_context()
++        record_for(context, "brand_id")["source_version"] = "fixture-v2"
++        result = assess(context)
++        self.assertTrue(result["candidate_identity_complete"])
++        self.assertFalse(result["production_use_allowed"])
++
++    def test_source_version_relation_to_catalog_version_stays_unresolved(self) -> None:
++        # Policy is BLOCKED: whether source_version relates to catalog.version
++        # has no approved rule, so neither direction may change the outcome.
++        for value in ("synthetic-catalog-v1", "fixture-unrelated-v7"):
++            with self.subTest(source_version=value):
++                context = timezoned_context()
++                for item in context["field_evidence"]:
++                    item["source_version"] = value
++                result = assess(context)
++                self.assertTrue(result["candidate_identity_complete"])
++                self.assertFalse(result["production_use_allowed"])
++
++
++class CombinedBoundaryStabilityTest(unittest.TestCase):
++    """Simultaneous boundary errors keep the diagnostic contract stable."""
++
++    @staticmethod
++    def combined_failure_context() -> dict:
++        context = timezoned_context()
++        record_for(context, "brand_id")["observed_at"] = "2026-01-01T00:00:00"
++        record_for(context, "series_id")["source_system"] = 123
++        context["catalog"]["version"] = "synthetic-catalog-v2"
++        return context
++
++    def test_simultaneous_boundary_errors_keep_blockers_sorted_and_deduped(self) -> None:
++        blockers = assess(self.combined_failure_context())["blockers"]
++        self.assertEqual(blockers, sorted(set(blockers)))
++        self.assertIn("field_evidence_observed_at_invalid:brand_id", blockers)
++        self.assertIn("field_evidence_source_invalid:series_id:source_system", blockers)
++        self.assertIn("field_evidence_value_mismatch:catalog_version", blockers)
++
++    def test_boundary_assessment_is_deterministic(self) -> None:
++        first = assess(self.combined_failure_context())["blockers"]
++        second = assess(self.combined_failure_context())["blockers"]
++        self.assertEqual(first, second)
++
++
++if __name__ == "__main__":
++    unittest.main()

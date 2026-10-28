@@ -1,0 +1,462 @@
+diff --git a/apps/client-web/src/components/BrandLetterGroups.vue b/apps/client-web/src/components/BrandLetterGroups.vue
+new file mode 100644
+index 0000000..cbc15dd
+--- /dev/null
++++ b/apps/client-web/src/components/BrandLetterGroups.vue
+@@ -0,0 +1,72 @@
++<script setup>
++// 接收 groupBrandsByLetter 的输出，按字母分组渲染品牌卡；卡片 markup 与样式自 BrandsView 迁移。
++defineProps({
++  groups: { type: Array, default: () => [] },
++});
++
++function badgeText(brand) {
++  if (brand.initial) return brand.initial;
++  return (brand.name_cn || "?").slice(0, 1);
++}
++</script>
++
++<template>
++  <section v-for="group in groups" :key="group.letter" class="letter-group">
++    <h2 class="letter-title">{{ group.letter }}</h2>
++    <div class="brand-grid">
++      <router-link
++        v-for="brand in group.brands"
++        :key="brand.brand_id"
++        class="brand-card"
++        :to="`/library/${encodeURIComponent(brand.brand_id)}`"
++      >
++        <span class="initial">{{ badgeText(brand) }}</span>
++        <span class="meta">
++          <b>{{ brand.name_cn }}</b>
++          <small v-if="brand.name_en">{{ brand.name_en }}</small>
++          <small class="muted">{{ brand.series_count }} 车系</small>
++        </span>
++      </router-link>
++    </div>
++  </section>
++</template>
++
++<style scoped>
++.letter-group { margin-bottom: 18px; }
++.letter-title {
++  margin: 0 0 8px;
++  color: var(--muted);
++  font-size: 14px;
++  font-weight: 600;
++}
++.brand-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
++  gap: 10px;
++}
++.brand-card {
++  display: flex;
++  gap: 10px;
++  align-items: center;
++  border: 1px solid var(--line);
++  border-radius: var(--radius-btn);
++  padding: 10px;
++  background: #fff;
++  min-height: 62px;
++  color: var(--ink);
++}
++.brand-card:hover { border-color: var(--primary); background: var(--primary-soft); }
++.initial {
++  width: 38px;
++  height: 38px;
++  border-radius: var(--radius-btn);
++  background: var(--primary);
++  color: #fff;
++  display: grid;
++  place-items: center;
++  font-weight: 700;
++  flex: none;
++}
++.meta { display: flex; flex-direction: column; line-height: 1.35; }
++.meta small { color: var(--muted); font-size: 12px; }
++</style>
+diff --git a/apps/client-web/src/components/DrillPath.vue b/apps/client-web/src/components/DrillPath.vue
+new file mode 100644
+index 0000000..190d61d
+--- /dev/null
++++ b/apps/client-web/src/components/DrillPath.vue
+@@ -0,0 +1,11 @@
++<script setup>
++// 接收 buildDrillSteps 的输出，按 drill_config 顺序渲染下钻维度 chip；
++// .tag 为全局样式（src/styles/tokens.css）。空 steps 渲染为空，显隐由父级控制。
++defineProps({
++  steps: { type: Array, default: () => [] },
++});
++</script>
++
++<template>
++  <span v-for="step in steps" :key="step.dim" class="tag">{{ step.label }}</span>
++</template>
+diff --git a/apps/client-web/src/components/catalogDrill.js b/apps/client-web/src/components/catalogDrill.js
+new file mode 100644
+index 0000000..d9ca5d9
+--- /dev/null
++++ b/apps/client-web/src/components/catalogDrill.js
+@@ -0,0 +1,23 @@
++// 下钻维度展示的纯逻辑，供 SeriesView 与 node:test 共用。
++// buildDrillSteps 严格保持 drill_config 的实际顺序；未知维度透传原始码，不掩盖。
++
++export const DRILL_DIM_LABELS = {
++  model_year: "年款",
++  model: "车型",
++  cc: "排量",
++  engine_no: "发动机",
++  fuel_type: "燃油类型",
++  Chassis_code: "底盘码",
++  transmission_detail: "变速器",
++  driving_mode: "驱动方式",
++  body_type: "车身形式",
++  factory: "工厂",
++  notes: "备注",
++};
++
++export function buildDrillSteps(drillConfig) {
++  if (!Array.isArray(drillConfig)) return [];
++  return drillConfig
++    .filter((dim) => typeof dim === "string")
++    .map((dim) => ({ dim, label: DRILL_DIM_LABELS[dim] || dim }));
++}
+diff --git a/apps/client-web/src/components/catalogLetterIndex.js b/apps/client-web/src/components/catalogLetterIndex.js
+new file mode 100644
+index 0000000..f9ad3ea
+--- /dev/null
++++ b/apps/client-web/src/components/catalogLetterIndex.js
+@@ -0,0 +1,34 @@
++// 品牌字母索引分组的纯逻辑，供 BrandsView 与 node:test 共用。
++// initial 恒为字符串（服务端 str(brand.get("initial") or "")），但此处对脏数据完全容错。
++
++const HASH_KEY = "#";
++
++export function letterKey(brand) {
++  const raw = brand && typeof brand === "object" ? brand.initial : undefined;
++  const value = typeof raw === "string" ? raw.trim() : "";
++  if (value.length === 1) {
++    const upper = value.toUpperCase();
++    if (upper >= "A" && upper <= "Z") return upper;
++  }
++  return HASH_KEY;
++}
++
++export function groupBrandsByLetter(brands) {
++  if (!Array.isArray(brands)) return [];
++  const buckets = new Map();
++  for (const brand of brands) {
++    const key = letterKey(brand);
++    if (!buckets.has(key)) buckets.set(key, []);
++    buckets.get(key).push(brand);
++  }
++  const letters = [...buckets.keys()].filter((key) => key !== HASH_KEY).sort();
++  if (buckets.has(HASH_KEY)) letters.push(HASH_KEY);
++  return letters.map((letter) => ({ letter, brands: buckets.get(letter) }));
++}
++
++export function letterFilterKeys(groups) {
++  if (!Array.isArray(groups)) return [];
++  return groups
++    .map((group) => (group && typeof group === "object" ? group.letter : undefined))
++    .filter((key) => typeof key === "string");
++}
+diff --git a/apps/client-web/src/views/BrandsView.vue b/apps/client-web/src/views/BrandsView.vue
+index b7b8249..c27a1dc 100644
+--- a/apps/client-web/src/views/BrandsView.vue
++++ b/apps/client-web/src/views/BrandsView.vue
+@@ -1,6 +1,8 @@
+ <script setup>
+ import { computed, onMounted, ref } from "vue";
+ import { getCatalogTree } from "../api";
++import { groupBrandsByLetter, letterFilterKeys } from "../components/catalogLetterIndex.js";
++import BrandLetterGroups from "../components/BrandLetterGroups.vue";
+ 
+ const tree = ref(null);
+ const loading = ref(true);
+@@ -31,23 +33,18 @@ const ownershipTabs = computed(() => {
+     .filter((tab) => tab.count > 0);
+ });
+ 
+-const letters = computed(() => {
++const letterGroups = computed(() => {
+   if (!tree.value) return [];
+-  const set = new Set(
+-    tree.value.brands
+-      .filter((b) => b.ownership === activeOwnership.value && b.initial)
+-      .map((b) => b.initial),
++  return groupBrandsByLetter(
++    tree.value.brands.filter((b) => b.ownership === activeOwnership.value),
+   );
+-  return [...set].sort();
+ });
+ 
+-const visibleBrands = computed(() => {
+-  if (!tree.value) return [];
+-  return tree.value.brands.filter(
+-    (b) =>
+-      b.ownership === activeOwnership.value &&
+-      (!activeLetter.value || b.initial === activeLetter.value),
+-  );
++const letters = computed(() => letterFilterKeys(letterGroups.value));
++
++const visibleGroups = computed(() => {
++  if (!activeLetter.value) return letterGroups.value;
++  return letterGroups.value.filter((g) => g.letter === activeLetter.value);
+ });
+ </script>
+ 
+@@ -84,21 +81,7 @@ const visibleBrands = computed(() => {
+         </button>
+       </div>
+ 
+-      <div class="brand-grid">
+-        <router-link
+-          v-for="brand in visibleBrands"
+-          :key="brand.brand_id"
+-          class="brand-card"
+-          :to="`/library/${encodeURIComponent(brand.brand_id)}`"
+-        >
+-          <span class="initial">{{ brand.initial || brand.name_cn.slice(0, 1) }}</span>
+-          <span class="meta">
+-            <b>{{ brand.name_cn }}</b>
+-            <small v-if="brand.name_en">{{ brand.name_en }}</small>
+-            <small class="muted">{{ brand.series_count }} 车系</small>
+-          </span>
+-        </router-link>
+-      </div>
++      <BrandLetterGroups :groups="visibleGroups" />
+     </template>
+   </section>
+ </template>
+@@ -127,35 +110,5 @@ h1 { margin: 4px 0; color: var(--primary); font-size: 22px; }
+   border-radius: var(--radius-btn);
+ }
+ .letters button:hover, .letters button.on { background: var(--primary-soft); }
+-.brand-grid {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+-  gap: 10px;
+-}
+-.brand-card {
+-  display: flex;
+-  gap: 10px;
+-  align-items: center;
+-  border: 1px solid var(--line);
+-  border-radius: var(--radius-btn);
+-  padding: 10px;
+-  background: #fff;
+-  min-height: 62px;
+-  color: var(--ink);
+-}
+-.brand-card:hover { border-color: var(--primary); background: var(--primary-soft); }
+-.initial {
+-  width: 38px;
+-  height: 38px;
+-  border-radius: var(--radius-btn);
+-  background: var(--primary);
+-  color: #fff;
+-  display: grid;
+-  place-items: center;
+-  font-weight: 700;
+-  flex: none;
+-}
+-.meta { display: flex; flex-direction: column; line-height: 1.35; }
+-.meta small { color: var(--muted); font-size: 12px; }
+ .error { color: var(--danger); }
+ </style>
+diff --git a/apps/client-web/src/views/SeriesView.vue b/apps/client-web/src/views/SeriesView.vue
+index aea4a82..a75794b 100644
+--- a/apps/client-web/src/views/SeriesView.vue
++++ b/apps/client-web/src/views/SeriesView.vue
+@@ -1,27 +1,15 @@
+ <script setup>
+-import { onMounted, ref } from "vue";
++import { computed, onMounted, ref } from "vue";
+ import { useRoute } from "vue-router";
+ import { getBrandDetail } from "../api";
++import { buildDrillSteps } from "../components/catalogDrill.js";
++import DrillPath from "../components/DrillPath.vue";
+ 
+ const route = useRoute();
+ const detail = ref(null);
+ const loading = ref(true);
+ const error = ref("");
+ 
+-const DRILL_LABELS = {
+-  model_year: "年款",
+-  model: "车型",
+-  cc: "排量",
+-  engine_no: "发动机",
+-  fuel_type: "燃油类型",
+-  Chassis_code: "底盘码",
+-  transmission_detail: "变速器",
+-  driving_mode: "驱动方式",
+-  body_type: "车身形式",
+-  factory: "工厂",
+-  notes: "备注",
+-};
+-
+ onMounted(async () => {
+   try {
+     detail.value = await getBrandDetail(route.params.brandId);
+@@ -32,6 +20,16 @@ onMounted(async () => {
+   }
+ });
+ 
++const drillSteps = computed(() => {
++  const brand = detail.value && detail.value.brand;
++  return buildDrillSteps(brand ? brand.drill_config : undefined);
++});
++
++const drillStepText = computed(() => {
++  if (!drillSteps.value.length) return "选择年款/变体";
++  return `选择 ${drillSteps.value.map((step) => step.label).join(" / ")}`;
++});
++
+ function yearText(series) {
+   if (!series.year_range || series.year_range.length < 2) {
+     return series.years.length === 1 ? series.years[0] : "年份待补充";
+@@ -44,7 +42,7 @@ function yearText(series) {
+ <template>
+   <div class="crumbs">
+     <router-link to="/brands">品牌库</router-link> →
+-    <span class="step-on">② 选择车系</span> → 选择年款/变体 → 资料类型
++    <span class="step-on">② 选择车系</span> → {{ drillStepText }} → 资料类型
+   </div>
+   <section class="panel">
+     <p v-if="loading" class="muted">正在读取车系目录…</p>
+@@ -57,9 +55,9 @@ function yearText(series) {
+       </h1>
+       <p class="muted">
+         {{ detail.brand.series_count }} 个车系
+-        <template v-if="detail.brand.drill_config.length">
++        <template v-if="drillSteps.length">
+           · 下钻维度：
+-          <span v-for="dim in detail.brand.drill_config" :key="dim" class="tag">{{ DRILL_LABELS[dim] || dim }}</span>
++          <DrillPath :steps="drillSteps" />
+         </template>
+       </p>
+ 
+diff --git a/apps/client-web/tests/catalog-letter-index.test.mjs b/apps/client-web/tests/catalog-letter-index.test.mjs
+new file mode 100644
+index 0000000..2cf91f6
+--- /dev/null
++++ b/apps/client-web/tests/catalog-letter-index.test.mjs
+@@ -0,0 +1,115 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {
++  letterKey,
++  groupBrandsByLetter,
++  letterFilterKeys,
++} from '../src/components/catalogLetterIndex.js';
++import { DRILL_DIM_LABELS, buildDrillSteps } from '../src/components/catalogDrill.js';
++
++test('letterKey maps single A-Z initials to the letter and normalizes lowercase', () => {
++  assert.equal(letterKey({initial: 'A'}), 'A');
++  assert.equal(letterKey({initial: 'Z'}), 'Z');
++  assert.equal(letterKey({initial: 'a'}), 'A');
++  assert.equal(letterKey({initial: ' C '}), 'C');
++});
++
++test('letterKey sends every non A-Z initial to the # bucket without throwing', () => {
++  assert.equal(letterKey({initial: ''}), '#');
++  assert.equal(letterKey({initial: '  '}), '#');
++  assert.equal(letterKey({initial: null}), '#');
++  assert.equal(letterKey({initial: undefined}), '#');
++  assert.equal(letterKey({initial: 5}), '#');
++  assert.equal(letterKey({initial: '5'}), '#');
++  assert.equal(letterKey({initial: '埃'}), '#');
++  assert.equal(letterKey({initial: 'AB'}), '#');
++  assert.equal(letterKey({}), '#');
++  assert.equal(letterKey(null), '#');
++  assert.equal(letterKey(undefined), '#');
++  assert.equal(letterKey('x'), '#');
++});
++
++test('groupBrandsByLetter sorts letter groups lexicographically and keeps # last', () => {
++  const brands = [
++    {brand_id: 'brand.zz', initial: 'Z'},
++    {brand_id: 'brand.c1', initial: 'C'},
++    {brand_id: 'brand.j1', initial: ''},
++    {brand_id: 'brand.a1', initial: 'A'},
++    {brand_id: 'brand.j2', initial: null},
++  ];
++  const groups = groupBrandsByLetter(brands);
++  assert.deepEqual(groups.map((g) => g.letter), ['A', 'C', 'Z', '#']);
++  assert.deepEqual(groups.at(-1).brands.map((b) => b.brand_id), ['brand.j1', 'brand.j2']);
++});
++
++test('missing or blank initials all land in the # group and do not crash', () => {
++  const brands = [
++    {brand_id: 'b1', initial: null},
++    {brand_id: 'b2', initial: undefined},
++    {brand_id: 'b3', initial: ''},
++    {brand_id: 'b4', initial: '  '},
++  ];
++  const groups = groupBrandsByLetter(brands);
++  assert.deepEqual(groups, [{letter: '#', brands}]);
++});
++
++test('groupBrandsByLetter conserves every brand, keeps input order inside groups, emits no empty group', () => {
++  const brands = [
++    {brand_id: 'brand.b2', initial: 'B'},
++    {brand_id: 'brand.a2', initial: 'A'},
++    {brand_id: 'brand.b1', initial: 'B'},
++    {brand_id: 'brand.x1', initial: 'a'},
++  ];
++  const groups = groupBrandsByLetter(brands);
++  const flat = groups.flatMap((g) => g.brands);
++  assert.equal(flat.length, brands.length);
++  assert.deepEqual(new Set(flat), new Set(brands));
++  assert.deepEqual(
++    groups.find((g) => g.letter === 'B').brands.map((b) => b.brand_id),
++    ['brand.b2', 'brand.b1'],
++  );
++  assert.ok(groups.every((g) => g.brands.length > 0));
++});
++
++test('groupBrandsByLetter returns [] for non-array input without throwing', () => {
++  assert.deepEqual(groupBrandsByLetter(null), []);
++  assert.deepEqual(groupBrandsByLetter(undefined), []);
++  assert.deepEqual(groupBrandsByLetter({}), []);
++  assert.deepEqual(groupBrandsByLetter('x'), []);
++});
++
++test('letterFilterKeys derives the filter-row key sequence from groups', () => {
++  const keys = letterFilterKeys(groupBrandsByLetter([
++    {brand_id: 'brand.z1', initial: 'Z'},
++    {brand_id: 'brand.a1', initial: 'A'},
++    {brand_id: 'brand.j1', initial: ''},
++  ]));
++  assert.deepEqual(keys, ['A', 'Z', '#']);
++  assert.deepEqual(letterFilterKeys(null), []);
++});
++
++test('buildDrillSteps preserves drill_config order and maps known dims to labels', () => {
++  assert.deepEqual(buildDrillSteps(['model_year', 'fuel_type']), [
++    {dim: 'model_year', label: '年款'},
++    {dim: 'fuel_type', label: '燃油类型'},
++  ]);
++  assert.deepEqual(buildDrillSteps(['Chassis_code', 'engine_no']), [
++    {dim: 'Chassis_code', label: '底盘码'},
++    {dim: 'engine_no', label: '发动机'},
++  ]);
++  assert.equal(DRILL_DIM_LABELS.model_year, '年款');
++});
++
++test('buildDrillSteps passes unknown dims through as their own label', () => {
++  assert.deepEqual(buildDrillSteps(['sunroof']), [{dim: 'sunroof', label: 'sunroof'}]);
++});
++
++test('buildDrillSteps returns [] for empty or invalid input and skips non-string entries', () => {
++  assert.deepEqual(buildDrillSteps([]), []);
++  assert.deepEqual(buildDrillSteps(null), []);
++  assert.deepEqual(buildDrillSteps(undefined), []);
++  assert.deepEqual(buildDrillSteps('model_year'), []);
++  assert.deepEqual(buildDrillSteps([null, 3, 'model_year']), [
++    {dim: 'model_year', label: '年款'},
++  ]);
++});

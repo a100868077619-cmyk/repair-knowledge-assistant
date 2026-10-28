@@ -1,0 +1,18 @@
+{
+  "requests_completed": 0,
+  "requests_errored": 12,
+  "error_kinds": [
+    "error"
+  ],
+  "input_tokens": 0,
+  "cache_read_tokens": 0,
+  "output_tokens": 0,
+  "cache_write_tokens": 0,
+  "duration_ms": 0,
+  "model": [],
+  "provider": [],
+  "billable_tokens": 0,
+  "cost_yuan_attempted": "0.0000",
+  "execution_class": "never_executed_provider_errors",
+  "note": "recovered from zcode CLI db model_usage (session.directory match); append-only correction of harness metering gaps; R-3/R-4 basis"
+}

@@ -1,0 +1,185 @@
+{
+  "anon_id": "R057",
+  "task": "PT-03",
+  "status": "failed",
+  "fail_reason": "acceptance",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    },
+    {
+      "attempt": 2,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    },
+    {
+      "attempt": 3,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

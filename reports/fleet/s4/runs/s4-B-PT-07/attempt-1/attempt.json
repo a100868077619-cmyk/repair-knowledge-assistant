@@ -1,0 +1,78 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T05:51:32.687469Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "budget_error": "Budget factor tokens is exhausted for task PT-07",
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 23,
+          "inputTokens": 1334126,
+          "outputTokens": 23578,
+          "totalTokens": 1357704,
+          "cacheReadTokens": 1263680,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 94024,
+        "cost_yuan_attempted": "3.5259",
+        "wall_ms": 438345,
+        "result_head": "规划完成，实施计划已写入 `.s4/plan.md`。核心结论如下：\n\n**任务理解与基线判定**\n- 场景是“AION V 仅有原始件就绪、无解析文本”：证据节必须 `missing`、原件节 `ready` 且计数正确、零云子进程(2026-10-18 隔离口径 = 云边界一律 mock,patch `api_query.app.subprocess.run` 后 `assert_not_called()`)。\n- 我用一次性内联实验(未改任何文件)在当前基线上复现了目标场景：**基线即绿**——evidence=missing、originals=ready、total=12(跨品牌/跨车系/跨 doc_type 诱饵全部排除)、results 截断 10、card_status=partial、诚实 notice 命中、零子进程。所以本任务是新增回归守卫测试，**预期不改 app."
+      }
+    ],
+    "arm": "B",
+    "stopped": "budget_exhausted"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "services/api-query/tests/test_originals_ready_gap.py"
+        ],
+        "exit": 1,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

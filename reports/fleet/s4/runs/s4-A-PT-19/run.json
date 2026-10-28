@@ -1,0 +1,189 @@
+{
+  "run_id": "s4-A-PT-19",
+  "task": "PT-19",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T06:29:52.319450Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T06:29:52.572028Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "budget_error": "Budget factor tokens is exhausted for task PT-19",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 31,
+              "inputTokens": 1401649,
+              "outputTokens": 18841,
+              "totalTokens": 1420490,
+              "cacheReadTokens": 1285184,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 135306,
+            "cost_yuan_attempted": "5.074",
+            "wall_ms": 990801,
+            "result_head": "PT-19 完成：trace 门禁决策字段已实现并全绿，检索器零改动，`.s4/final.md` 已写好。\n\n**改动**(仅两处允许路径内文件，均修改、无新增文件，故无 `git add` 项)：\n\n- `packages/observability/observability/retrieval_trace.py` — `retrieval.core_entity_gate` 摘要新增三个决策字段，既有 4 键保留：\n  - `gate_hits`(int):门禁放行的候选数，武装时取 `post_filter_candidate_count`,未武装时取 `pre_filter_candidate_count`\n  - `gate_blocked`(bool):与生产方 `blocked_all_candidates` 一致的封锁决策\n  - `gate_entity_famili"
+          }
+        ],
+        "arm": "A",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "packages/observability/observability/retrieval_trace.py",
+          "packages/observability/tests/test_retrieval_trace.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/observability/tests/test_retrieval_trace.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/observability/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T06:29:52.380934Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/observability/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      },
+      "1": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/retriever/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+          "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+          "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+          "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+          "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+        ],
+        "fail_count": 5
+      }
+    }
+  },
+  "finished_at": "2026-10-27T06:46:23.564459Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 0,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 135306,
+    "wall_ms": 990801
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T06:29:52Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T06:46:23Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T06:46:23Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

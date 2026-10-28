@@ -1,0 +1,57 @@
+{
+  "anon_id": "R004",
+  "task": "PT-15",
+  "status": "failed",
+  "fail_reason": "budget_tripped_before_attempt",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_material_mapping_sync.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/catalog/tests/test_material_mapping_builder.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_material_mapping_sync.py",
+          "scripts/tests/fixtures/material_sync_source.json",
+          "scripts/tests/fixtures/material_sync_synced_clean.json",
+          "scripts/tests/fixtures/material_sync_synced_drift.json",
+          "scripts/tests/test_check_material_mapping_sync.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

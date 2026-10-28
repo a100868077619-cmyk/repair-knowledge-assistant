@@ -1,0 +1,77 @@
+{
+  "anon_id": "R015",
+  "task": "PT-01",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_source_registration_gate.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_source_registration.py",
+              "--check",
+              ".s4/inputs/PT-01/fixtures.jsonl"
+            ],
+            "exit": 1,
+            "expect": 1,
+            "ok": true,
+            "stdout_tail": "ecord_basis_type\nLINE 11: REJECT authority_review_blocks_classification:not_recorded classification_basis_must_be_object review_decision_reference_missing review_reviewer_role_missing reviewed_at_invalid source_priority_missing source_ref_field_invalid:source_version source_type_missing\nLINE 12: REJECT contract_field_missing:notes notes_must_be_nonempty_string_list unknown_record_field:auto_inferred_from_doc_type\nLINE 13: REJECT contract_id_invalid contract_version_invalid runtime_must_remain_disabled\nLINE 14: REJECT source_ref_must_be_object\nLINE 15: REJECT authority_review_blocks_classification:expired classification_basis_reference_invalid classification_basis_type_invalid contract_id_invalid contract_version_invalid notes_must_be_nonempty_string_list review_decision_reference_missing review_reviewer_role_missing reviewed_at_invalid runtime_must_remain_disabled source_priority_invalid source_ref_field_invalid:source_record_id source_ref_field_invalid:source_system source_ref_field_invalid:source_version source_type_invalid unapproved_review_must_not_assign_priority unapproved_review_must_not_classify_source_type unapproved_review_must_not_record_basis_reference unapproved_review_must_not_record_basis_type unknown_record_field:extra_unknown\nBLOCKERS (sorted, deduplicated):\nauthority_review_blocks_classification:expired\nauthority_review_blocks_classification:not_recorded\nauthority_review_blocks_classification:pending_review\nauthority_review_blocks_classification:rejected\nauthority_review_status_invalid\nclassification_basis_field_missing:basis_type\nclassification_basis_must_be_object\nclassification_basis_reference_invalid\nclassification_basis_type_invalid\nclassification_basis_type_missing\ncontract_field_missing:notes\ncontract_id_invalid\ncontract_version_invalid\nnotes_must_be_nonempty_string_list\nreview_decision_reference_missing\nreview_reviewer_role_missing\nreviewed_at_in_future\nreviewed_at_invalid\nruntime_must_remain_disabled\nsource_priority_direction_invalid\nsource_priority_invalid\nsource_priority_missing\nsource_ref_field_invalid:source_record_id\nsource_ref_field_invalid:source_system\nsource_ref_field_invalid:source_version\nsource_ref_must_be_object\nsource_type_invalid\nsource_type_missing\nunapproved_review_must_not_assign_priority\nunapproved_review_must_not_classify_source_type\nunapproved_review_must_not_record_basis_reference\nunapproved_review_must_not_record_basis_type\nunknown_record_field:auto_inferred_from_doc_type\nunknown_record_field:extra_unknown\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_source_registration.py",
+          "scripts/tests/fixtures/source-registration-demo-unreviewed.json",
+          "scripts/tests/fixtures/source-registration-valid-candidate.json",
+          "scripts/tests/test_source_registration_gate.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

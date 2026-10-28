@@ -1,0 +1,174 @@
+{
+  "run_id": "s4-A-PT-20",
+  "task": "PT-20",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:23:21.160407Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:23:21.300808Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11832,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21010"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:24:05.555324Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 14554,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21011"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": null,
+  "finished_at": "2026-10-27T07:24:52.363100Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 26386,
+    "attempts": 2
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 26386
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:23:21Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:23:33Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11832
+      }
+    },
+    {
+      "at": "2026-10-27T07:24:05Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:24:20Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 14554
+      }
+    }
+  ]
+}

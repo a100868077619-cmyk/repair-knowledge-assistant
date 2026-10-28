@@ -1,0 +1,453 @@
+diff --git a/services/api-query/src/api_query/app.py b/services/api-query/src/api_query/app.py
+index 4374f65..3db46cf 100755
+--- a/services/api-query/src/api_query/app.py
++++ b/services/api-query/src/api_query/app.py
+@@ -1791,7 +1791,16 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
+         if doc_type:
+             raw_scope["doc_type"] = doc_type
+         try:
+-            rows = _raw_doc_scope_rows(_load_raw_docs_index(), raw_scope)
++            index_rows = _load_raw_docs_index()
++        except Exception as exc:
++            # PT-05 honesty rule: index missing/unreadable is a server fault -
++            # propagate it (the endpoint maps it to HTTP 500) instead of
++            # folding it into a card section where it would read as missing.
++            # Wrapped as RuntimeError so a corrupt-JSON ValueError cannot be
++            # remapped to HTTP 400 by the endpoint's ValueError branch.
++            raise RuntimeError(f"原件索引缺失或不可读：{exc}") from exc
++        try:
++            rows = _raw_doc_scope_rows(index_rows, raw_scope)
+             if intent_text:
+                 ranked = _raw_doc_search(intent_text, rows=rows)
+                 originals_section["results"] = list(ranked["results"][:10])
+@@ -2606,7 +2615,10 @@ _RAW_DOCS_INDEX_CACHE: dict[str, Any] = {"mtime": None, "rows": []}
+ def _load_raw_docs_index() -> list[dict[str, Any]]:
+     path = RAW_DOCS_INDEX_PATH
+     if not path.exists():
+-        return []
++        # PT-05 honesty rule: an absent index is a server fault, not an
++        # empty result set - callers must surface it as error, never as
++        # "no originals matched".
++        raise RuntimeError(f"raw docs index missing: {path}")
+     mtime = path.stat().st_mtime
+     if _RAW_DOCS_INDEX_CACHE["mtime"] == mtime:
+         return _RAW_DOCS_INDEX_CACHE["rows"]
+diff --git a/services/api-query/tests/test_technical_card_failure_semantics.py b/services/api-query/tests/test_technical_card_failure_semantics.py
+new file mode 100644
+index 0000000..0533c90
+--- /dev/null
++++ b/services/api-query/tests/test_technical_card_failure_semantics.py
+@@ -0,0 +1,413 @@
++"""PT-05 技术卡失败映射矩阵回归（冻结 2026-10-27）。
++
++固化 POST /technical-card 的诚实五态契约（NEXT_STEPS 2026-10-09 #4：
++any new failure cause must map to restricted/error, never to missing）：
++
++| 失败原因                        | 期望映射                                          |
++|---------------------------------|---------------------------------------------------|
++| 原件索引缺失                    | error，HTTP 500，不得伪报 missing                 |
++| 原件索引不可读（损坏 JSON）      | error，HTTP 500，不得伪报 missing                 |
++| 索引损坏后修复                   | 下一请求即恢复，无需重启服务                       |
++| OSS 授权/工具不可用              | originals → restricted（不是 missing / ready）    |
++| 索引可读但当前车型 scope 无匹配  | originals → missing（唯一合法的 missing）          |
++| 严格车型 scope                   | 不放宽；跨车辆资料不得凑数                         |
++
++落地口径：技术卡每个请求真正从磁盘加载的索引是原件索引
++（RAW_DOCS_INDEX_PATH，mtime 缓存）；检索块索引在服务启动时一次性载入，
++不在本矩阵的逐请求失败面内。全部夹具合成（临时索引、临时块文件、
++伪造 OSS CLI 路径），不触发任何云子进程。
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import sys
++import tempfile
++import threading
++import time
++import unittest
++from contextlib import contextmanager
++from http.client import HTTPConnection
++from http.server import ThreadingHTTPServer
++from pathlib import Path
++from unittest.mock import patch
++
++ROOT = Path(__file__).resolve().parents[3]
++sys.path.insert(0, str(ROOT / "packages/retriever"))
++sys.path.insert(0, str(ROOT / "services/api-query/src"))
++
++import api_query.app as api_module  # noqa: E402
++from api_query.app import _technical_card_payload, create_handler  # noqa: E402
++
++# --------------------------------------------------------------------------
++# 夹具全部合成：合成原件行、合成检索块、伪造 OSS CLI——不依赖仓库数据集，
++# 不执行任何 OSS 子进程（卡片路径只对 CLI 做存在性检查，从不运行它）。
++# --------------------------------------------------------------------------
++
++AION_V_ROW = {
++    "oss_key": "raw/brand/aion/series/aion-v/year/2021/system/whole-vehicle/doc_type/repair_manual/synthetic/brake-fluid.html",
++    "brand": "aion",
++    "series": "aion-v",
++    "year": "2021",
++    "system": "whole-vehicle",
++    "doc_type": "repair_manual",
++    "chapters": ["synthetic", "brake-fluid.html"],
++    "title": "制动液更换",
++}
++
++BYD_TANG_ROW = {
++    "oss_key": "raw/brand/byd/series/tang/year/2021/system/whole-vehicle/doc_type/repair_manual/synthetic/brake-fluid.html",
++    "brand": "byd",
++    "series": "tang",
++    "year": "2021",
++    "system": "whole-vehicle",
++    "doc_type": "repair_manual",
++    "chapters": ["synthetic", "brake-fluid.html"],
++    "title": "制动液",
++}
++
++AION_V_CHUNK = {
++    "chunk_id": "synthetic-aion-v-1",
++    "chunk_type": "procedure",
++    "text": "埃安 AION V 制动液更换步骤：排放制动液后按扭矩复紧排气螺钉。",
++    "brand": "埃安",
++    "model": "AION V",
++    "doc_type": "repair_manual",
++    "source_file": "synthetic-aion-v.pdf",
++    "page_start": 3,
++    "page_end": 3,
++    "source_uri": "oss://synthetic-fixture/aion-v.pdf",
++    "document_id": "synthetic-aion-v-document",
++    "source_priority": 3,
++    "risk_level": "normal",
++}
++
++BYD_QIN_CHUNK = {
++    "chunk_id": "synthetic-byd-qin-1",
++    "chunk_type": "procedure",
++    "text": "比亚迪 秦 制动液更换 维修手册 诊断流程 车辆送入维修车间",
++    "brand": "比亚迪",
++    "model": "秦",
++    "doc_type": "repair_manual",
++    "source_file": "synthetic-byd-qin.pdf",
++    "page_start": 1,
++    "page_end": 1,
++    "source_uri": "oss://synthetic-fixture/byd-qin.pdf",
++    "document_id": "synthetic-byd-document",
++    "source_priority": 3,
++    "risk_level": "normal",
++}
++
++CORRUPT_INDEX_TEXT = "{ this is not valid json"
++
++
++def _aion_v_scope(intent_text: str = "") -> dict[str, str]:
++    detail = api_module._catalog_tree_brand("brand.aion")
++    series_id = next(item["series_id"] for item in detail["series"] if item["name_cn"] == "V")
++    scope = {"brand_id": "brand.aion", "series_id": series_id, "doc_type": "repair_manual"}
++    if intent_text:
++        scope["intent_text"] = intent_text
++    return scope
++
++
++def _fake_pipeline_result(items: list[dict], filters: dict) -> dict:
++    return {
++        "evidence": items,
++        "verification": {
++            "status": "verified" if items else "insufficient_evidence",
++            "confidence": 0.9 if items else 0.0,
++            "issues": [],
++        },
++        "material_units": [],
++        "filters": filters,
++        "trace_id": "trace-fixture",
++    }
++
++
++def _capture_pipeline(captured: dict):
++    def fake_pipeline(payload: dict) -> dict:
++        captured.clear()
++        captured.update(payload)
++        return _fake_pipeline_result([], payload.get("filters", {}))
++
++    return fake_pipeline
++
++
++def _write_jsonl(path: Path, rows: list[dict]) -> None:
++    path.write_text(
++        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
++        encoding="utf-8",
++    )
++
++
++def _bump_mtime(path: Path, previous_mtime: float) -> None:
++    stamp = previous_mtime + 1.0
++    os.utime(path, (stamp, stamp))
++
++
++@contextmanager
++def _fresh_index_cache():
++    """Isolate the module-level mtime cache between tests."""
++    with patch.dict(api_module._RAW_DOCS_INDEX_CACHE, {"mtime": None, "rows": []}):
++        yield
++
++
++@contextmanager
++def _card_server(folder: Path, chunks_rows: list[dict]):
++    chunks_path = folder / "chunks.jsonl"
++    _write_jsonl(chunks_path, chunks_rows)
++    server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(chunks_path))
++    thread = threading.Thread(target=server.serve_forever, daemon=True)
++    thread.start()
++    try:
++        yield server
++    finally:
++        server.shutdown()
++        server.server_close()
++        thread.join(timeout=3)
++
++
++def _post_card(server, payload: dict) -> tuple[int, dict]:
++    connection = HTTPConnection(*server.server_address)
++    try:
++        connection.request(
++            "POST",
++            "/technical-card",
++            json.dumps(payload, ensure_ascii=False).encode("utf-8"),
++            {"Content-Type": "application/json"},
++        )
++        response = connection.getresponse()
++        raw = response.read()
++        data = json.loads(raw) if raw else {}
++        return response.status, data
++    finally:
++        connection.close()
++
++
++class IndexFailureIsHttpErrorTest(unittest.TestCase):
++    """矩阵行 1：索引缺失/不可读 → error（HTTP 500），不得伪报 missing。"""
++
++    def _post_with_index_state(self, folder: Path, server, index_content: str | None):
++        index_path = folder / "index.jsonl"
++        if index_content is not None:
++            index_path.write_text(index_content, encoding="utf-8")
++        return _post_card(server, _aion_v_scope())
++
++    def test_missing_index_is_http_500_not_a_missing_card(self):
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(folder / "trace.jsonl")}), \
++                    patch.object(api_module, "RAW_DOCS_INDEX_PATH", folder / "absent-index.jsonl"), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    _fresh_index_cache(), \
++                    _card_server(folder, [AION_V_CHUNK]) as server:
++                status, body = self._post_with_index_state(folder, server, None)
++            self.assertEqual(status, 500, body)
++            self.assertIn("原件索引", str(body.get("error", "")))
++            # 500 响应必须是错误负载，不得是一张伪报 originals=missing 的卡
++            self.assertNotIn("card_status", body)
++            self.assertNotIn("originals", body)
++
++    def test_unreadable_index_is_http_500_not_a_missing_card(self):
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(folder / "trace.jsonl")}), \
++                    patch.object(api_module, "RAW_DOCS_INDEX_PATH", folder / "index.jsonl"), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    _fresh_index_cache(), \
++                    _card_server(folder, [AION_V_CHUNK]) as server:
++                status, body = self._post_with_index_state(folder, server, CORRUPT_INDEX_TEXT)
++            self.assertEqual(status, 500, body)
++            self.assertIn("原件索引", str(body.get("error", "")))
++            self.assertNotIn("card_status", body)
++            self.assertNotIn("originals", body)
++
++    def test_index_faults_raise_runtime_error_not_value_error(self):
++        """端点把 ValueError 映射为 400；索引故障是服务端故障，必须走 500
++        路径（RuntimeError），损坏 JSON 不得以裸 JSONDecodeError 逃逸。"""
++
++        def fake_pipeline(payload: dict) -> dict:
++            return _fake_pipeline_result([], payload.get("filters", {}))
++
++        for content in (None, CORRUPT_INDEX_TEXT):  # None → 索引文件缺失
++            with self.subTest(index="missing" if content is None else "corrupt"), \
++                    tempfile.TemporaryDirectory() as folder:
++                index_path = Path(folder) / "index.jsonl"
++                if content is not None:
++                    index_path.write_text(content, encoding="utf-8")
++                with patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                        patch.object(api_module, "RAW_DOCS_CACHE_DIR", Path(folder) / "cache"), \
++                        _fresh_index_cache():
++                    with self.assertRaises(RuntimeError):
++                        _technical_card_payload(_aion_v_scope(), fake_pipeline)
++
++
++class CorruptIndexRecoveryTest(unittest.TestCase):
++    """矩阵行 2：索引损坏恢复无需重启。"""
++
++    def test_repaired_index_serves_next_request_without_restart(self):
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            index_path = folder / "index.jsonl"
++            index_path.write_text(CORRUPT_INDEX_TEXT, encoding="utf-8")
++            corrupt_mtime = index_path.stat().st_mtime
++            cli_stub = folder / "aliyun-stub"
++            cli_stub.write_text("#!/bin/sh\n", encoding="utf-8")
++            cli_stub.chmod(0o755)
++            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(folder / "trace.jsonl")}), \
++                    patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    patch.object(api_module, "_aliyun_cli_path", return_value=str(cli_stub)), \
++                    _fresh_index_cache(), \
++                    _card_server(folder, [AION_V_CHUNK]) as server:
++                status, error_body = _post_card(server, _aion_v_scope())
++                self.assertEqual(status, 500, error_body)
++                self.assertNotIn("originals", error_body)
++
++                _write_jsonl(index_path, [AION_V_ROW, BYD_TANG_ROW])
++                _bump_mtime(index_path, corrupt_mtime)
++
++                status, card = _post_card(server, _aion_v_scope())
++                self.assertEqual(status, 200, card)
++                self.assertNotEqual(card["card_status"], "error")
++                self.assertEqual(card["originals"]["status"], "ready")
++                self.assertEqual(card["originals"]["total"], 1)
++                self.assertEqual(card["originals"]["results"][0]["series"], "aion-v")
++
++    def test_payload_recovers_after_index_repair(self):
++        def fake_pipeline(payload: dict) -> dict:
++            return _fake_pipeline_result([], payload.get("filters", {}))
++
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            index_path = folder / "index.jsonl"
++            index_path.write_text(CORRUPT_INDEX_TEXT, encoding="utf-8")
++            corrupt_mtime = index_path.stat().st_mtime
++            with patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    patch.object(api_module, "_aliyun_cli_path", return_value="/nonexistent/aliyun"), \
++                    _fresh_index_cache():
++                with self.assertRaises(RuntimeError):
++                    _technical_card_payload(_aion_v_scope(), fake_pipeline)
++
++                _write_jsonl(index_path, [AION_V_ROW])
++                _bump_mtime(index_path, corrupt_mtime)
++
++                card = _technical_card_payload(_aion_v_scope(), fake_pipeline)
++            self.assertEqual(card["originals"]["total"], 1)
++            self.assertEqual(card["originals"]["results"][0]["series"], "aion-v")
++
++
++class OssAccessFailureIsRestrictedTest(unittest.TestCase):
++    """矩阵行 3：OSS 授权/工具不可用 → restricted（不是 missing / ready）。
++
++    本地演示口径：卡片对 OSS 只做工具/凭证可达性检查（不执行云子进程），
++    “授权失败”以 CLI 不可用/凭证缺失为其合成等价物。
++    """
++
++    def _card_without_oss_access(self, folder: Path):
++        index_path = folder / "index.jsonl"
++        _write_jsonl(index_path, [AION_V_ROW])
++        with patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "empty-cache"), \
++                _fresh_index_cache():
++            return _technical_card_payload(_aion_v_scope(), _capture_pipeline({}))
++
++    def test_oss_tool_unavailable_maps_to_restricted(self):
++        with tempfile.TemporaryDirectory() as folder:
++            with patch.object(api_module, "_aliyun_cli_path", return_value="/nonexistent/aliyun"):
++                card = self._card_without_oss_access(Path(folder))
++        self.assertEqual(card["originals"]["status"], "restricted")
++        self.assertIn("暂无法读取", card["originals"]["message"])
++        self.assertEqual(card["originals"]["total"], 1)
++        self.assertEqual(card["originals"]["results"][0]["open_state"], "unavailable")
++        self.assertNotEqual(card["originals"]["status"], "missing")
++
++    def test_configured_but_broken_cli_maps_to_restricted(self):
++        with tempfile.TemporaryDirectory() as folder:
++            with patch.dict(os.environ, {"ALIYUN_CLI": str(Path(folder) / "broken-aliyun")}):
++                card = self._card_without_oss_access(Path(folder))
++        self.assertEqual(card["originals"]["status"], "restricted")
++        self.assertIn("暂无法读取", card["originals"]["message"])
++        self.assertEqual(card["originals"]["results"][0]["open_state"], "unavailable")
++
++
++class NoMatchWithReadableIndexIsMissingTest(unittest.TestCase):
++    """矩阵行 4：索引可读、当前 scope 无匹配 → missing（唯一合法 missing）。"""
++
++    def test_readable_index_without_scope_match_is_honest_missing(self):
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            index_path = folder / "index.jsonl"
++            _write_jsonl(index_path, [BYD_TANG_ROW])  # 只有跨车辆行
++            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(folder / "trace.jsonl")}), \
++                    patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    _fresh_index_cache(), \
++                    _card_server(folder, [BYD_QIN_CHUNK]) as server:
++                status, card = _post_card(server, _aion_v_scope())
++            self.assertEqual(status, 200, card)
++            self.assertEqual(card["originals"]["status"], "missing")
++            self.assertEqual(card["originals"]["results"], [])
++            self.assertIn("不代表该车型没有资料", card["originals"]["message"])
++            self.assertEqual(card["evidence"]["status"], "missing")
++            self.assertEqual(card["evidence"]["items"], [])
++            self.assertEqual(card["card_status"], "missing")
++
++
++class StrictVehicleScopeTest(unittest.TestCase):
++    """矩阵行 5：严格车型 scope 不放宽，跨车辆资料不得凑数（保持
++    2026-10-18 批次不变量）。"""
++
++    STRICT_FILTERS = {"brand": "埃安", "model": "AION V", "doc_type": "repair_manual"}
++
++    def test_pipeline_receives_strict_filters_with_relaxation_disabled(self):
++        captured: dict = {}
++
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            index_path = folder / "index.jsonl"
++            _write_jsonl(index_path, [AION_V_ROW, BYD_TANG_ROW])
++            with patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    _fresh_index_cache():
++                card = _technical_card_payload(_aion_v_scope(), _capture_pipeline(captured))
++
++        self.assertFalse(captured["auto_relax_filters"])
++        self.assertFalse(captured["auto_override_filters"])
++        self.assertEqual(captured["filters"], self.STRICT_FILTERS)
++        self.assertEqual(card["evidence"]["strict"], True)
++        # 原件同样按 scope 过滤：BYD 行不得泄入埃安卡
++        self.assertEqual(card["originals"]["total"], 1)
++        self.assertTrue(all(item["series"] == "aion-v" for item in card["originals"]["results"]))
++
++    def test_cross_vehicle_chunk_never_fills_evidence_at_http_level(self):
++        with tempfile.TemporaryDirectory() as folder:
++            folder = Path(folder)
++            index_path = folder / "index.jsonl"
++            _write_jsonl(index_path, [AION_V_ROW, BYD_TANG_ROW])
++            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(folder / "trace.jsonl")}), \
++                    patch.object(api_module, "RAW_DOCS_INDEX_PATH", index_path), \
++                    patch.object(api_module, "RAW_DOCS_CACHE_DIR", folder / "cache"), \
++                    _fresh_index_cache(), \
++                    _card_server(folder, [BYD_QIN_CHUNK]) as server:
++                # BYD 块文本与问题高度相关：若放宽过滤，它会立刻凑数
++                status, card = _post_card(server, _aion_v_scope("制动液更换"))
++            self.assertEqual(status, 200, card)
++            self.assertEqual(card["evidence"]["status"], "missing")
++            self.assertEqual(card["evidence"]["items"], [])
++            # 车型身份过滤保持严格（intent_text 可能再追加 system 过滤，
++            # 但 brand/model/doc_type 三键不得被放宽丢弃）
++            filters = card["evidence"]["filters"]
++            self.assertEqual(filters.get("brand"), "埃安")
++            self.assertEqual(filters.get("model"), "AION V")
++            self.assertEqual(filters.get("doc_type"), "repair_manual")
++            self.assertTrue(filters)
++            self.assertEqual(card["originals"]["total"], 1)
++            self.assertTrue(all(item["series"] == "aion-v" for item in card["originals"]["results"]))
++            self.assertNotEqual(card["card_status"], "ready")
++
++
++if __name__ == "__main__":
++    unittest.main()

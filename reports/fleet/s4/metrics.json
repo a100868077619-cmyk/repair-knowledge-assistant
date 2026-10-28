@@ -1,0 +1,206 @@
+{
+  "generated_at": "2026-10-28T08:07:39.409430Z",
+  "note": "95% bootstrap CI; no point estimates",
+  "usage_basis": "recovered (zcode CLI db) preferred; attempted R-3/R-4 basis",
+  "execution_classes": {
+    "full": 22,
+    "partial_provider_errors": 10,
+    "never_executed_provider_errors": 40
+  },
+  "global_gate": {
+    "cap_yuan": "189.20",
+    "attempted_cost_total": 198.076,
+    "breached": true
+  },
+  "per_arm": {
+    "A": {
+      "machine_final_acceptance": {
+        "passed_of": [
+          4,
+          22
+        ],
+        "ci95": [
+          0.045454545454545456,
+          0.36363636363636365
+        ]
+      },
+      "machine_first_pass": {
+        "first_of": [
+          4,
+          22
+        ],
+        "ci95": [
+          0.045454545454545456,
+          0.36363636363636365
+        ]
+      },
+      "attempts_hist": {
+        "1": 8,
+        "2": 5,
+        "3": 11
+      },
+      "rework_ci95": [
+        0.75,
+        1.4583333333333333
+      ],
+      "wall_seconds_ci95": [
+        35.607,
+        575.548
+      ],
+      "cost_yuan_total": 45.0787,
+      "cost_yuan_total_charged": 13.0188,
+      "tokens_total_charged": 325470,
+      "cost_yuan_ci95_per_task": [
+        0.0,
+        3.49184
+      ],
+      "tokens_total": 1174580,
+      "tokens_ci95_per_task": [
+        0,
+        87296
+      ],
+      "human_pending": 0,
+      "fail_reasons": {
+        "acceptance": 16,
+        "budget_exceeded": 4
+      },
+      "patch_applies_clean": {
+        "clean_of": [
+          6,
+          24
+        ],
+        "ci95": [
+          0.08333333333333333,
+          0.4166666666666667
+        ]
+      }
+    },
+    "B": {
+      "machine_final_acceptance": {
+        "passed_of": [
+          4,
+          22
+        ],
+        "ci95": [
+          0.045454545454545456,
+          0.36363636363636365
+        ]
+      },
+      "machine_first_pass": {
+        "first_of": [
+          4,
+          22
+        ],
+        "ci95": [
+          0.045454545454545456,
+          0.36363636363636365
+        ]
+      },
+      "attempts_hist": {
+        "1": 17,
+        "2": 2,
+        "3": 5
+      },
+      "rework_ci95": [
+        0.20833333333333334,
+        0.8333333333333334
+      ],
+      "wall_seconds_ci95": [
+        161.073,
+        745.299
+      ],
+      "cost_yuan_total": 86.7316,
+      "cost_yuan_total_charged": 38.2752,
+      "tokens_total_charged": 966963,
+      "cost_yuan_ci95_per_task": [
+        0.0,
+        4.717725
+      ],
+      "tokens_total": 2225559,
+      "tokens_ci95_per_task": [
+        0,
+        125806
+      ],
+      "human_pending": 0,
+      "fail_reasons": {
+        "budget_exceeded": 6,
+        "budget_exceeded,acceptance": 5,
+        "budget_tripped_before_attempt": 3,
+        "acceptance": 6
+      },
+      "patch_applies_clean": {
+        "clean_of": [
+          8,
+          24
+        ],
+        "ci95": [
+          0.16666666666666666,
+          0.5416666666666666
+        ]
+      }
+    },
+    "C": {
+      "machine_final_acceptance": {
+        "passed_of": [
+          4,
+          22
+        ],
+        "ci95": [
+          0.045454545454545456,
+          0.36363636363636365
+        ]
+      },
+      "machine_first_pass": {
+        "first_of": [
+          4,
+          22
+        ],
+        "ci95": [
+          0.045454545454545456,
+          0.36363636363636365
+        ]
+      },
+      "attempts_hist": {
+        "1": 12,
+        "2": 4,
+        "3": 8
+      },
+      "rework_ci95": [
+        0.4583333333333333,
+        1.2083333333333333
+      ],
+      "wall_seconds_ci95": [
+        133.769,
+        789.425
+      ],
+      "cost_yuan_total": 66.2658,
+      "cost_yuan_total_charged": 39.7303,
+      "tokens_total_charged": 1006125,
+      "cost_yuan_ci95_per_task": [
+        0.0,
+        5.0590875
+      ],
+      "tokens_total": 1687317,
+      "tokens_ci95_per_task": [
+        0,
+        134909
+      ],
+      "human_pending": 0,
+      "fail_reasons": {
+        "budget_exceeded": 7,
+        "budget_tripped_before_attempt": 1,
+        "acceptance": 12
+      },
+      "patch_applies_clean": {
+        "clean_of": [
+          9,
+          24
+        ],
+        "ci95": [
+          0.20833333333333334,
+          0.5833333333333334
+        ]
+      }
+    }
+  }
+}

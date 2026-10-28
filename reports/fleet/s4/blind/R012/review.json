@@ -1,0 +1,67 @@
+{
+  "anon_id": "R012",
+  "task": "PT-24",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation_time_boundary.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/contract-schema.test.mjs"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json",
+          "docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json",
+          "scripts/tests/test_contract_draft_validation_time_boundary.py"
+        ],
+        "untracked": [
+          "apps/client-web/tests/contract-schema.test.mjs"
+        ],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

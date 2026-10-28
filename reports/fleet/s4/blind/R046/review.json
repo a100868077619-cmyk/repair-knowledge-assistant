@@ -1,0 +1,92 @@
+{
+  "anon_id": "R046",
+  "task": "PT-20",
+  "status": "failed",
+  "fail_reason": "acceptance",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21010"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    },
+    {
+      "attempt": 2,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21010"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

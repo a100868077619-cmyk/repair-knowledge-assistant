@@ -1,0 +1,58 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T07:23:21.300808Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 11832,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "A"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "files_exist",
+        "missing": [
+          "docs/project-system/data-flow-overview.md"
+        ],
+        "ok": false
+      },
+      {
+        "kind": "file_contains",
+        "path": "docs/project-system/data-flow-overview.md",
+        "ok": false
+      },
+      {
+        "kind": "manual_links",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/check_manual_links.py",
+          "--api-base",
+          "http://127.0.0.1:21010"
+        ],
+        "exit": 1,
+        "ok": false,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": []
+  }
+}

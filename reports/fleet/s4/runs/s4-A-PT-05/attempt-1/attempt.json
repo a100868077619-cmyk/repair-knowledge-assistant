@@ -1,0 +1,81 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T05:42:13.486903Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "budget_error": "Budget factor tokens is exhausted for task PT-05",
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 50,
+          "inputTokens": 4731800,
+          "outputTokens": 46646,
+          "totalTokens": 4778446,
+          "cacheReadTokens": 4615232,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 163214,
+        "cost_yuan_attempted": "6.1205",
+        "wall_ms": 862523,
+        "result_head": "任务完成。PT-05 失败映射矩阵已固化，新测试 10/10 全绿，基线红通过 app.py 两处最小修复转绿，既有套件零新增失败。\n\n**改动(恰好两个允许路径)**\n\n- **新增** `services/api-query/tests/test_technical_card_failure_semantics.py`(已 `git add` 暂存，未 commit):5 个测试类 10 个用例，固化五条矩阵——索引缺失/损坏 → HTTP 500 error(且断言 500 响应是错误负载、不是伪报 `missing` 的卡)、同一服务器实例内损坏→修复即恢复(mtime 缓存热失效，无需重启)、OSS 工具/凭证不可用 → `restricted`、索引可读但 scope 无匹配 → `missing`(唯一合法 missing)、严格车型 scope 不放宽(BYD 块文本强相关"
+      }
+    ],
+    "arm": "A",
+    "stopped": "budget_exhausted"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "services/api-query/src/api_query/app.py",
+      "services/api-query/tests/test_technical_card_failure_semantics.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "services/api-query/tests/test_technical_card_failure_semantics.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

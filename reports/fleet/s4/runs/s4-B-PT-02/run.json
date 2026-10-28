@@ -1,0 +1,236 @@
+{
+  "run_id": "s4-B-PT-02",
+  "task": "PT-02",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T03:37:49.362297Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T03:37:49.840018Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 620990,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 14,
+              "inputTokens": 673199,
+              "outputTokens": 36329,
+              "totalTokens": 709528,
+              "cacheReadTokens": 613312,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 96216,
+            "cost_yuan": "3.8486",
+            "tripped_after": false,
+            "result_head": "规划完成，实施计划已写入 `.s4/plan.md`,工作树除 `.s4/` 外零改动(与任务快照一致，未产生 `__pycache__`)。\n\n**任务理解**：为四条比亚迪秦真实查询(防盗系统 ECU 端子图 / 行李箱盖调整 / 窗控系统 / 窗控系统故障症状表)建立全合成、自包含的可复现检索基准——语料与断言双层：cases 文件沿用 `run_retrieval_benchmark.py` 的 top-1 判据断言专用证据居首，单测内再直接 `search` 断言“证据严格排在指定泛匹配弱 token 干扰之前、且干扰确被召回”。不设 `required_filters`,让全部 chunk 同场竞技，排序断言才有鉴别力。检索器本体零改动。\n\n**规划期三个决定性发现**(均已写进计划，含数据)：\n\n1. **现有基线必红**:`data/` 整体被 gitignore,现有测试引用的两个 data 文件在本工作树不存在，实测 `FileNotFoundError`。因此新基准必须自包含于 `scripts/tests/fixtures/`(该路径无 ignore 规则，可 add),并计划给既有用例加 `skipUnless` 数据存在守卫(数据在时行为不变，不删逻辑)——这是对允许路径内既有测试的最小必要改动，计划中已单列说明。\n2. **语料设计已在规划期用内联探针定稿**(不落盘)：11 个 chunk(4 证据 + 7 干扰：目录弱 token 页、跨系统空调端子图、流程碎片、页眉、系统框图泛页、拆装页)。检索器现有的领域加分项(`ecu_terminal_reference` +3.75、`故障症状表` +3.0、`行李箱盖调整` +2.8、`窗控系统` +2.6、碎片惩罚 -1.2)足以让证据稳定居首，**四查询最小分差 ≥2**(13.794/11"
+          },
+          {
+            "stage": "implement",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 648550,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 20,
+              "inputTokens": 1171232,
+              "outputTokens": 34402,
+              "totalTokens": 1205634,
+              "cacheReadTokens": 1104512,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 101122,
+            "cost_yuan": "4.0449",
+            "tripped_after": false,
+            "result_head": "任务完成。按 `.s4/plan.md` 冻结版实现了秦检索基准试点，全部验收通过，`.s4/final.md` 与 `.s4/implement.md` 已写。\n\n**改动(全部在允许路径内，检索器本体零改动)**\n\n- 新增 `scripts/tests/fixtures/qin_synthetic_chunks.jsonl`:11 条合成 chunk(4 条专用证据 + 7 条干扰：目录弱 token、跨系统同型端子图、流程碎片、页眉、系统泛页、同子系统拆装页)，已 `git add` 入暂存\n- 新增 `scripts/tests/fixtures/qin_retrieval_benchmark.jsonl`:4 条 cases,沿用 `run_retrieval_benchmark.py` 的字段格式、不设 `required_filters`,已 `git add` 入暂存\n- 修改 `scripts/tests/test_retrieval_benchmark.py`(按规则不入暂存)：既有 demo 用例加 `skipUnless` 数据存在性守卫(本工作树 `data/` 被忽略，该测试必红)；新增 `QinSyntheticRetrievalBenchmarkTest` 4 个用例，每个先断言 `run_benchmark` 通过且 top-1 为证据 chunk,再直接用 `LocalRetriever.search` 断言所有声明干扰被召回且严格排在证据之后\n\n**验收结果(逐条见 final.md)**\n\n- 先红后绿：夹具缺失时 4 用例 `FileNotFoundError`(exit 1)→ 建夹具后 `Ran 5 tests, OK (skipped=1)`(exit 0)\n- CLI 基准:`passed=4, total=4, pass"
+          },
+          {
+            "stage": "verify",
+            "budget_error": "Budget factor tokens is exhausted for task PT-02",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 18,
+              "inputTokens": 667829,
+              "outputTokens": 13335,
+              "totalTokens": 681164,
+              "cacheReadTokens": 631680,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 49484,
+            "cost_yuan_attempted": "1.9794",
+            "wall_ms": 269321,
+            "result_head": "验证审查完成，结论已写入 `.s4/review.md`:**验收通过,无阻塞性缺陷,无需修复项**。\n\n## 复核结果摘要\n\n**边界合规(全部 ✅)**:相对 HEAD `3682f2c` 的全部改动仅限 3 个允许路径(两个新夹具 + 测试文件，106 行纯新增);`docs/design/**`、`packages/fleet_control/**`、`reports/**` 及检索器本体、`run_retrieval_benchmark.py` 零改动；暂存区恰为两个新夹具且与工作树内容一致；无新 commit/push。\n\n**验收命令独立重跑(逐条退出码，已贴入 review.md)**:\n- 单测 `unittest scripts.tests.test_retrieval_benchmark -v` → 4 个新用例全 ok + 1 个既有用例正确 skip,**exit"
+          }
+        ],
+        "arm": "B",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl",
+          "scripts/tests/fixtures/qin_synthetic_chunks.jsonl",
+          "scripts/tests/test_retrieval_benchmark.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_retrieval_benchmark.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/run_retrieval_benchmark.py",
+              "--chunks",
+              "scripts/tests/fixtures/qin_synthetic_chunks.jsonl",
+              "--cases",
+              "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": "{\n  \"passed\": 4,\n  \"total\": 4,\n  \"pass_rate\": 1.0,\n  \"outcomes\": [\n    {\n      \"case_id\": \"qin_2018_anti_theft_ecu_terminal\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_anti_theft_ecu_terminal\",\n      \"top_score\": 15.99\n    },\n    {\n      \"case_id\": \"qin_trunk_lid_adjustment\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_trunk_lid_adjustment\",\n      \"top_score\": 11.3556\n    },\n    {\n      \"case_id\": \"qin_window_control_system\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_window_diagnostic_entry\",\n      \"top_score\": 15.0444\n    },\n    {\n      \"case_id\": \"qin_window_symptom_table\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_window_diagnostic_entry\",\n      \"top_score\": 13.5793\n    }\n  ]\n}\n"
+          },
+          {
+            "kind": "tracked_files",
+            "patterns": [
+              "scripts/tests/fixtures/qin_*.jsonl"
+            ],
+            "found": [
+              "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl",
+              "scripts/tests/fixtures/qin_synthetic_chunks.jsonl"
+            ],
+            "ok": true
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T03:37:49.426049Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "scripts/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T04:03:29.171308Z",
+  "fail_reason": "budget_tripped_before_attempt",
+  "budget_used": {
+    "tokens": 197338,
+    "cost_amount": "7.8935",
+    "currency": "CNY",
+    "wall_ms": 1269540,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 246822,
+    "wall_ms": 1538861
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T03:37:49Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T03:48:10Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 96216,
+        "cost_amount": "3.8486",
+        "wall_ms": 620990
+      }
+    },
+    {
+      "at": "2026-10-27T03:58:59Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 101122,
+        "cost_amount": "4.0449",
+        "wall_ms": 648550
+      }
+    },
+    {
+      "at": "2026-10-27T04:03:28Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T04:03:28Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

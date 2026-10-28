@@ -1,0 +1,76 @@
+{
+  "attempt": 3,
+  "started_at": "2026-10-27T07:00:34.570675Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 18846,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "implement",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 15159,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "verify",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 21539,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "fix",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 17352,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "C"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "web_acceptance",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/run_web_acceptance_cases.py",
+          "--api-base",
+          "http://127.0.0.1:21010"
+        ],
+        "exit": 1,
+        "ok": false,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": []
+  }
+}

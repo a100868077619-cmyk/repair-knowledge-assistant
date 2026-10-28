@@ -1,0 +1,90 @@
+{
+  "anon_id": "R026",
+  "task": "PT-06",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_technical_card.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/technical-card.test.mjs"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": " execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n# [Vue warn]: resolveComponent can only be used in render() or setup().\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n# [Vue warn]: resolveComponent can only be used in render() or setup().\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n# [Vue warn]: resolveComponent can only be used in render() or setup().\n# [Vue warn]: withDirectives can only be used inside render functions.\n# [Vue warn]: withDirectives can only be used inside render functions.\n# Subtest: technical card posts catalog ids and intent, never label-only scope\nok 1 - technical card posts catalog ids and intent, never label-only scope\n  ---\n  duration_ms: 2.840587\n  type: 'test'\n  ...\n# Subtest: technical card sanitizes non-string scope fields into honest empty values\nok 2 - technical card sanitizes non-string scope fields into honest empty values\n  ---\n  duration_ms: 0.266779\n  type: 'test'\n  ...\n# Subtest: technical card view renders the material-unit-type section when ready\nok 3 - technical card view renders the material-unit-type section when ready\n  ---\n  duration_ms: 135.845827\n  type: 'test'\n  ...\n# Subtest: technical card view renders material-unit-type section as missing without chips\nok 4 - technical card view renders material-unit-type section as missing without chips\n  ---\n  duration_ms: 2.739866\n  type: 'test'\n  ...\n# Subtest: technical card view omits material-unit-type section for legacy payloads\nok 5 - technical card view omits material-unit-type section for legacy payloads\n  ---\n  duration_ms: 2.930587\n  type: 'test'\n  ...\n1..5\n# tests 5\n# suites 0\n# pass 5\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 464.759133\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "- tests"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "apps/client-web/src/views/TechnicalCardView.vue",
+          "apps/client-web/tests/technical-card.test.mjs",
+          "services/api-query/src/api_query/app.py",
+          "services/api-query/tests/test_technical_card.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

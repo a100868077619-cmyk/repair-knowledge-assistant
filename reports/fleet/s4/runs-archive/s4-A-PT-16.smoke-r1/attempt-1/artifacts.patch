@@ -1,0 +1,735 @@
+diff --git a/scripts/check_secrets_static.py b/scripts/check_secrets_static.py
+new file mode 100644
+index 0000000..1bb1bae
+--- /dev/null
++++ b/scripts/check_secrets_static.py
+@@ -0,0 +1,382 @@
++#!/usr/bin/env python3
++"""Static secret/credential scanner: detection only, strictly offline.
++
++Scans the files under ``--paths`` (files or directories) for common
++credential shapes:
++
++* cloud AccessKey IDs (Alibaba Cloud / AWS style prefixes)
++* platform tokens (GitHub / Slack / Google API key style prefixes)
++* PEM / OpenSSH private key block headers
++* signed JWT literals
++* user:password credentials embedded in URLs
++* literal assignments whose key names a secret and whose value looks
++  like a credential (quoted values, or KEY=value environment style)
++
++Placeholder values are ignored: mask runs, single-character runs, URL
++values, values containing template/bracket syntax, and values carrying
++common placeholder words. While walking directories, entries that only
++hold dependencies, caches, or version-control data are skipped; a path
++given explicitly as a file is always scanned. Binary files (NUL byte in
++the first 8 KiB) and files above 20 MiB are skipped and counted.
++
++The scanner never edits files and never opens network connections.
++Matched values are masked before printing.
++
++Exit codes:
++    0  no findings
++    1  at least one finding
++    2  usage error, unknown path, or a file could not be read
++"""
++
++from __future__ import annotations
++
++import argparse
++import os
++import re
++import sys
++from collections.abc import Iterator, Sequence
++from dataclasses import dataclass, field
++
++SKIPPED_DIR_NAMES = frozenset(
++    {
++        ".git",
++        ".hg",
++        ".svn",
++        ".venv",
++        "venv",
++        "node_modules",
++        "__pycache__",
++        ".mypy_cache",
++        ".pytest_cache",
++        ".ruff_cache",
++        ".tox",
++        ".eggs",
++        "dist",
++        "build",
++        ".next",
++        ".turbo",
++        ".cache",
++    }
++)
++
++MAX_SCAN_BYTES = 20 * 1024 * 1024
++BINARY_SNIFF_BYTES = 8192
++
++
++@dataclass(frozen=True)
++class Finding:
++    path: str
++    line: int
++    rule_id: str
++    masked_value: str
++
++
++@dataclass
++class ScanReport:
++    findings: list[Finding] = field(default_factory=list)
++    scanned_files: int = 0
++    skipped_files: int = 0
++    skipped_dirs: int = 0
++    errors: list[str] = field(default_factory=list)
++
++
++@dataclass(frozen=True)
++class ShapeRule:
++    rule_id: str
++    pattern: re.Pattern
++    prefix_len: int = 0  # fixed marker stripped before placeholder checks
++    require_digit: bool = False
++    check_placeholder: bool = True
++
++
++SHAPE_RULES: tuple[ShapeRule, ...] = (
++    ShapeRule(
++        "aliyun_access_key_id",
++        re.compile(r"\bLTAI[0-9A-Za-z]{14,30}\b"),
++        prefix_len=4,
++    ),
++    ShapeRule(
++        "aws_access_key_id",
++        re.compile(r"\bA(?:KIA|SIA)[0-9A-Z]{16}\b"),
++        prefix_len=4,
++    ),
++    ShapeRule(
++        "github_token",
++        re.compile(r"\bgh[pousr]_[A-Za-z0-9]{16,255}\b"),
++        prefix_len=4,
++    ),
++    ShapeRule(
++        "google_api_key",
++        re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
++        prefix_len=4,
++    ),
++    ShapeRule(
++        "slack_token",
++        re.compile(r"\bxox[baprs]-[0-9A-Za-z\-]{10,}\b"),
++        prefix_len=5,
++    ),
++    ShapeRule(
++        "jwt_literal",
++        re.compile(r"\beyJ[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}\b"),
++    ),
++    ShapeRule(
++        "private_key_block",
++        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"),
++        check_placeholder=False,
++    ),
++    ShapeRule(
++        "credential_in_url",
++        re.compile(r"\bhttps?://[^/\s:@]+:[^/\s:@]{8,}@"),
++        require_digit=True,
++    ),
++)
++
++_PLACEHOLDER_MARKERS = (
++    "your",
++    "example",
++    "sample",
++    "placeholder",
++    "changeme",
++    "change_me",
++    "change-me",
++    "dummy",
++    "fake",
++    "synthetic",
++    "notreal",
++    "not_real",
++    "not-a-real",
++    "insert",
++    "todo",
++    "fixme",
++    "replace",
++    "redact",
++    "xxxx",
++)
++
++_MASK_RUN = re.compile(r"^[*_xX#\-.$?]+$")
++
++# A key name flags a value as secret when one of its `_-.`-separated
++# components, or one adjacent component pair, matches this set.
++_SECRET_KEYWORDS = frozenset(
++    {
++        "secret",
++        "secrets",
++        "secretkey",
++        "token",
++        "tokens",
++        "password",
++        "passwd",
++        "passphrase",
++        "apikey",
++        "apitoken",
++        "credential",
++        "credentials",
++        "accesskey",
++        "accesstoken",
++        "appsecret",
++        "clientsecret",
++        "privatekey",
++        "refreshtoken",
++        "authtoken",
++        "bearertoken",
++        "signingkey",
++    }
++)
++
++_QUOTED_ASSIGNMENT_RE = re.compile(
++    r"""
++    ^ [ \t]*
++    (?:-[ \t]+)?
++    (?:export[ \t]+|ENV[ \t]+|env[ \t]+)?
++    ["']? (?P<name> [A-Za-z][A-Za-z0-9_.\-]* ) ["']?
++    [ \t]*
++    (?:
++        : [^=\n]{0,60} =
++        |
++        [:=]
++    )
++    [ \t]*
++    (?P<q> ["'] ) (?P<value> [^"'\n\s]{16,} ) (?P=q)
++    """,
++    re.VERBOSE | re.IGNORECASE,
++)
++
++_ENV_ASSIGNMENT_RE = re.compile(
++    r"""
++    ^ [ \t]*
++    (?:-[ \t]+)?
++    (?:export[ \t]+|ENV[ \t]+)?
++    (?P<name> [A-Z][A-Z0-9_]{2,} )
++    [ \t]* = [ \t]*
++    (?P<value> [0-9A-Za-z_\-+.\/~]{16,} )
++    (?:[ \t]+[#;][^\n]*)? [ \t]* $
++    """,
++    re.VERBOSE,
++)
++
++
++def _looks_like_placeholder(value: str) -> bool:
++    lowered = value.lower()
++    if _MASK_RUN.fullmatch(value):
++        return True
++    if len(set(value)) <= 1:
++        return True
++    if any(char in value for char in "<>${}%"):
++        return True
++    return any(marker in lowered for marker in _PLACEHOLDER_MARKERS)
++
++
++def _has_secret_keyword(name: str) -> bool:
++    parts = [part for part in re.split(r"[_\-. ]+", name.lower()) if part]
++    singles = set(parts)
++    pairs = {parts[i] + parts[i + 1] for i in range(len(parts) - 1)}
++    return bool((singles | pairs) & _SECRET_KEYWORDS)
++
++
++def _mask(value: str) -> str:
++    if len(value) <= 6:
++        return "*" * len(value)
++    return f"{value[:3]}{'*' * 6}({len(value)} chars){value[-2:]}"
++
++
++def _assigned_credential(line: str) -> str | None:
++    for pattern in (_QUOTED_ASSIGNMENT_RE, _ENV_ASSIGNMENT_RE):
++        match = pattern.match(line)
++        if match is None:
++            continue
++        name = match.group("name")
++        value = match.group("value")
++        if not _has_secret_keyword(name):
++            continue
++        # A URL value names an endpoint, not a credential literal.
++        if value.lower().startswith(("http://", "https://")):
++            continue
++        if _looks_like_placeholder(value):
++            continue
++        return value
++    return None
++
++
++def scan_text(text: str, path: str) -> list[Finding]:
++    findings: list[Finding] = []
++    for line_no, line in enumerate(text.splitlines(), start=1):
++        for shape in SHAPE_RULES:
++            for match in shape.pattern.finditer(line):
++                matched = match.group(0)
++                if shape.check_placeholder:
++                    body = matched[shape.prefix_len :]
++                    if _looks_like_placeholder(body):
++                        continue
++                    if shape.require_digit and not any(c.isdigit() for c in body):
++                        continue
++                findings.append(
++                    Finding(path, line_no, shape.rule_id, _mask(matched))
++                )
++        assigned = _assigned_credential(line)
++        if assigned is not None:
++            # Rule id inlined: a module-level constant assignment would
++            # trip the assignment rule when the scanner scans itself.
++            findings.append(
++                Finding(
++                    path, line_no, "assigned_credential_literal", _mask(assigned)
++                )
++            )
++    return findings
++
++
++def _iter_input_files(root: str, report: ScanReport) -> Iterator[str]:
++    if os.path.isfile(root):
++        yield root
++        return
++    if not os.path.isdir(root):
++        report.errors.append(f"{root}: not a file or directory")
++        return
++    for dirpath, dirnames, filenames in os.walk(root):
++        kept = [name for name in sorted(dirnames) if name not in SKIPPED_DIR_NAMES]
++        report.skipped_dirs += len(dirnames) - len(kept)
++        dirnames[:] = kept
++        for filename in sorted(filenames):
++            yield os.path.join(dirpath, filename)
++
++
++def scan_paths(paths: Sequence[str]) -> ScanReport:
++    report = ScanReport()
++    seen: set[str] = set()
++    for root in paths:
++        for file_path in _iter_input_files(root, report):
++            absolute = os.path.abspath(file_path)
++            if absolute in seen:
++                continue
++            seen.add(absolute)
++            try:
++                with open(file_path, "rb") as handle:
++                    data = handle.read(MAX_SCAN_BYTES + 1)
++            except OSError as exc:
++                report.errors.append(f"{file_path}: cannot read: {exc}")
++                continue
++            if len(data) > MAX_SCAN_BYTES:
++                report.skipped_files += 1
++                continue
++            if b"\x00" in data[:BINARY_SNIFF_BYTES]:
++                report.skipped_files += 1
++                continue
++            report.scanned_files += 1
++            text = data.decode("utf-8", errors="replace")
++            report.findings.extend(scan_text(text, file_path))
++    return report
++
++
++def format_report(report: ScanReport) -> str:
++    lines = [
++        f"{finding.path}:{finding.line}: {finding.rule_id}: "
++        f"suspicious literal {finding.masked_value}"
++        for finding in sorted(
++            report.findings, key=lambda item: (item.path, item.line, item.rule_id)
++        )
++    ]
++    lines.append(
++        "secrets-scan: "
++        f"scanned={report.scanned_files} "
++        f"skipped_files={report.skipped_files} "
++        f"skipped_dirs={report.skipped_dirs} "
++        f"findings={len(report.findings)}"
++    )
++    return "\n".join(lines)
++
++
++def main(argv: Sequence[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        prog="check_secrets_static.py",
++        description=(
++            "Detect common secret/credential patterns under the given paths "
++            "(read-only, offline)."
++        ),
++    )
++    parser.add_argument(
++        "--paths",
++        nargs="+",
++        required=True,
++        metavar="PATH",
++        help="files or directories to scan",
++    )
++    try:
++        args = parser.parse_args(argv)
++    except SystemExit as exc:
++        return int(exc.code)
++
++    for path in args.paths:
++        if not os.path.exists(path):
++            print(f"check_secrets_static: no such path: {path}", file=sys.stderr)
++            return 2
++
++    report = scan_paths(args.paths)
++    print(format_report(report))
++    for error in report.errors:
++        print(f"check_secrets_static: {error}", file=sys.stderr)
++    if report.errors:
++        return 2
++    return 1 if report.findings else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/tests/fixtures/secrets_scan_clean/binary/sample.bin b/scripts/tests/fixtures/secrets_scan_clean/binary/sample.bin
+new file mode 100644
+index 0000000..ca08567
+Binary files /dev/null and b/scripts/tests/fixtures/secrets_scan_clean/binary/sample.bin differ
+diff --git a/scripts/tests/fixtures/secrets_scan_clean/config/env.example b/scripts/tests/fixtures/secrets_scan_clean/config/env.example
+new file mode 100644
+index 0000000..5f06f64
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_clean/config/env.example
+@@ -0,0 +1,5 @@
++# Copy to .env and fill in real values outside version control.
++OSS_ACCESS_KEY_ID=LTAI_REDACTED
++OSS_ACCESS_KEY_SECRET=xxxxREDACTED_SECRET
++GITHUB_TOKEN=REDACTED_SECRET
++API_BASE=http://127.0.0.1:8080
+diff --git a/scripts/tests/fixtures/secrets_scan_clean/notes/architecture.md b/scripts/tests/fixtures/secrets_scan_clean/notes/architecture.md
+new file mode 100644
+index 0000000..ce27497
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_clean/notes/architecture.md
+@@ -0,0 +1,6 @@
++# 密钥管理约定
++
++- AccessKeySecret 只能通过环境变量或凭据代理注入,禁止写进仓库。
++- 出现 LTAI 前缀的字符串一律视为高危,需要立即轮换。
++- GitHub personal token(ghp_ 前缀)不得出现在日志与文档中。
++- 示例:password: <填入真实值>(不要提交)
+diff --git a/scripts/tests/fixtures/secrets_scan_clean/python/env_read.py b/scripts/tests/fixtures/secrets_scan_clean/python/env_read.py
+new file mode 100644
+index 0000000..0f669b3
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_clean/python/env_read.py
+@@ -0,0 +1,14 @@
++"""Reads credentials from the environment; no literals here."""
++
++from __future__ import annotations
++
++import os
++
++OSS_ACCESS_KEY_ID = os.environ["OSS_ACCESS_KEY_ID"]
++OSS_ACCESS_KEY_SECRET = os.environ.get("OSS_ACCESS_KEY_SECRET", "")
++API_TOKEN = os.getenv("API_TOKEN")
++SECRET_KEY: str = os.environ["DJANGO_SECRET_KEY"]
++
++
++def _auth_header(token: str) -> dict[str, str]:
++    return {"Authorization": f"Bearer {token}"}
+diff --git a/scripts/tests/fixtures/secrets_scan_clean/python/placeholder_config.py b/scripts/tests/fixtures/secrets_scan_clean/python/placeholder_config.py
+new file mode 100644
+index 0000000..1dbdeb4
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_clean/python/placeholder_config.py
+@@ -0,0 +1,15 @@
++"""Template config: placeholder values only, the scanner must stay silent."""
++
++from __future__ import annotations
++
++API_KEY = "REPLACE_WITH_YOUR_API_KEY"
++DB_PASSWORD = "********"
++OSS_ACCESS_KEY_ID = "LTAI_REDACTED"
++EXAMPLE_TOKEN = "REDACTED_SECRET"
++WECHAT_APP_SECRET = "<在此填入 appsecret>"
++MODEL_TOKEN_LIMIT = 16384
++SORT_KEY = "material_unit_sort_v2"
++
++
++def load_secret() -> str:
++    return ""  # secrets come from the credential broker at runtime
+diff --git a/scripts/tests/fixtures/secrets_scan_clean/web/client.ts b/scripts/tests/fixtures/secrets_scan_clean/web/client.ts
+new file mode 100644
+index 0000000..7fb9133
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_clean/web/client.ts
+@@ -0,0 +1,6 @@
++// Reads tokens from the auth store; no credential literals.
++export function authHeaders(): Record<string, string> {
++  const token = getAccessToken();
++  const trace = "x-trace-id-0000111122223333";
++  return { Authorization: `Bearer ${token}`, "X-Trace-Id": trace };
++}
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/env/deploy.env b/scripts/tests/fixtures/secrets_scan_dirty/env/deploy.env
+new file mode 100644
+index 0000000..876de91
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/env/deploy.env
+@@ -0,0 +1,7 @@
++# Fabricated deployment secrets for the static scanner fixture.
++# Every value below is self-made and is not a working credential.
++OSS_ACCESS_KEY_ID=LTAI_REDACTED
++OSS_ACCESS_KEY_SECRET=c2VjcmV0REDACTED_SECRET
++GITHUB_TOKEN=ghp_0REDACTED_SECRET
++DATABASE_PASSWORD=c2VjcmV0LWRiLXBhc3N3b3JkLW5vdC1yZWFs
++export OSS_SESSION_TOKEN=c2VjREDACTED_SECRET
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/json/integrations.json b/scripts/tests/fixtures/secrets_scan_dirty/json/integrations.json
+new file mode 100644
+index 0000000..aeb7109
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/json/integrations.json
+@@ -0,0 +1,5 @@
++{
++  "api_key": "ZmFrZUFwaUtleU5vdFJlYWwZmq4",
++  "slack_token": "REDACTED_SECRET",
++  "timeout_seconds": 30
++}
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/keys/fake_openssh_key.txt b/scripts/tests/fixtures/secrets_scan_dirty/keys/fake_openssh_key.txt
+new file mode 100644
+index 0000000..74b4dac
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/keys/fake_openssh_key.txt
+@@ -0,0 +1,3 @@
++-----BEGIN OPENSSH PRIVATE KEY-----
++b3BlbnNzaC1rZXktdjEAAAAABmZha2VrZXkwMDAxMg==
++-----END OPENSSH PRIVATE KEY-----
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/notes/handover.md b/scripts/tests/fixtures/secrets_scan_dirty/notes/handover.md
+new file mode 100644
+index 0000000..573e1b9
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/notes/handover.md
+@@ -0,0 +1,5 @@
++# 交接笔记(全部为自造的假数据)
++
++- 旧环境遗留的 AWS AccessKey ID:AKIA1234567890ABCDEF
++- 构建机拉包地址(假):https://ci-user:F4k3B44sc9@artifacts.internal.example/
++- 纯文本备注,不含其他凭证形态。
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/python/oss_settings.py b/scripts/tests/fixtures/secrets_scan_dirty/python/oss_settings.py
+new file mode 100644
+index 0000000..0144218
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/python/oss_settings.py
+@@ -0,0 +1,17 @@
++"""Fixture module containing fabricated secrets (scanner test data)."""
++
++from __future__ import annotations
++
++import os
++
++OSS_SECRET_TOKEN: str = "c2VjcmV0LXRva2VuLW5vdC1yZWFsMQ"
++
++FAKE_RSA_PRIVATE_KEY = """-----BEGIN RSA PRIVATE KEY-----
++ZmFrZUtleU5vdFJlYWwwMDAxMjM0NTY3ODlBYkNkRWZn
++ZmFrZUtleU5vdFJlYWwwMDAxMjM0NTY3ODlBYkNkRWZn
++-----END RSA PRIVATE KEY-----
++"""
++
++
++def secret_from_env() -> str:
++    return os.environ["OSS_ACCESS_KEY_SECRET"]
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/tokens/session_token.txt b/scripts/tests/fixtures/secrets_scan_dirty/tokens/session_token.txt
+new file mode 100644
+index 0000000..8f05cc2
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/tokens/session_token.txt
+@@ -0,0 +1,3 @@
++fabricated bearer token for the scanner fixture (self-made, not real):
++
++eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLXRlc3QifQ.0000123456789AbCdEfGhIjKlMnOpQrStU
+diff --git a/scripts/tests/fixtures/secrets_scan_dirty/yaml/wechat_app.yaml b/scripts/tests/fixtures/secrets_scan_dirty/yaml/wechat_app.yaml
+new file mode 100644
+index 0000000..270a718
+--- /dev/null
++++ b/scripts/tests/fixtures/secrets_scan_dirty/yaml/wechat_app.yaml
+@@ -0,0 +1,7 @@
++# Fabricated WeChat / map-service credentials (scanner test data).
++wechat:
++  appid: "wx0000123456789abcd"
++  app_secret: "0f1e2d3c4b5a00000000deadbeefcafe"
++map_service:
++  google_api_key: "AIza0000123456789AbCdEfGhIjKlMnOpQrStUv"
++  enabled: true
+diff --git a/scripts/tests/test_check_secrets_static.py b/scripts/tests/test_check_secrets_static.py
+new file mode 100644
+index 0000000..b36abd2
+--- /dev/null
++++ b/scripts/tests/test_check_secrets_static.py
+@@ -0,0 +1,172 @@
++from __future__ import annotations
++
++import contextlib
++import io
++import tempfile
++import unittest
++from pathlib import Path
++
++from scripts import check_secrets_static as scanner
++
++FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
++DIRTY_DIR = FIXTURES_DIR / "secrets_scan_dirty"
++CLEAN_DIR = FIXTURES_DIR / "secrets_scan_clean"
++
++# Every (fixture file, rule) pair planted in the dirty tree. The dirty
++# fixture only contains self-made fake values, so the observed pairs must
++# match this set exactly: every planted secret fires its rule, and no
++# unplanned rule fires anywhere.
++EXPECTED_DIRTY_FINDINGS = {
++    ("env/deploy.env", "aliyun_access_key_id"),
++    ("env/deploy.env", "github_token"),
++    ("env/deploy.env", "assigned_credential_literal"),
++    ("python/oss_settings.py", "assigned_credential_literal"),
++    ("python/oss_settings.py", "private_key_block"),
++    ("json/integrations.json", "assigned_credential_literal"),
++    ("json/integrations.json", "slack_token"),
++    ("yaml/wechat_app.yaml", "assigned_credential_literal"),
++    ("yaml/wechat_app.yaml", "google_api_key"),
++    ("notes/handover.md", "aws_access_key_id"),
++    ("notes/handover.md", "credential_in_url"),
++    ("tokens/session_token.txt", "jwt_literal"),
++    ("keys/fake_openssh_key.txt", "private_key_block"),
++}
++
++# Self-made fake values planted in the dirty fixture; none is a working
++# credential, and none may appear verbatim in scanner output.
++PLANTED_FAKE_VALUES = [
++    "LTAI_REDACTED",
++    "AKIA1234567890ABCDEF",
++    "ghp_0000123456789AbCdEfGhIjKlMnOpQrStU",
++    "AIza0000123456789AbCdEfGhIjKlMnOpQrStUv",
++    "xoxb-0000123456789AbCdEfGhIjKlMnOp",
++    "c2VjcmV0LXBsYXlib29rLW5vdC1yZWFs",
++    "c2VjcmV0LWRiLXBhc3N3b3JkLW5vdC1yZWFs",
++    "c2VjcmV0LXNlc3Npb25ub3RyZWFs",
++    "c2VjcmV0LXRva2VuLW5vdC1yZWFsMQ",
++    "ZmFrZUFwaUtleU5vdFJlYWwZmq4",
++    "0f1e2d3c4b5a00000000deadbeefcafe",
++    "F4k3B44sc9",
++    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLXRlc3QifQ.0000123456789AbCdEfGhIjKlMnOpQrStU",
++]
++
++
++class CheckSecretsStaticTests(unittest.TestCase):
++    def test_dirty_fixture_hits_exactly_expected_rules(self) -> None:
++        report = scanner.scan_paths([str(DIRTY_DIR)])
++        self.assertEqual(report.errors, [])
++        observed = set()
++        for finding in report.findings:
++            rel = Path(finding.path).resolve().relative_to(DIRTY_DIR).as_posix()
++            observed.add((rel, finding.rule_id))
++        self.assertEqual(observed, EXPECTED_DIRTY_FINDINGS)
++
++    def test_dirty_fixture_reports_file_and_line(self) -> None:
++        report = scanner.scan_paths([str(DIRTY_DIR)])
++        env_file = DIRTY_DIR / "env" / "deploy.env"
++        lines = env_file.read_text(encoding="utf-8").splitlines()
++        expected_line = next(i for i, line in enumerate(lines, 1) if "LTAI" in line)
++        hits = [f for f in report.findings if f.rule_id == "aliyun_access_key_id"]
++        self.assertEqual(len(hits), 1)
++        self.assertEqual(hits[0].line, expected_line)
++        self.assertTrue(hits[0].path.endswith("deploy.env"))
++
++    def test_single_file_path_is_scanned(self) -> None:
++        report = scanner.scan_paths([str(DIRTY_DIR / "env" / "deploy.env")])
++        self.assertEqual(report.errors, [])
++        rules = {finding.rule_id for finding in report.findings}
++        self.assertEqual(
++            rules,
++            {"aliyun_access_key_id", "github_token", "assigned_credential_literal"},
++        )
++
++    def test_masked_output_hides_planted_values(self) -> None:
++        report = scanner.scan_paths([str(DIRTY_DIR)])
++        rendered = scanner.format_report(report)
++        for planted in PLANTED_FAKE_VALUES:
++            self.assertNotIn(planted, rendered)
++
++    def test_clean_tree_has_zero_findings(self) -> None:
++        report = scanner.scan_paths([str(CLEAN_DIR)])
++        self.assertEqual(report.errors, [])
++        self.assertEqual(report.findings, [])
++
++    def test_clean_tree_file_counts_and_binary_skip(self) -> None:
++        report = scanner.scan_paths([str(CLEAN_DIR)])
++        # 5 text files scanned; the NUL-byte sample.bin must be skipped.
++        self.assertEqual(report.scanned_files, 5)
++        self.assertEqual(report.skipped_files, 1)
++
++    def test_env_style_assignment_detected(self) -> None:
++        findings = scanner.scan_text(
++            'OLD_PASSWORD=AbCdEfGhIjKlMnOpQrSt\n', "<memory>"
++        )
++        self.assertEqual([f.rule_id for f in findings], ["assigned_credential_literal"])
++        self.assertEqual(findings[0].line, 1)
++
++    def test_quoted_assignment_detected(self) -> None:
++        findings = scanner.scan_text(
++            'OSS_SECRET_TOKEN: str = "c2VjcmV0LXRva2VuLW5vdC1yZWFs"\n', "<memory>"
++        )
++        self.assertEqual([f.rule_id for f in findings], ["assigned_credential_literal"])
++
++    def test_non_secret_key_names_ignored(self) -> None:
++        findings = scanner.scan_text(
++            'SORT_KEY=AbCdEfGhIjKlMnOpQrSt\n', "<memory>"
++        )
++        self.assertEqual(findings, [])
++
++    def test_dependency_directories_are_skipped(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            package = Path(tmp) / "node_modules" / "lib"
++            package.mkdir(parents=True)
++            (package / "tokens.js").write_text(
++                'const token = "REDACTED_SECRET";\n',
++                encoding="utf-8",
++            )
++            report = scanner.scan_paths([tmp])
++            self.assertEqual(report.findings, [])
++            self.assertGreaterEqual(report.skipped_dirs, 1)
++
++    def test_duplicate_roots_are_scanned_once(self) -> None:
++        once = scanner.scan_paths([str(DIRTY_DIR)])
++        twice = scanner.scan_paths([str(DIRTY_DIR), str(DIRTY_DIR)])
++        self.assertEqual(len(once.findings), len(twice.findings))
++
++    def test_has_secret_keyword(self) -> None:
++        self.assertTrue(scanner._has_secret_keyword("OSS_ACCESS_KEY_SECRET"))
++        self.assertTrue(scanner._has_secret_keyword("api_key"))
++        self.assertTrue(scanner._has_secret_keyword("apiKey"))
++        self.assertTrue(scanner._has_secret_keyword("db-password"))
++        self.assertFalse(scanner._has_secret_keyword("SORT_KEY"))
++        self.assertFalse(scanner._has_secret_keyword("SECRETARY"))
++        self.assertFalse(scanner._has_secret_keyword("tokenizer"))
++
++    def test_looks_like_placeholder(self) -> None:
++        self.assertTrue(scanner._looks_like_placeholder("XXXXXXXXXXXXXXXX"))
++        self.assertTrue(scanner._looks_like_placeholder("0000000000000000"))
++        self.assertTrue(scanner._looks_like_placeholder("REPLACE_WITH_YOUR_KEY"))
++        self.assertFalse(scanner._looks_like_placeholder("c2VjcmV0LXBsYXlib29rLW5vdC1yZWFs"))
++        self.assertFalse(scanner._looks_like_placeholder("AbCdEfGhIjKlMnOpQrSt"))
++
++    def test_url_valued_assignment_ignored(self) -> None:
++        findings = scanner.scan_text(
++            'token_url = "https://api.internal.svc/v1/tokens"\n', "<memory>"
++        )
++        self.assertEqual(findings, [])
++
++    def test_cli_exit_codes(self) -> None:
++        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
++            io.StringIO()
++        ):
++            self.assertEqual(scanner.main(["--paths", str(CLEAN_DIR)]), 0)
++            self.assertEqual(scanner.main(["--paths", str(DIRTY_DIR)]), 1)
++            self.assertEqual(scanner.main(["--paths", str(CLEAN_DIR / "nope.txt")]), 2)
++            self.assertEqual(scanner.main([]), 2)
++            self.assertEqual(
++                scanner.main(["--paths", str(DIRTY_DIR), "--wat"]), 2
++            )
++
++
++if __name__ == "__main__":
++    unittest.main()

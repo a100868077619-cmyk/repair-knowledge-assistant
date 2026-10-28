@@ -1,0 +1,450 @@
+diff --git a/config/taxonomy/fuel.cn.json b/config/taxonomy/fuel.cn.json
+new file mode 100644
+index 0000000..74292c7
+--- /dev/null
++++ b/config/taxonomy/fuel.cn.json
+@@ -0,0 +1,28 @@
++{
++  "version": "0.1.0",
++  "market": "CN",
++  "scope": "fuel_ice_hev",
++  "display_name_cn": "中国境内燃油车型动力类型词表(解析推断用)",
++  "code_alignment": "energy_types codes 与 vehicle_catalog.cn.full.seed.json / catalog.VALID_ENERGY_TYPES 对齐;别名仅收显式类型词,泛词(燃油/fuel)不作为类型判定依据",
++  "energy_types": [
++    {
++      "code": "ICE_GAS",
++      "name_cn": "汽油",
++      "engine_category": "ICE",
++      "aliases": ["汽油", "汽油机", "汽油发动机", "gasoline"]
++    },
++    {
++      "code": "ICE_DIESEL",
++      "name_cn": "柴油",
++      "engine_category": "ICE",
++      "aliases": ["柴油", "柴油机", "柴油发动机", "diesel"]
++    },
++    {
++      "code": "HEV",
++      "name_cn": "油电混合（非插电）",
++      "engine_category": "HEV",
++      "aliases": ["油电混合", "非插电混动", "双擎", "混动", "hev"]
++    }
++  ],
++  "ice_indicators": ["内燃机", "燃油车", "燃油汽车", "汽油车", "柴油车", "internal combustion"]
++}
+diff --git a/infra/aliyun/TAXONOMY_FUEL_DECISION.md b/infra/aliyun/TAXONOMY_FUEL_DECISION.md
+new file mode 100644
+index 0000000..097b014
+--- /dev/null
++++ b/infra/aliyun/TAXONOMY_FUEL_DECISION.md
+@@ -0,0 +1,125 @@
++# 燃油 taxonomy 推断与 upload-form 字段优先级决策记录
++
++状态:已决策(PT-11 实现轮落地)
++日期:2026-10-27
++关联:`infra/aliyun/cloud_parse_worker.py`、`config/taxonomy/fuel.cn.json`(新)、
++`config/taxonomy/nev.cn.json`(禁改,未改)
++
++## 1. 背景与决策问题
++
++解析 worker `_taxonomy_metadata` 原先只加载 NEV 词表
++(`config/taxonomy/nev.cn.json`,scope=`new_energy_only`,excluded_scopes 含
++ICE/diesel/gasoline/non_plugin_hev),燃油文档一律落入
++`classification_status="out_of_scope"`,无任何动力类型元数据,检索端无法按
++动力类型过滤燃油文档。
++
++决策问题:燃油类型/ICE 字段如何进入 taxonomy 元数据?两个候选方案:
++
++- 方案 A「扩展推断」:worker 基于文档内容 + object_key 路径推断燃油类型,
++  由独立燃油词表文件驱动,与 NEV 推断同构。
++- 方案 B「仅依赖 upload-form 字段」:只信上传表单声明的字段,worker 不做
++  燃油类型内容推断。
++
++## 2. 方案 A:扩展推断
++
++worker 在 NEV 推断之后追加燃油 pass(词表 `config/taxonomy/fuel.cn.json`):
++
++- **NEV 先行,燃油词表永不覆盖 NEV 结果**:燃油 pass 仅在 `energy_type`
++  未被 NEV 置位时运行。这同时天然规避"插电混动文档同时含混动/汽油字样"的
++  子串误配(插混必先被 NEV 命中)。
++- 显式类型词(汽油/柴油机/gasoline/diesel/油电混合等)命中 → 置
++  `fuel_type`/`fuel_type_name_cn`/`engine_category` + 镜像 `energy_type`/
++  `energy_type_name_cn`(码与全量目录一致)。
++- ICE 指示词命中(如"燃油车/内燃机")但无类型词 → **显式 unresolved,
++  不猜**:置 `fuel_type="unresolved"`、`engine_category="ICE"`、
++  `classification_status="unresolved"` + note;`energy_type` 保持缺失。
++- 无任何信号 → 行为不变(out_of_scope)。
++
++优点:燃油文档今天就能获得与全量目录对齐的动力元数据;与 NEV 推断同构,
++无新机制;检索过滤立即可用。
++缺点:文本推断存在误配风险 → 用保守别名纪律 + 显式 unresolved + NEV 优先
++守卫 + 反例测试兜住(见 §6)。
++
++## 3. 方案 B:仅依赖 upload-form 字段
++
++只信表单声明,worker 不做燃油类型推断。
++
++优点:声明即真相,零猜测,语义最干净。
++缺点(基于已核实事实,非推测):
++
++1. **表单当前没有动力类型/燃油字段**。`services/api-query` 的
++   `_clean_upload_metadata` 允许字段仅为 vehicle_class/brand_origin/brand/
++   family/model/year/system/doc_type/version/title 及其 label 变体,不含任何
++   燃油/动力字段。
++2. 表单字段经 `_build_upload_object_key` 只编码进 OSS 路径
++   (`raw/brand/<brand>/series/<family>/system/<sys>/doc_type/<dt>/...`,
++   不完整则 `raw/inbox/`),路径中同样没有动力类型维度。
++3. 补表单字段须改 `services/api-query`(本任务允许路径之外,须另行立项);
++   且旁路上传(工具直传 OSS / FC 触发)根本不经表单,该路径下方案 B 永远
++   拿不到燃油元数据。
++4. 若今天选 B,燃油文档继续零动力元数据,PT-11 目标(燃油类型/ICE 字段 →
++   taxonomy 元数据)无法达成。
++
++## 4. 取舍结论
++
++**选方案 A(扩展推断),并吸收方案 B 的长处为字段优先级策略(§5)。**
++
++理由:方案 B 在当前事实下是空转方案(无字段可依赖);方案 A 能立即交付
++目标能力,其风险(误配/猜测)通过四道约束消除:NEV 优先守卫、保守别名
++纪律(泛词不作类型依据)、显式 unresolved(字段缺失不猜)、反例回归测试
++(泛词 fuel/燃油 不得触发分类或 unresolved)。
++
++## 5. upload-form 字段优先级策略(显式规则)
++
++- **P1 表单声明字段优先**:经 object_key 路径到达 worker 的表单声明值
++  (brand/model/system/doc_type)优先——现状即如此:
++  `_metadata_from_raw_path` 的结果后置 update 覆盖内容推断;路径品牌与内容
++  推断冲突时上报 `classification_status="metadata_conflict"`,推断不静默
++  覆盖声明值。
++- **P2 内容推断仅回填表单未声明的维度**:燃油类型今天即此情形(表单无该
++  字段),推断结果只新增 `fuel_type`/`engine_category` 等键,不触碰 P1 键。
++- **P3 无法判定 → 显式 unresolved,绝不猜测**:ICE 指示但类型缺失 →
++  `fuel_type="unresolved"` + `classification_status="unresolved"` + note;
++  `energy_type` 保持缺失,不污染检索过滤用的合法码集。
++- **Future**:表单若增加动力类型声明字段 → 声明值优先(P1 化),内容推断
++  降级为一致性校验(冲突上报而非覆盖)。需改 `services/api-query`,另行立项。
++
++## 6. 词表对齐与刻意分歧
++
++- **码对齐**:`fuel.cn.json` 的 energy_types codes(ICE_GAS/ICE_DIESEL/HEV)
++  与 `config/catalog/vehicle_catalog.cn.full.seed.json` 及
++  `packages/catalog` 的 `VALID_ENERGY_TYPES` 完全一致,不发明新码;
++  `name_cn` 亦取目录原样(HEV 用全角括号"油电混合（非插电）")。
++- **刻意分歧——不采用目录的宽松别名**:全量目录 ICE_GAS 别名含泛词"燃油"
++  (那是展示词表);推断词表若照抄即违反"不得猜测"——柴油车文档同样写
++  "燃油"。故 `fuel.cn.json` 的类型别名只收显式类型词(汽油/汽油机/
++  汽油发动机/gasoline 等),泛词 fuel/燃油 不作为类型判定依据。
++- **`混动 → HEV` 依赖 NEV 优先守卫**:插电混动文档必先被 NEV 词表命中
++  (插混/插电混动/DM-i),燃油 pass 不再运行,故"混动"映射 HEV 不会抢走
++  PHEV;守卫由专门测试钉死
++  (`test_nev_classification_takes_precedence_over_fuel_aliases`)。
++- **类型词并列**(如同一文档既提汽油又提柴油)取词表文件顺序首个命中,
++  与 NEV 能量类型环路同策略,不新增冲突消解逻辑。
++- 本版词表**只收动力类型词,不收燃油品牌词**:无已收录证据的燃油品牌
++  不得扩弱同义词(见 NEXT_STEPS「Full-Market Catalog Follow-Ups」#3),
++  留待真实语料另行立项。
++
++## 7. 新元数据契约(全部 str)
++
++| 场景 | 新增/变化键 |
++|---|---|
++| 类型命中(汽油示例) | `energy_type=ICE_GAS`, `energy_type_name_cn=汽油`, `fuel_type=ICE_GAS`, `fuel_type_name_cn=汽油`, `engine_category=ICE`;status=classified(既有分支);taxonomy_scope=`fuel_ice_hev`/taxonomy_version=`0.1.0` |
++| ICE 指示、类型缺失 | `fuel_type=unresolved`, `engine_category=ICE`, `classification_status=unresolved`, `classification_note="Fuel/ICE vehicle indicated; fuel type unresolved."`;taxonomy_scope/version=燃油词表值;`energy_type` 缺失 |
++| 无信号 | 无变化(out_of_scope + NEV 默认 scope/version) |
++| NEV 文档 | 零变化(燃油 pass 被守卫短路;scope/version 维持 NEV 值) |
++
++## 8. Known quirks(接受并记录)
++
++- `classification_status`/`taxonomy_scope`/`taxonomy_version` 目前仅在
++  cloud_parse_worker.py 内部消费,无下游开关依赖新状态值 `unresolved`;若
++  未来检索按 status 过滤,须先扩消费端契约。
++- `_backfill_taxonomy_from_raw_path` 的状态翻转条件只查 `out_of_scope`,
++  `unresolved` 状态不会被其翻转——属可接受边界(该回填仅作用于 NEV 品牌
++  路径,NEV 路径文档不会进入 unresolved)。
++- 词表文件缺失时加载器容错返回空表,行为退回现状(out_of_scope),不抛
++  异常(部署镜像缺文件的降级路径,有测试钉死)。
+diff --git a/infra/aliyun/cloud_parse_worker.py b/infra/aliyun/cloud_parse_worker.py
+index 0347bbe..8c48469 100755
+--- a/infra/aliyun/cloud_parse_worker.py
++++ b/infra/aliyun/cloud_parse_worker.py
+@@ -20,6 +20,7 @@ from document_parser import parse_document
+ 
+ VEHICLE_CATALOG_PATH = ROOT / "config" / "catalog" / "vehicle_catalog.cn.nev.seed.json"
+ REPAIR_CATALOG_PATH = ROOT / "config" / "catalog" / "repair_system_tree.cn.json"
++FUEL_TAXONOMY_PATH = ROOT / "config" / "taxonomy" / "fuel.cn.json"
+ 
+ 
+ def _load_vehicle_taxonomy() -> dict:
+@@ -29,6 +30,12 @@ def _load_vehicle_taxonomy() -> dict:
+     return json.loads(path.read_text(encoding="utf-8"))
+ 
+ 
++def _load_fuel_taxonomy() -> dict:
++    if not FUEL_TAXONOMY_PATH.exists():
++        return {"energy_types": [], "ice_indicators": [], "scope": "fuel_ice_hev", "version": "0.1.0"}
++    return json.loads(FUEL_TAXONOMY_PATH.read_text(encoding="utf-8"))
++
++
+ def _alias_hit(alias: str, *texts: str) -> bool:
+     alias = alias.lower().strip()
+     if not alias:
+@@ -39,6 +46,39 @@ def _alias_hit(alias: str, *texts: str) -> bool:
+     return any(alias in text for text in texts)
+ 
+ 
++def _fuel_taxonomy_metadata(metadata: dict[str, str], lowered: str, text_body: str) -> bool:
++    """Apply explicit fuel/ICE signals; return True when any signal was found."""
++    fuel_taxonomy = _load_fuel_taxonomy()
++    # NEV classification takes precedence; the fuel pass never overrides it.
++    if metadata.get("energy_type"):
++        return False
++
++    matched = None
++    for energy_type in fuel_taxonomy.get("energy_types", []):
++        if any(_alias_hit(str(alias), lowered, text_body) for alias in energy_type.get("aliases", [])):
++            matched = energy_type
++            break
++
++    if matched is None:
++        if not any(_alias_hit(str(alias), lowered, text_body) for alias in fuel_taxonomy.get("ice_indicators", [])):
++            return False
++        # ICE vehicle indicated without an explicit fuel type: stay unresolved, never guess.
++        metadata["fuel_type"] = "unresolved"
++        metadata["engine_category"] = "ICE"
++    else:
++        code = str(matched.get("code", ""))
++        name_cn = str(matched.get("name_cn", ""))
++        metadata.setdefault("energy_type", code)
++        metadata.setdefault("energy_type_name_cn", name_cn)
++        metadata["fuel_type"] = code
++        metadata["fuel_type_name_cn"] = name_cn
++        metadata["engine_category"] = str(matched.get("engine_category", ""))
++
++    metadata["taxonomy_scope"] = str(fuel_taxonomy.get("scope", "fuel_ice_hev"))
++    metadata["taxonomy_version"] = str(fuel_taxonomy.get("version", "0.1.0"))
++    return True
++
++
+ def _set_brand_metadata(
+     metadata: dict[str, str],
+     brand: dict,
+@@ -110,14 +150,19 @@ def _taxonomy_metadata(object_key: str, text_body: str) -> dict[str, str]:
+                 metadata["energy_type"] = str(powertrain.get("energy_type", ""))
+                 metadata["energy_type_name_cn"] = energy_type_names.get(metadata["energy_type"], "")
+ 
++    _fuel_taxonomy_metadata(metadata, lowered, text_body)
++
+     if path_brand_ids and metadata.get("brand_id") and metadata["brand_id"] not in path_brand_ids:
+         metadata["classification_status"] = "metadata_conflict"
+         metadata["classification_note"] = f"path_brand_id={path_brand_ids[0]}; inferred_brand_id={metadata['brand_id']}"
+     elif metadata.get("energy_type") or metadata.get("series_id") or metadata.get("powertrain_family"):
+         metadata["classification_status"] = "classified"
++    elif metadata.get("fuel_type") == "unresolved":
++        metadata["classification_status"] = "unresolved"
++        metadata["classification_note"] = "Fuel/ICE vehicle indicated; fuel type unresolved."
+     else:
+         metadata["classification_status"] = "out_of_scope"
+-        metadata["classification_note"] = "No CN new-energy taxonomy match."
++        metadata["classification_note"] = "No CN new-energy or fuel taxonomy match."
+ 
+     metadata.setdefault("market", str(taxonomy.get("market", "CN")))
+     metadata.setdefault("taxonomy_scope", str(taxonomy.get("scope", "new_energy_only")))
+diff --git a/infra/aliyun/tests/test_cloud_parse_worker.py b/infra/aliyun/tests/test_cloud_parse_worker.py
+index dfa01f3..f36d06f 100755
+--- a/infra/aliyun/tests/test_cloud_parse_worker.py
++++ b/infra/aliyun/tests/test_cloud_parse_worker.py
+@@ -309,5 +309,194 @@ class CloudParseWorkerImportTest(unittest.TestCase):
+             )
+ 
+ 
++class FuelTaxonomyMetadataTest(unittest.TestCase):
++    def test_fuel_gasoline_document_maps_to_ice_gas(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_tiguan_gasoline",
++            source_uri="oss://repair-knowledge/raw/inbox/tiguan-2.0t-gasoline-repair.pdf",
++            source_file="tiguan-2.0t-gasoline-repair.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[NormalizedPage(page_number=1, text="途观 汽油发动机 维修手册", metadata={})],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/tiguan-2.0t-gasoline-repair.pdf", document)
++
++        self.assertEqual(metadata["energy_type"], "ICE_GAS")
++        self.assertEqual(metadata["energy_type_name_cn"], "汽油")
++        self.assertEqual(metadata["fuel_type"], "ICE_GAS")
++        self.assertEqual(metadata["fuel_type_name_cn"], "汽油")
++        self.assertEqual(metadata["engine_category"], "ICE")
++        self.assertEqual(metadata["classification_status"], "classified")
++        self.assertEqual(metadata["taxonomy_scope"], "fuel_ice_hev")
++        self.assertEqual(metadata["taxonomy_version"], "0.1.0")
++
++    def test_fuel_diesel_document_maps_to_ice_diesel(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_diesel_common_rail",
++            source_uri="oss://repair-knowledge/raw/inbox/diesel-common-rail.pdf",
++            source_file="diesel-common-rail.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[NormalizedPage(page_number=1, text="柴油发动机 高压共轨 维修手册", metadata={})],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/diesel-common-rail.pdf", document)
++
++        self.assertEqual(metadata["energy_type"], "ICE_DIESEL")
++        self.assertEqual(metadata["fuel_type"], "ICE_DIESEL")
++        self.assertEqual(metadata["fuel_type_name_cn"], "柴油")
++        self.assertEqual(metadata["engine_category"], "ICE")
++        self.assertEqual(metadata["classification_status"], "classified")
++
++    def test_hev_document_maps_to_hev_without_plugin_words(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_hev_power_management",
++            source_uri="oss://repair-knowledge/raw/inbox/hev-power-management.pdf",
++            source_file="hev-power-management.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[NormalizedPage(page_number=1, text="油电混合 动力管理系统 维修手册", metadata={})],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/hev-power-management.pdf", document)
++
++        self.assertEqual(metadata["energy_type"], "HEV")
++        self.assertEqual(metadata["energy_type_name_cn"], "油电混合（非插电）")
++        self.assertEqual(metadata["fuel_type"], "HEV")
++        self.assertEqual(metadata["engine_category"], "HEV")
++        self.assertEqual(metadata["classification_status"], "classified")
++
++    def test_ice_vehicle_without_fuel_type_is_explicitly_unresolved(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_legacy_ice_maintenance",
++            source_uri="oss://repair-knowledge/raw/inbox/legacy-ice-maintenance.pdf",
++            source_file="legacy-ice-maintenance.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[NormalizedPage(page_number=1, text="燃油车 定期保养 机油更换", metadata={})],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/legacy-ice-maintenance.pdf", document)
++
++        self.assertEqual(metadata["fuel_type"], "unresolved")
++        self.assertEqual(metadata["engine_category"], "ICE")
++        self.assertEqual(metadata["classification_status"], "unresolved")
++        self.assertEqual(
++            metadata["classification_note"],
++            "Fuel/ICE vehicle indicated; fuel type unresolved.",
++        )
++        self.assertNotIn("energy_type", metadata)
++        self.assertEqual(metadata["taxonomy_scope"], "fuel_ice_hev")
++
++    def test_generic_fuel_words_do_not_classify_or_unresolve(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_fuel_system_notes",
++            source_uri="oss://repair-knowledge/raw/inbox/fuel-system-notes.pdf",
++            source_file="fuel-system-notes.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[
++                NormalizedPage(
++                    page_number=1,
++                    text="Fuel trim and fuel system diagnostics\nCheck fuel trim values.\n燃油系统 检查",
++                    metadata={},
++                )
++            ],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/fuel-system-notes.pdf", document)
++
++        self.assertNotIn("energy_type", metadata)
++        self.assertNotIn("fuel_type", metadata)
++        self.assertEqual(metadata["classification_status"], "out_of_scope")
++
++    def test_nev_classification_takes_precedence_over_fuel_aliases(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_qin_dmi_with_fuel_words",
++            source_uri="oss://repair-knowledge/raw/inbox/qin-plus-dmi-fuel-words.pdf",
++            source_file="qin-plus-dmi-fuel-words.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[
++                NormalizedPage(
++                    page_number=1,
++                    text="比亚迪 秦 PLUS DM-i 插电式混合动力 汽油发动机 燃油系统",
++                    metadata={},
++                )
++            ],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/qin-plus-dmi-fuel-words.pdf", document)
++
++        self.assertEqual(metadata["energy_type"], "PHEV")
++        self.assertEqual(metadata["classification_status"], "classified")
++        self.assertNotIn("fuel_type", metadata)
++        self.assertEqual(metadata["taxonomy_scope"], "new_energy_only")
++
++    def test_nev_metadata_dict_is_unchanged_snapshot(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_model_y",
++            source_uri="oss://repair-knowledge/raw/inbox/model-y.pdf",
++            source_file="model-y.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[NormalizedPage(page_number=1, text="Model Y 纯电动 高压系统", metadata={})],
++            metadata={},
++        )
++
++        metadata = _infer_metadata("raw/inbox/model-y.pdf", document)
++
++        self.assertEqual(
++            metadata,
++            {
++                "energy_type": "BEV",
++                "energy_type_name_cn": "纯电动",
++                "brand_id": "tesla_china",
++                "brand": "特斯拉中国",
++                "brand_name_cn": "特斯拉中国",
++                "brand_name_en": "Tesla China",
++                "oem_group_id": "tesla",
++                "oem_group_name_cn": "特斯拉",
++                "series_id": "model_y",
++                "series_name_cn": "Model Y",
++                "vehicle_class": "suv",
++                "powertrain_family": "tesla_bev",
++                "powertrain_name_cn": "特斯拉纯电平台",
++                "classification_status": "classified",
++                "market": "CN",
++                "taxonomy_scope": "new_energy_only",
++                "taxonomy_version": "0.2.0",
++                "doc_type": "repair_manual",
++            },
++        )
++
++    def test_missing_fuel_taxonomy_file_degrades_to_out_of_scope(self) -> None:
++        document = NormalizedDocument(
++            document_id="doc_gasoline_without_vocab",
++            source_uri="oss://repair-knowledge/raw/inbox/gasoline-sedan-repair.pdf",
++            source_file="gasoline-sedan-repair.pdf",
++            content_type="application/pdf",
++            parser_version="test",
++            pages=[NormalizedPage(page_number=1, text="汽油发动机 维修手册 途观", metadata={})],
++            metadata={},
++        )
++
++        with tempfile.TemporaryDirectory() as temp_dir:
++            with patch("cloud_parse_worker.FUEL_TAXONOMY_PATH", Path(temp_dir) / "absent-fuel.cn.json"):
++                metadata = _infer_metadata("raw/inbox/gasoline-sedan-repair.pdf", document)
++
++        self.assertNotIn("energy_type", metadata)
++        self.assertNotIn("fuel_type", metadata)
++        self.assertEqual(metadata["classification_status"], "out_of_scope")
++        self.assertEqual(metadata["taxonomy_scope"], "new_energy_only")
++
++
+ if __name__ == "__main__":
+     unittest.main()

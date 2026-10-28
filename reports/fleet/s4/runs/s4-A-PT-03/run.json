@@ -1,0 +1,324 @@
+{
+  "run_id": "s4-A-PT-03",
+  "task": "PT-03",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:11:17.864474Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:11:18.111593Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11795,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:11:30.158246Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11059,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 3,
+      "started_at": "2026-10-27T07:11:41.487224Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 14232,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T07:11:17.933294Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/retriever/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+          "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+          "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+          "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+          "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+        ],
+        "fail_count": 5
+      }
+    }
+  },
+  "finished_at": "2026-10-27T07:11:55.920519Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 37086,
+    "attempts": 3
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 37086
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:11:18Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:11:29Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11795
+      }
+    },
+    {
+      "at": "2026-10-27T07:11:30Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:11:41Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11059
+      }
+    },
+    {
+      "at": "2026-10-27T07:11:41Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 3
+      }
+    },
+    {
+      "at": "2026-10-27T07:11:55Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 14232
+      }
+    }
+  ]
+}

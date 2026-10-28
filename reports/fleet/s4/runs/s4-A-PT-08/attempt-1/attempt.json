@@ -1,0 +1,73 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T06:58:24.332268Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 15781,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "A"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          "node",
+          "--test",
+          "tests/pwa-service-worker.test.mjs"
+        ],
+        "exit": 1,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": "\n> repair-knowledge-client-web@0.1.0 build\n> vite build\n\nvite v5.4.21 building for production...\ntransforming...\n✓ 44 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                   0.59 kB │ gzip:  0.40 kB\ndist/assets/index-t4A_Nf0c.css   18.74 kB │ gzip:  3.57 kB\ndist/assets/index-BvUoVEJM.js   130.20 kB │ gzip: 49.03 kB\n✓ built in 1.43s\n"
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          "node",
+          "--test",
+          "tests/"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "- tests"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

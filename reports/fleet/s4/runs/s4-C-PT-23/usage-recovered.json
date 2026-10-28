@@ -1,0 +1,20 @@
+{
+  "requests_completed": 39,
+  "requests_errored": 0,
+  "error_kinds": [],
+  "input_tokens": 1974032,
+  "cache_read_tokens": 1862400,
+  "output_tokens": 48045,
+  "cache_write_tokens": 0,
+  "duration_ms": 922341,
+  "model": [
+    "GLM-5.3"
+  ],
+  "provider": [
+    "bigmodel-api"
+  ],
+  "billable_tokens": 159677,
+  "cost_yuan_attempted": "5.9879",
+  "execution_class": "full",
+  "note": "recovered from zcode CLI db model_usage (session.directory match); append-only correction of harness metering gaps; R-3/R-4 basis"
+}

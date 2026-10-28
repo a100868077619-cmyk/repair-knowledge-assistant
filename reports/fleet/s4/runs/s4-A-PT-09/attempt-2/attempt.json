@@ -1,0 +1,61 @@
+{
+  "attempt": 2,
+  "started_at": "2026-10-27T07:02:56.531281Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 12302,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "A"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          "node",
+          "--test",
+          "tests/catalog-letter-index.test.mjs"
+        ],
+        "exit": 1,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          "node",
+          "--test",
+          "tests/"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "- tests"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}
