@@ -1,0 +1,59 @@
+{
+  "anon_id": "R008",
+  "task": "PT-14",
+  "status": "failed",
+  "fail_reason": "budget_exceeded,acceptance",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_validate_failure_cases.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

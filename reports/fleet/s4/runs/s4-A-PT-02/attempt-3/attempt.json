@@ -1,0 +1,90 @@
+{
+  "attempt": 3,
+  "started_at": "2026-10-27T07:17:38.284457Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 14947,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "A"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_retrieval_benchmark.py"
+        ],
+        "exit": 1,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/run_retrieval_benchmark.py",
+          "--chunks",
+          "scripts/tests/fixtures/qin_synthetic_chunks.jsonl",
+          "--cases",
+          "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl"
+        ],
+        "exit": 1,
+        "expect": 0,
+        "ok": false,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "tracked_files",
+        "patterns": [
+          "scripts/tests/fixtures/qin_*.jsonl"
+        ],
+        "found": [],
+        "ok": false
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "scripts/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

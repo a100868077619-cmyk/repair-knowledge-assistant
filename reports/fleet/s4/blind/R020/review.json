@@ -1,0 +1,59 @@
+{
+  "anon_id": "R020",
+  "task": "PT-15",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_material_mapping_sync.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": "[extra-id] material-doc_unknown_9999-3-procedure-unit: present in synced dataset, absent from mapping source\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /tmp/tmp0xlvsysy/material_sync_dataset_extra_id.json\n[missing-id] material-doc_byd_qin_body-15-procedure-unit: present in mapping source, absent from synced dataset\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_dataset_missing_id.json\n[field-drift] material-doc_byd_qin_window-7-8-fault_code-unit: summary field 'section_title' drifted: source='窗控系统故障症状表' dataset='窗控系统症状表'\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_dataset_summary_drift.json\n[field-drift] material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit: unit field 'page_end' drifted: source=12 dataset=15\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_dataset_unit_drift.json\nmaterial mapping sync check passed: 3 material unit(s) consistent between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /tmp/tmpn1lxlpsy/dataset.jsonl\n[field-drift] material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit: unit field 'page_start' drifted: source=11 dataset=99\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /tmp/tmpn1lxlpsy/dataset_drift.jsonl\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/catalog/tests/test_material_mapping_builder.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_material_mapping_sync.py",
+          "scripts/tests/fixtures/material_sync_dataset_clean.json",
+          "scripts/tests/fixtures/material_sync_dataset_missing_id.json",
+          "scripts/tests/fixtures/material_sync_dataset_summary_drift.json",
+          "scripts/tests/fixtures/material_sync_dataset_unit_drift.json",
+          "scripts/tests/fixtures/material_sync_source_clean.json",
+          "scripts/tests/test_check_material_mapping_sync.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

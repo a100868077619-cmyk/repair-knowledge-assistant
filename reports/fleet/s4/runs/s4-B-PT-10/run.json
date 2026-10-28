@@ -1,0 +1,239 @@
+{
+  "run_id": "s4-B-PT-10",
+  "task": "PT-10",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T03:58:38.149728Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T03:58:39.854716Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 315649,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 23,
+              "inputTokens": 891817,
+              "outputTokens": 17353,
+              "totalTokens": 909170,
+              "cacheReadTokens": 847296,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 61874,
+            "cost_yuan": "2.475",
+            "tripped_after": false,
+            "result_head": "规划完成，实施计划已写入 `.s4/plan.md`。核心结论如下：\n\n**现状与泄漏点(已核实代码)**\n- `_mini_evidence_item`(app.py:1438)有两处泄漏：证据项顶层的 `source_uri`(值为 `oss://repair-knowledge-dev/raw/...`),以及 `document.manual_link`——两条赋值路径(`_document_summary_from_evidence` 和 `_document_registry_summary`)的值实际都是 OSS 内部 URI。收紧方案就是删这两个键，其余保留字段(页码、title/source_file、text、page_images、page_image_notice)不动。\n- `_mini_query_response`(app.py:1416)顶层已经不含 `material_units/query_intent/filters` 等内部键，无需改逻辑，由新测试把键集合冻结。\n- 展示层 `apps/wechat-mini-repair/lib/format.js` 是唯一消费点:`manualLink` 一行引用了两个被删字段且无任何下游渲染(死字段，直接删);另外发现一个既有 bug——它读 `data.query_clarification`,而 mini 响应实际键名是 `clarification`,导致 result 页的补全提示从不显示，本次一并同步修正。\n\n**关键风险(已写入计划)**\n- 既有 `test_api_query.py` 在本工作树**预先失败**：导入期就报 `data/local-pipeline-demo/doc_b48_oil_service.chunks.jsonl` 缺失(data/ 只有 benchma"
+          },
+          {
+            "stage": "implement",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 290855,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 21,
+              "inputTokens": 690671,
+              "outputTokens": 11441,
+              "totalTokens": 702112,
+              "cacheReadTokens": 661696,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 40416,
+            "cost_yuan": "1.6166",
+            "tripped_after": false,
+            "result_head": "任务完成。mini 响应形状已收紧并通过全部验收。\n\n**改动(严格在允许路径内)：**\n- `services/api-query/src/api_query/app.py` — 仅 `_mini_evidence_item` 两处删除：证据项顶层 `source_uri`、document 子字典 `manual_link`(两者均为 OSS 内部路径泄漏点)。`_mini_query_response`、`/mini/query` handler 及完整 `/query` 链路未动。\n- `services/api-query/tests/test_mini_response_shape.py` — 新增 8 用例形状测试(合成夹具)，断言顶层/evidence/document/page_images 键集合冻结、内部 id 与 `oss://` 值全树深扫禁含、页码/标题/原文/页图提示保留语义；已 `git add`(未 commit)。\n- `apps/wechat-mini-repair/lib/format.js` — 删除消费被删字段的 `manualLink` 死字段;`clarification` 改读 `data.clarification`(原键名不匹配导致 result 页提示从不渲染，属同步性修复)。\n\n**验收结果：**\n- 新测试先红(恰好 3 用例指认 `source_uri`/`manual_link` 泄漏)后改后 **8/8 OK**(exit=0)。\n- 既有 api-query 套件逐文件复跑与基线一致，**零新增失败**;唯一失败的 `test_api_query.py` 是预先存在的导入期数据文件缺失(超出允许路径)，其 mini 断言已抽取直调验证兼容(exit=0)。\n- `node --check` 与 node 冒"
+          },
+          {
+            "stage": "verify",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 227033,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 16,
+              "inputTokens": 487738,
+              "outputTokens": 12735,
+              "totalTokens": 500473,
+              "cacheReadTokens": 459648,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 40825,
+            "cost_yuan": "1.633",
+            "tripped_after": false,
+            "result_head": "验证审查完成，结论已写入 `.s4/review.md`:**通过，无缺陷，无修复项**。\n\n## 核心结论\n\n任务规格四项验收全部满足，硬性边界零违规。唯一失败的验收命令经基线对照实验证明与本改动无关。\n\n## 验收命令结果(逐条独立重跑)\n\n| 命令 | exit | 结论 |\n| --- | --- | --- |\n| `.venv/bin/python -m unittest services/api-query/tests/test_mini_response_shape.py -v` | 0 | 8/8 用例通过：五层键集合相等断言、禁含清单深扫、`oss://` 值扫描、保留语义、空 evidence 默认 |\n| 既有 api-query 套件 7 个文件(catalog_cache/catalog_tree/full_scope_catalog/manual_outline/raw_docs/selected_vehicle_scope/technical_card) | 0 | 全部 OK,与基线逐文件一致 |\n| `.venv/bin/python -m unittest .../test_api_query.py`(工作树) | 1 | 导入期 `FileNotFoundError`:缺未跟踪的 `data/local-pipeline-demo/doc_b48_oil_service.chunks.jsonl` |\n| 同命令(HEAD 基线,`git archive` 至 /tmp) | 1 | **同样失败**——证明预先存在，环境性缺数据，与两行删除无因果；「零新增失败」成立 |\n| 直调复验 `test_api_query.py:518-542` 原 mini 断言 | 0 | 通过(原断言不依赖被删字段) |\n| `node --chec"
+          },
+          {
+            "stage": "fix",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 193276,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 14,
+              "inputTokens": 354767,
+              "outputTokens": 7598,
+              "totalTokens": 362365,
+              "cacheReadTokens": 334848,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 27517,
+            "cost_yuan": "1.1007",
+            "tripped_after": false,
+            "result_head": "修复收尾完成。`.s4/review.md` 复核结论为**全部通过、无修复项**(第四节明确“无阻塞性缺陷，无修复项”，仅 3 条非缺陷观察)，因此本阶段**未做任何代码改动**，只重跑了全部验收并更新了 `.s4/final.md`。\n\n验收重跑结果(与 review 一致)：\n\n- **新形状测试** `test_mini_response_shape.py`:8 用例全绿，exit=0。\n- **既有 api-query 套件逐文件**：9 个文件中 8 个 exit=0;仅 `test_api_query.py` exit=1——基线对照(`git archive HEAD` 未改动副本 + 同一 `.venv`)复现同一导入期 `FileNotFoundError`(缺未跟踪数据文件 `data/local-pipeline-demo/doc_b48_oil_service.chunks.jsonl`),证明为预存环境问题，与本任务两行删除无因果。既有套件零新增失败成立。\n- **原 mini 断言直调复验**：抽取 `test_api_query.py:518-542` 断言直调 `_mini_query_response`,全部通过，exit=0,输出 evidence 项为收紧后 8 键白名单。\n- **展示层**:`node --check format.js` exit=0;`grep source_uri|manual_link` 于 apps/wechat-mini-repair 无匹配(被删字段零引用)。\n- **边界**：HEAD 仍为 `3682f2c`,git status 仅允许路径内三项(新测试已暂存)，无 commit/push。\n\n最终产物：app.py 删 `source_uri`/`manual_link` 两行，format."
+          }
+        ],
+        "arm": "B"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "apps/wechat-mini-repair/lib/format.js",
+          "services/api-query/src/api_query/app.py",
+          "services/api-query/tests/test_mini_response_shape.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_mini_response_shape.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "passed",
+  "baseline": {
+    "measured_at": "2026-10-27T03:58:38.210869Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T04:15:48.297555Z",
+  "fail_reason": null,
+  "budget_used": {
+    "tokens": 170632,
+    "cost_amount": "6.8253",
+    "currency": "CNY",
+    "wall_ms": 1026813,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 170632,
+    "wall_ms": 1026813
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T03:58:39Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T04:03:55Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 61874,
+        "cost_amount": "2.475",
+        "wall_ms": 315649
+      }
+    },
+    {
+      "at": "2026-10-27T04:08:46Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 40416,
+        "cost_amount": "1.6166",
+        "wall_ms": 290855
+      }
+    },
+    {
+      "at": "2026-10-27T04:12:33Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 40825,
+        "cost_amount": "1.633",
+        "wall_ms": 227033
+      }
+    },
+    {
+      "at": "2026-10-27T04:15:46Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 27517,
+        "cost_amount": "1.1007",
+        "wall_ms": 193276
+      }
+    }
+  ]
+}

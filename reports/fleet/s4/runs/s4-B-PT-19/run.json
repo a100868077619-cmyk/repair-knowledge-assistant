@@ -1,0 +1,186 @@
+{
+  "run_id": "s4-B-PT-19",
+  "task": "PT-19",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T06:14:43.738327Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T06:14:43.977130Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "budget_error": "Budget factor tokens is exhausted for task PT-19",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 15,
+              "inputTokens": 576146,
+              "outputTokens": 14601,
+              "totalTokens": 590747,
+              "cacheReadTokens": 503552,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 87195,
+            "cost_yuan_attempted": "3.2698",
+            "wall_ms": 354627,
+            "result_head": "规划完成，实施计划已写入 `.s4/plan.md`。要点如下：\n\n**任务理解**：PT-19(冻结)要求在 `retrieval_trace.py` 的 `core_entity_gate` 摘要中新增三个门禁决策字段——`gate_hits`(实际命中证据的实体标识，`list[str]`)、`gate_blocked`(门禁是否拦截，`bool`)、`triggered_entity_families`(触发门禁的实体族，`list[str]`,「触发实体族」的英文键名由我按模块既有 snake_case 风格定名)——用于失败用例事后归因。\n\n**决定实现形态的关键发现**：gate 字典的生产方 `services/api-query/src/api_query/app.py:1074` 不在允许路径内、本任务不可更新，目前只传 4 个旧键。因此新字段必须以可选键 + 类型化默"
+          }
+        ],
+        "arm": "B",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/observability/tests/test_retrieval_trace.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/observability/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/retriever/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 5,
+            "fail_names_now": [
+              "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+              "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+              "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+              "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+              "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T06:14:43.795014Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/observability/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      },
+      "1": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/retriever/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_metadata_filter_excludes_other_engine (test_local_retriever.LocalRetrieverTest.test_metadata_filter_excludes_other_engine)",
+          "test_retrieves_fault_code_exact_match (test_local_retriever.LocalRetrieverTest.test_retrieves_fault_code_exact_match)",
+          "test_retrieves_oil_capacity_with_metadata_filters (test_local_retriever.LocalRetrieverTest.test_retrieves_oil_capacity_with_metadata_filters)",
+          "test_token_index_cache_keeps_results_identical (test_local_retriever.LocalRetrieverTest.test_token_index_cache_keeps_results_identical)",
+          "test_token_index_rebuilds_when_chunks_list_is_replaced (test_local_retriever.LocalRetrieverTest.test_token_index_rebuilds_when_chunks_list_is_replaced)"
+        ],
+        "fail_count": 5
+      }
+    }
+  },
+  "finished_at": "2026-10-27T06:20:38.901591Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 0,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 87195,
+    "wall_ms": 354627
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T06:14:43Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T06:20:38Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T06:20:38Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

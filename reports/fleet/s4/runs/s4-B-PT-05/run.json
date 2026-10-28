@@ -1,0 +1,148 @@
+{
+  "run_id": "s4-B-PT-05",
+  "task": "PT-05",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T03:37:49.358812Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T03:37:51.146779Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "budget_error": "Budget factor tokens is exhausted for task PT-05",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 20,
+              "inputTokens": 1000630,
+              "outputTokens": 25417,
+              "totalTokens": 1026047,
+              "cacheReadTokens": 923968,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 102079,
+            "cost_yuan_attempted": "3.828",
+            "wall_ms": 536743,
+            "result_head": "规划完成，已写入 `.s4/plan.md`。要点如下：\n\n**任务理解**:固化 `/technical-card` 五格失败映射矩阵(设计文档 PT-05,教义是\"新失败原因必须映射 restricted/error,绝不伪报 missing”),基线红才允许对 app.py 做最小修复。\n\n**分析结论(基线红绿判定，均有代码证据)**:\n- **红(唯一真缺陷)**:`_load_raw_docs_index`(app.py:2608)在 raw-docs 索引文件缺失时 `return []`,技术卡 originals 段随之伪报 \"missing\";索引不可读(OSError)又被 app.py:1834 的 `except Exception` 降级为 HTTP 200 + 段内 error——两者都不满足矩阵要求的 HTTP 500。\n- **绿(只需固化)**：索引损坏"
+          }
+        ],
+        "arm": "B",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_technical_card_failure_semantics.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T03:37:49.425637Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T03:46:49.516292Z",
+  "fail_reason": "budget_tripped_before_attempt",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 0,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 102079,
+    "wall_ms": 536743
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T03:37:51Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T03:46:47Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T03:46:47Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

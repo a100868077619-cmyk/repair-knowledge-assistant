@@ -1,0 +1,288 @@
+{
+  "run_id": "s4-C-PT-20",
+  "task": "PT-20",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:05:54.028187Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:05:54.275979Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 17404,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12471,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12517,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12066,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21010"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:07:22.268621Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 10648,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11778,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12164,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 10981,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21010"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": null,
+  "finished_at": "2026-10-27T07:08:41.113088Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 100029,
+    "attempts": 2
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 100029
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:05:54Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:06:11Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 17404
+      }
+    },
+    {
+      "at": "2026-10-27T07:06:24Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12471
+      }
+    },
+    {
+      "at": "2026-10-27T07:06:36Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12517
+      }
+    },
+    {
+      "at": "2026-10-27T07:06:48Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12066
+      }
+    },
+    {
+      "at": "2026-10-27T07:07:22Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:07:32Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 10648
+      }
+    },
+    {
+      "at": "2026-10-27T07:07:44Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11778
+      }
+    },
+    {
+      "at": "2026-10-27T07:07:56Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12164
+      }
+    },
+    {
+      "at": "2026-10-27T07:08:07Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 10981
+      }
+    }
+  ]
+}

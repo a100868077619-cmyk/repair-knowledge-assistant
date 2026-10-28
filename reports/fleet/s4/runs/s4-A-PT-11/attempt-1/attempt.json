@@ -1,0 +1,81 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T05:36:23.711619Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "single",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 876689,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 37,
+          "inputTokens": 2360849,
+          "outputTokens": 41093,
+          "totalTokens": 2401942,
+          "cacheReadTokens": 2213952,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 187990,
+        "cost_yuan": "7.5196",
+        "tripped_after": false,
+        "result_head": "PT-11 任务完成。worker 测试 21/21 全绿(既有 11 个零失败 + 新增 10 个全过)，四个允许路径文件已 `git add` 暂存(未 commit),收尾报告已写入 `.s4/final.md`。\n\n**改动内容**\n\n- **`config/taxonomy/fuel.cn.json`(新)**：燃油词汇表，码位与全量目录对齐(ICE_GAS 汽油 / ICE_DIESEL 柴油 / HEV 非插电混动)，另设 `ice_markers` 通用词组(内燃机/燃油/fuel 等)只判 ICE 范围、不判具体类型。NEV 文件未动。\n- **`cloud_parse_worker.py`**:新增 `_fuel_taxonomy_metadata()`,仅在 NEV taxonomy 判为 `out_of_scope` 时运行——NEV 命中或品牌路径冲突的文档完全不触发，保证 NEV 输出逐字节不变；NEV 路径回填升级 classified 时会清掉预发的燃油标记。命中唯一类型才 resolve(同步写 `energy_type`、`classification_status=classified`);通用词只置 `ice_scope=true`;多类型证据冲突或零证据一律 `fuel_type=unresolved`(冲突时附 `fuel_note`),不猜测。\n- **`TAXONOMY_FUEL_DECISION.md`(新)**：决策记录。结论是选“扩展推断”而非“仅依赖 upload-form 字段”(关键事实：upload 表单今天没有 fuel_type 字段，后者等于把燃油元数据无限期留空)，附取舍对比表；upload-form 字段优先级策略——表单经 object key 前缀传入的 brand/model/system/doc"
+      }
+    ],
+    "arm": "A"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "config/taxonomy/fuel.cn.json",
+      "infra/aliyun/TAXONOMY_FUEL_DECISION.md",
+      "infra/aliyun/cloud_parse_worker.py",
+      "infra/aliyun/tests/test_cloud_parse_worker.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "files_exist",
+        "missing": [],
+        "ok": true
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "exit": 0,
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,259 @@
+{
+  "run_id": "s4-C-PT-01",
+  "task": "PT-01",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T05:21:54.728361Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T05:21:55.167355Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 254068,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 7,
+              "inputTokens": 288662,
+              "outputTokens": 12922,
+              "totalTokens": 301584,
+              "cacheReadTokens": 248256,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 53328,
+            "cost_yuan": "2.1331",
+            "tripped_after": false,
+            "result_head": "规划完成，实施计划已写入 `.s4/plan.md`,本阶段未改动其他任何文件。\n\n**核心结论(规划期已用只读 dry-run 验证)**：base 的 `scripts/contract_draft_validation.py::assess_source_authority` 对全部 15 条夹具(AUTH-01…AUTH-15)的输出与期望**逐条完全吻合**(三种断言形态 `blockers_exact`/`blockers_contains`/`blockers_sorted_dedup` 全部满足，`ALL OK`),因此方案确定**直接复用 base 函数**，不做臂内等效实现——这是计划中最重要的决策依据。\n\n**计划要点**:\n\n- **新建 4 个文件**(均在允许路径内,已确认无 gitignore 命中):\n  1. `scripts/check_source_registration.py` —— `--check <jsonl>` 门禁 CLI,库函数+CLI 分层便于单测;包装形态(`record` 键)与裸记录两种输入形态；纯 stdlib;\n  2. `scripts/tests/test_source_registration_gate.py` —— 三组测试：15 条夹具逐条 subTest 断言、demo 无审核证据恒拒(AUTH-11 + 本地 demo 夹具 + 4 变体扫描)、CLI 退出码族(0/1/2 全覆盖,含 subprocess 真跑);\n  3. `scripts/tests/fixtures/source-registration-valid-candidate.json` —— 合法记录,测 exit 0 通过路径；\n  4. `scripts/tests/fixtures/source-registratio"
+          },
+          {
+            "stage": "implement",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 350645,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 20,
+              "inputTokens": 1176515,
+              "outputTokens": 26790,
+              "totalTokens": 1203305,
+              "cacheReadTokens": 1116928,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 86377,
+            "cost_yuan": "3.4551",
+            "tripped_after": false,
+            "result_head": "PT-01 任务完成，全部验收通过。\n\n## 交付总结\n\n**改动(4 个新文件，全部已 `git add` 暂存、未 commit;零修改既有文件)：**\n- `scripts/check_source_registration.py` — 来源登记 fail-closed 写入门禁：必选 `--check <jsonl>` 逐行解析(支持包装 `{\"record\":...}` 与裸记录两形态)，复用 base 的 `assess_source_authority` 做契约校验，任一 blocker 即整批拒绝并输出稳定排序去重的聚合 blockers 清单；非法 JSON 行以 `input_line_invalid_json:<n>` 拒绝不崩溃；纯离线、只读只打印、无登记/升级副作用\n- `scripts/tests/test_source_registration_gate.py` — 16 个用例：逐条断言夹具 AUTH-01…AUTH-15 的 blocker 判定(exact/contains/sorted-dedup 三种形态 + 与 `candidate_authority_complete` 交叉一致)、demo 无审核记录恒拒(AUTH-11 + 本地夹具 + 4 种变体扫描)、退出码契约 0/1/2(argparse SystemExit.code==2 显式锁住，含 3 条 subprocess 真跑)\n- `scripts/tests/fixtures/source-registration-valid-candidate.json` / `source-registration-demo-unreviewed.json` — 两个合成夹具\n\n**验收结果(逐条退出码，详见 `.s4/final.md`):**\n- 新测试套件 16 tests"
+          },
+          {
+            "stage": "verify",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 162027,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 12,
+              "inputTokens": 378411,
+              "outputTokens": 9029,
+              "totalTokens": 387440,
+              "cacheReadTokens": 351232,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 36208,
+            "cost_yuan": "1.4483",
+            "tripped_after": false,
+            "result_head": "审查完成，结论已写入 `.s4/review.md`:**通过，无阻断性缺陷，无需修复项**。本阶段未改动任何实现代码。\n\n核验要点：\n\n- **验收命令逐条实测**：16 条门禁测试全绿(rc=0);夹具整包 CLI 得 rc=1(仅 AUTH-01 通过，聚合 34 个 blocker 稳定排序去重)；合法候选 rc=0;demo 无审核记录 rc=1(含 `authority_review_blocks_classification:not_recorded`);五个用法错误族(无参/缺值/多余参数/缺文件/空白文件)全部 rc=2;base 回归 94 条测试 rc=0。\n- **规格要求逐项满足**：直接复用 `contract_draft_validation.assess_source_authority` 未重写；测试逐条断言 AUTH-01…15 的 blocker 判定(顺序、精确/包含/排序去重三类断言齐全)；demo 恒拒有 3 个用例覆盖 4 种变体，我另以 CLI 独立复跑确认；实现仅标准库、只读只打印，零网络零副作用。\n- **边界干净**：暂存区恰为允许 glob 内的 4 个新文件，未暂存改动为空，未触碰 docs/design、packages/fleet_control、reports 及登记表，无 commit/push。\n- **全量套件唯一失败与本任务无关**:`test_retrieval_benchmark` 因工作树本就缺少 `data/local-pipeline-demo/` 数据目录报 FileNotFoundError,本次改动是纯新增文件，与该数据路径无交集，属存量环境问题。\n\n两条非阻断观察也已记录在报告里：`.s4/final.md` 把聚合 blocker 数误写为 30(实测 34,建议顺手更正)；`rev"
+          },
+          {
+            "stage": "fix",
+            "budget_error": "Budget factor tokens is exhausted for task PT-01",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 10,
+              "inputTokens": 260969,
+              "outputTokens": 6899,
+              "totalTokens": 267868,
+              "cacheReadTokens": 233344,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 34524,
+            "cost_yuan_attempted": "1.381",
+            "wall_ms": 100728,
+            "result_head": "修复收尾阶段完成。**复核结论为全部通过，按规则未做任何代码改动**，全部验收命令已重跑并确认，最终状态已写入 `.s4/final.md`。\n\n## 结果摘要\n\n**复核处理**:`.s4/review.md` 结论为“通过(无阻断性缺陷)、无必须修复项”，唯一可选修正项是旧版 final.md 中命令 2 的聚合 blocker 数笔误(30 → 实测 34)。该修正已随终版报告落入 `.s4/final.md`(属 `.s4/`,不算改动产物)；实现代码、测试、夹具零改动。\n\n**验收重跑(2026-10-27,全部与复核一致)**：\n\n| # | 命令 | 期望 | 实际 |\n|---|------|------|------|\n| 1 | 门禁测试套件 | 0 | **0**(16 tests OK) |\n| 2 | CLI 检查冻结夹具包 | 1 | **1**(仅 AUTH-"
+          }
+        ],
+        "arm": "C",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_source_registration.py",
+          "scripts/tests/fixtures/source-registration-demo-unreviewed.json",
+          "scripts/tests/fixtures/source-registration-valid-candidate.json",
+          "scripts/tests/test_source_registration_gate.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_source_registration_gate.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_source_registration.py",
+              "--check",
+              ".s4/inputs/PT-01/fixtures.jsonl"
+            ],
+            "exit": 1,
+            "expect": 1,
+            "ok": true,
+            "stdout_tail": "ecord_basis_type\nLINE 11: REJECT authority_review_blocks_classification:not_recorded classification_basis_must_be_object review_decision_reference_missing review_reviewer_role_missing reviewed_at_invalid source_priority_missing source_ref_field_invalid:source_version source_type_missing\nLINE 12: REJECT contract_field_missing:notes notes_must_be_nonempty_string_list unknown_record_field:auto_inferred_from_doc_type\nLINE 13: REJECT contract_id_invalid contract_version_invalid runtime_must_remain_disabled\nLINE 14: REJECT source_ref_must_be_object\nLINE 15: REJECT authority_review_blocks_classification:expired classification_basis_reference_invalid classification_basis_type_invalid contract_id_invalid contract_version_invalid notes_must_be_nonempty_string_list review_decision_reference_missing review_reviewer_role_missing reviewed_at_invalid runtime_must_remain_disabled source_priority_invalid source_ref_field_invalid:source_record_id source_ref_field_invalid:source_system source_ref_field_invalid:source_version source_type_invalid unapproved_review_must_not_assign_priority unapproved_review_must_not_classify_source_type unapproved_review_must_not_record_basis_reference unapproved_review_must_not_record_basis_type unknown_record_field:extra_unknown\nBLOCKERS (sorted, deduplicated):\nauthority_review_blocks_classification:expired\nauthority_review_blocks_classification:not_recorded\nauthority_review_blocks_classification:pending_review\nauthority_review_blocks_classification:rejected\nauthority_review_status_invalid\nclassification_basis_field_missing:basis_type\nclassification_basis_must_be_object\nclassification_basis_reference_invalid\nclassification_basis_type_invalid\nclassification_basis_type_missing\ncontract_field_missing:notes\ncontract_id_invalid\ncontract_version_invalid\nnotes_must_be_nonempty_string_list\nreview_decision_reference_missing\nreview_reviewer_role_missing\nreviewed_at_in_future\nreviewed_at_invalid\nruntime_must_remain_disabled\nsource_priority_direction_invalid\nsource_priority_invalid\nsource_priority_missing\nsource_ref_field_invalid:source_record_id\nsource_ref_field_invalid:source_system\nsource_ref_field_invalid:source_version\nsource_ref_must_be_object\nsource_type_invalid\nsource_type_missing\nunapproved_review_must_not_assign_priority\nunapproved_review_must_not_classify_source_type\nunapproved_review_must_not_record_basis_reference\nunapproved_review_must_not_record_basis_type\nunknown_record_field:auto_inferred_from_doc_type\nunknown_record_field:extra_unknown\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T05:21:54.799942Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "scripts/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T05:36:23.319131Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 175913,
+    "cost_amount": "7.0365",
+    "currency": "CNY",
+    "wall_ms": 766740,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 210437,
+    "wall_ms": 867468
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T05:21:55Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T05:26:09Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 53328,
+        "cost_amount": "2.1331",
+        "wall_ms": 254068
+      }
+    },
+    {
+      "at": "2026-10-27T05:31:59Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 86377,
+        "cost_amount": "3.4551",
+        "wall_ms": 350645
+      }
+    },
+    {
+      "at": "2026-10-27T05:34:41Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 36208,
+        "cost_amount": "1.4483",
+        "wall_ms": 162027
+      }
+    },
+    {
+      "at": "2026-10-27T05:36:22Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T05:36:22Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

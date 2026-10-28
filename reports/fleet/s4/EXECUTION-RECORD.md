@@ -54,3 +54,21 @@
 - 队列:`reports/fleet/s4/queue.json`(seed=20261027 随机序,先于任何
   运行固化);日志:`reports/fleet/s4/journal.jsonl`(哈希链);
   逐运行记录:`reports/fleet/s4/runs/<run_id>/`。
+
+## 6. 收口记录(2026-10-27 运行结束后补)
+
+- **计量缺陷与恢复**:CLI `--json` usage 提取在 42/72 运行失败(输出
+  形态不恒定);已从 CLI 持久记账(`~/.zcode/cli/db/db.sqlite`
+  model_usage,session.directory 精确映射)全量恢复
+  (`scripts/fleet/s4/recover_usage.py` → `runs/<id>/usage-recovered.json`,
+  append-only;R-3/R-4 同口径)。
+- **全局成本总闸突破(恢复口径)**:实际 ¥198.08 > ¥189.20(¥172×1.1)。
+  运行时熔断按扣减口径(被拒账单不记账,累计 ¥91.02)未触发——属本
+  裁定登记在案的计算口径缺陷,如实披露。按直授原文"超限即停并记失败,
+  不放宽":实验就此收口。
+- **供应商限流截断**:三路并发触发 rate_limited,40 次运行智能体从未
+  执行、10 次部分执行;均由 usage-recovered 重分类
+  (`never_executed_provider_errors` / `partial_provider_errors`),不计
+  为能力失败。按不放宽原则不重跑。
+- 判定不回改:run.json 维持运行时判定(append-only);重分类仅存于
+  usage-recovered.json 与本报告。

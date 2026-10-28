@@ -1,0 +1,169 @@
+{
+  "anon_id": "R030",
+  "task": "PT-10",
+  "status": "failed",
+  "fail_reason": "acceptance",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_mini_response_shape.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": false,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)",
+              "test_no_internal_keys_or_storage_uris_anywhere (test_mini_response_shape.MiniResponseShapeTest.test_no_internal_keys_or_storage_uris_anywhere)"
+            ],
+            "new_failures": [
+              "test_no_internal_keys_or_storage_uris_anywhere (test_mini_response_shape.MiniResponseShapeTest.test_no_internal_keys_or_storage_uris_anywhere)"
+            ],
+            "ok": false
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "apps/wechat-mini-repair/lib/format.js",
+          "services/api-query/src/api_query/app.py"
+        ],
+        "untracked": [
+          "services/api-query/tests/test_mini_response_shape.py"
+        ],
+        "commits_since_base": 0
+      }
+    },
+    {
+      "attempt": 2,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_mini_response_shape.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    },
+    {
+      "attempt": 3,
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_mini_response_shape.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

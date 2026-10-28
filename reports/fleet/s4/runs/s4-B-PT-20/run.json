@@ -1,0 +1,118 @@
+{
+  "run_id": "s4-B-PT-20",
+  "task": "PT-20",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T06:14:01.298122Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T06:14:01.500503Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "budget_error": "Budget factor tokens is exhausted for task PT-20",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 11,
+              "inputTokens": 640370,
+              "outputTokens": 22873,
+              "totalTokens": 663243,
+              "cacheReadTokens": 577152,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 86091,
+            "cost_yuan_attempted": "3.2284",
+            "wall_ms": 917352,
+            "result_head": "规划阶段完成，实施计划已写入 `.s4/plan.md`。未改动 `.s4/` 与任务允许路径之外的任何文件。\n\n**任务理解**：在 `docs/project-system/` 新建 `data-flow-overview.md`(当前不存在)，含恰好一张覆盖六环节(web upload → OSS/ingest → parse → chunk → sync/search → query/evidence)的 Mermaid 图。该任务是仓库既有路线图项——`NEXT_STEPS.md:146` 与 320-323 行、`PROJECT_HANDOFF.md`「Current Goal」1-7 步早已写下同样的六环节流程，冻结规格与之完全吻合。\n\n**勘察中的关键发现**(已写入计划，附代码行证据)：\n\n- 六环节的每个组件/产物名都已对到真实代码：上传 `apps/web-repai"
+          }
+        ],
+        "arm": "B",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [
+              "docs/project-system/data-flow-overview.md"
+            ],
+            "ok": false
+          },
+          {
+            "kind": "file_contains",
+            "path": "docs/project-system/data-flow-overview.md",
+            "ok": false
+          },
+          {
+            "kind": "manual_links",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/check_manual_links.py",
+              "--api-base",
+              "http://127.0.0.1:21010"
+            ],
+            "exit": 1,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": []
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": null,
+  "finished_at": "2026-10-27T06:29:52.201048Z",
+  "fail_reason": "budget_exceeded,acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 0,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 86091,
+    "wall_ms": 917352
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T06:14:01Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T06:29:18Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T06:29:18Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

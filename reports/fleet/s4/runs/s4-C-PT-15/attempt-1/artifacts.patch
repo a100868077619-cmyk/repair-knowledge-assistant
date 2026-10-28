@@ -1,0 +1,832 @@
+diff --git a/scripts/check_material_mapping_sync.py b/scripts/check_material_mapping_sync.py
+new file mode 100644
+index 0000000..f2dee51
+--- /dev/null
++++ b/scripts/check_material_mapping_sync.py
+@@ -0,0 +1,209 @@
++"""Check material-unit mapping consistency between a mapping source and a synced dataset.
++
++Both inputs are JSON files whose top level is an array of material mapping
++records (same shape as ``config/catalog/material_mapping.schema.json`` and the
++output of ``packages/catalog/catalog/material_mapping_builder.py``).
++
++Three frozen check families, any hit is a finding:
++
++1. ``material_unit_id`` set equality in both directions (plus duplicates
++   within one file).
++2. Unit drift: the multiset of ``repair_refs[*].material_unit_type`` per
++   shared id must be equal (order-insensitive).
++3. Summary drift: ``section_title`` exact string equality per shared id
++   (missing on both sides counts as equal).
++
++Exit codes: 0 consistent, 1 findings detected, 2 input error (unreadable
++file, invalid JSON, or top level not an array). The report is printed to
++stdout as JSON.
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++from typing import Any
++
++
++class MaterialSyncInputError(Exception):
++    """Raised when a mapping file cannot be read or parsed."""
++
++
++def load_mapping_records(path: Path) -> list[dict]:
++    """Read a mapping file and return its top-level array of records."""
++    try:
++        text = Path(path).read_text(encoding="utf-8")
++    except OSError as error:
++        raise MaterialSyncInputError(f"cannot read mapping file {path}: {error}") from error
++    except UnicodeDecodeError as error:
++        raise MaterialSyncInputError(f"mapping file {path} is not valid UTF-8: {error}") from error
++    try:
++        data = json.loads(text)
++    except json.JSONDecodeError as error:
++        raise MaterialSyncInputError(f"mapping file {path} is not valid JSON: {error}") from error
++    if not isinstance(data, list):
++        raise MaterialSyncInputError(f"mapping file {path} top level must be a JSON array")
++    return data
++
++
++def _index_records(
++    records: list, side: str, findings: list[dict]
++) -> dict[str, dict]:
++    """Index records by material_unit_id, recording invalid/duplicate findings."""
++    indexed: dict[str, dict] = {}
++    for position, record in enumerate(records):
++        if not isinstance(record, dict):
++            findings.append(
++                {
++                    "kind": "invalid_record",
++                    "side": side,
++                    "position": position,
++                    "reason": "record is not a JSON object",
++                }
++            )
++            continue
++        unit_id = record.get("material_unit_id")
++        if not isinstance(unit_id, str) or not unit_id:
++            findings.append(
++                {
++                    "kind": "invalid_record",
++                    "side": side,
++                    "position": position,
++                    "reason": "material_unit_id must be a non-empty string",
++                }
++            )
++            continue
++        if unit_id in indexed:
++            findings.append(
++                {
++                    "kind": "duplicate_id",
++                    "side": side,
++                    "material_unit_id": unit_id,
++                    "reason": "material_unit_id appears more than once in the same file",
++                }
++            )
++            continue
++        indexed[unit_id] = record
++    return indexed
++
++
++def _unit_types(record: dict) -> list[str] | None:
++    """Return repair_refs material_unit_type values, or None if malformed."""
++    refs = record.get("repair_refs")
++    if not isinstance(refs, list) or not refs:
++        return None
++    unit_types: list[str] = []
++    for ref in refs:
++        if not isinstance(ref, dict):
++            return None
++        unit_type = ref.get("material_unit_type")
++        if not isinstance(unit_type, str) or not unit_type:
++            return None
++        unit_types.append(unit_type)
++    return unit_types
++
++
++def _invalid_refs_finding(unit_id: str, side: str) -> dict:
++    return {
++        "kind": "invalid_record",
++        "side": side,
++        "material_unit_id": unit_id,
++        "reason": (
++            "repair_refs must be a non-empty list of objects "
++            "each with a non-empty material_unit_type string"
++        ),
++    }
++
++
++def collect_findings(source_records: list, synced_records: list) -> list[dict]:
++    """Compare source and synced records and return all drift findings."""
++    findings: list[dict] = []
++    source_index = _index_records(source_records, "source", findings)
++    synced_index = _index_records(synced_records, "synced", findings)
++
++    for unit_id in sorted(set(source_index) - set(synced_index)):
++        findings.append(
++            {
++                "kind": "missing_in_synced",
++                "material_unit_id": unit_id,
++                "reason": "material_unit_id exists in source but not in synced dataset",
++            }
++        )
++    for unit_id in sorted(set(synced_index) - set(source_index)):
++        findings.append(
++            {
++                "kind": "extra_in_synced",
++                "material_unit_id": unit_id,
++                "reason": "material_unit_id exists in synced dataset but not in source",
++            }
++        )
++
++    for unit_id in sorted(set(source_index) & set(synced_index)):
++        source_types = _unit_types(source_index[unit_id])
++        synced_types = _unit_types(synced_index[unit_id])
++        if source_types is None:
++            findings.append(_invalid_refs_finding(unit_id, "source"))
++        if synced_types is None:
++            findings.append(_invalid_refs_finding(unit_id, "synced"))
++        if source_types is not None and synced_types is not None:
++            if sorted(source_types) != sorted(synced_types):
++                findings.append(
++                    {
++                        "kind": "unit_type_drift",
++                        "material_unit_id": unit_id,
++                        "source_unit_types": source_types,
++                        "synced_unit_types": synced_types,
++                    }
++                )
++
++        source_summary = source_index[unit_id].get("section_title")
++        synced_summary = synced_index[unit_id].get("section_title")
++        if source_summary != synced_summary:
++            findings.append(
++                {
++                    "kind": "summary_drift",
++                    "material_unit_id": unit_id,
++                    "source_section_title": source_summary,
++                    "synced_section_title": synced_summary,
++                }
++            )
++
++    return findings
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description=(
++            "Check that a synced material mapping dataset keeps the same "
++            "material-unit ids, unit types, and section summaries as its source."
++        )
++    )
++    parser.add_argument("source", type=Path, help="mapping source JSON file")
++    parser.add_argument("synced", type=Path, help="synced dataset JSON file")
++    args = parser.parse_args(argv)
++
++    try:
++        source_records = load_mapping_records(args.source)
++        synced_records = load_mapping_records(args.synced)
++    except MaterialSyncInputError as error:
++        print(json.dumps({"status": "input_error", "error": str(error)}, ensure_ascii=False, indent=2))
++        return 2
++
++    findings = collect_findings(source_records, synced_records)
++    report: dict[str, Any] = {
++        "status": "drift" if findings else "ok",
++        "source": str(args.source),
++        "synced": str(args.synced),
++        "source_record_count": len(source_records),
++        "synced_record_count": len(synced_records),
++        "findings_count": len(findings),
++        "findings": findings,
++    }
++    print(json.dumps(report, ensure_ascii=False, indent=2))
++    return 1 if findings else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/tests/fixtures/material_sync_source.json b/scripts/tests/fixtures/material_sync_source.json
+new file mode 100644
+index 0000000..acb6f5b
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_source.json
+@@ -0,0 +1,136 @@
++[
++  {
++    "material_unit_id": "material.doc_byd_qin.anti_theft_ecu.p11_12",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_electrical.pdf",
++    "page_start": 11,
++    "page_end": 12,
++    "section_title": "防盗系统ECU端子图",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "anti_theft",
++        "component": "ecu",
++        "material_unit_type": "ecu_terminal_reference",
++        "confidence": 0.95
++      }
++    ],
++    "completeness": {
++      "page_grouping": "cross_page_unit",
++      "is_complete_unit": true,
++      "expected_page_count": 2
++    },
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.92,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_qin.trunk_lid_adjust.p15",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_sheetmetal.pdf",
++    "page_start": 15,
++    "page_end": 15,
++    "section_title": "行李箱盖调整",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body",
++        "system_id": "trunk_lid",
++        "material_unit_type": "remove_install",
++        "confidence": 0.9
++      }
++    ],
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.9,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_qin.window_fault.p7_8",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_electrical.pdf",
++    "page_start": 7,
++    "page_end": 8,
++    "section_title": "窗控系统故障症状表",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "material_unit_type": "diagnostic_procedure",
++        "confidence": 0.88
++      },
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "subsystem_id": "symptom_table",
++        "material_unit_type": "text_reference",
++        "confidence": 0.8
++      }
++    ],
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.87,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_han.fuse_relay.p30",
++    "source_document_id": "doc_byd_han_ev_2024",
++    "source_file": "byd_han/ev_2024/power_distribution.pdf",
++    "page_start": 30,
++    "page_end": 30,
++    "section_title": "保险丝与继电器盒",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_han",
++        "model_id": "byd_han_ev",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "power",
++        "system_id": "power_distribution",
++        "material_unit_type": "wiring_diagram",
++        "confidence": 0.93
++      }
++    ],
++    "provenance": {
++      "source_type": "wiring_diagram_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.93,
++      "review_status": "reviewed"
++    }
++  }
++]
+diff --git a/scripts/tests/fixtures/material_sync_synced_clean.json b/scripts/tests/fixtures/material_sync_synced_clean.json
+new file mode 100644
+index 0000000..5dde49b
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_synced_clean.json
+@@ -0,0 +1,136 @@
++[
++  {
++    "material_unit_id": "material.doc_byd_han.fuse_relay.p30",
++    "source_document_id": "doc_byd_han_ev_2024",
++    "source_file": "byd_han/ev_2024/power_distribution.pdf",
++    "page_start": 30,
++    "page_end": 30,
++    "section_title": "保险丝与继电器盒",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_han",
++        "model_id": "byd_han_ev",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "power",
++        "system_id": "power_distribution",
++        "material_unit_type": "wiring_diagram",
++        "confidence": 0.93
++      }
++    ],
++    "provenance": {
++      "source_type": "wiring_diagram_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.93,
++      "review_status": "reviewed"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_qin.anti_theft_ecu.p11_12",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_electrical.pdf",
++    "page_start": 11,
++    "page_end": 12,
++    "section_title": "防盗系统ECU端子图",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "anti_theft",
++        "component": "ecu",
++        "material_unit_type": "ecu_terminal_reference",
++        "confidence": 0.95
++      }
++    ],
++    "completeness": {
++      "page_grouping": "cross_page_unit",
++      "is_complete_unit": true,
++      "expected_page_count": 2
++    },
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.92,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_qin.window_fault.p7_8",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_electrical.pdf",
++    "page_start": 7,
++    "page_end": 8,
++    "section_title": "窗控系统故障症状表",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "material_unit_type": "diagnostic_procedure",
++        "confidence": 0.88
++      },
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "subsystem_id": "symptom_table",
++        "material_unit_type": "text_reference",
++        "confidence": 0.8
++      }
++    ],
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.87,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_qin.trunk_lid_adjust.p15",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_sheetmetal.pdf",
++    "page_start": 15,
++    "page_end": 15,
++    "section_title": "行李箱盖调整",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body",
++        "system_id": "trunk_lid",
++        "material_unit_type": "remove_install",
++        "confidence": 0.9
++      }
++    ],
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.9,
++      "review_status": "auto"
++    }
++  }
++]
+diff --git a/scripts/tests/fixtures/material_sync_synced_drift.json b/scripts/tests/fixtures/material_sync_synced_drift.json
+new file mode 100644
+index 0000000..7a64b65
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_synced_drift.json
+@@ -0,0 +1,106 @@
++[
++  {
++    "material_unit_id": "material.doc_byd_qin.anti_theft_ecu.p11_12",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_electrical.pdf",
++    "page_start": 11,
++    "page_end": 12,
++    "section_title": "防盗系统ECU端子图",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "anti_theft",
++        "component": "ecu",
++        "material_unit_type": "remove_install",
++        "confidence": 0.95
++      }
++    ],
++    "completeness": {
++      "page_grouping": "cross_page_unit",
++      "is_complete_unit": true,
++      "expected_page_count": 2
++    },
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.92,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_qin.window_fault.p7_8",
++    "source_document_id": "doc_byd_qin_service_2023",
++    "source_file": "byd_qin/service_2023/body_electrical.pdf",
++    "page_start": 7,
++    "page_end": 8,
++    "section_title": "窗控系统故障症状表",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_qin",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "material_unit_type": "diagnostic_procedure",
++        "confidence": 0.88
++      },
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "subsystem_id": "symptom_table",
++        "material_unit_type": "text_reference",
++        "confidence": 0.8
++      }
++    ],
++    "provenance": {
++      "source_type": "repair_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.87,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material.doc_byd_han.fuse_relay.p30",
++    "source_document_id": "doc_byd_han_ev_2024",
++    "source_file": "byd_han/ev_2024/power_distribution.pdf",
++    "page_start": 30,
++    "page_end": 30,
++    "section_title": "保险丝与继电器盒(前舱)",
++    "vehicle_refs": [
++      {
++        "group_id": "byd",
++        "brand_id": "byd",
++        "series_id": "byd_han",
++        "model_id": "byd_han_ev",
++        "confidence": 1.0
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "power",
++        "system_id": "power_distribution",
++        "material_unit_type": "wiring_diagram",
++        "confidence": 0.93
++      }
++    ],
++    "provenance": {
++      "source_type": "wiring_diagram_manual",
++      "parser": "layout_worker_v2",
++      "confidence": 0.93,
++      "review_status": "reviewed"
++    }
++  }
++]
+diff --git a/scripts/tests/test_check_material_mapping_sync.py b/scripts/tests/test_check_material_mapping_sync.py
+new file mode 100644
+index 0000000..8c06622
+--- /dev/null
++++ b/scripts/tests/test_check_material_mapping_sync.py
+@@ -0,0 +1,215 @@
++from __future__ import annotations
++
++import contextlib
++import copy
++import io
++import json
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT / "scripts"))
++
++from check_material_mapping_sync import (  # noqa: E402
++    MaterialSyncInputError,
++    collect_findings,
++    load_mapping_records,
++    main,
++)
++
++FIXTURES = Path(__file__).resolve().parent / "fixtures"
++SOURCE_PATH = FIXTURES / "material_sync_source.json"
++CLEAN_PATH = FIXTURES / "material_sync_synced_clean.json"
++DRIFT_PATH = FIXTURES / "material_sync_synced_drift.json"
++SCRIPT_PATH = ROOT / "scripts" / "check_material_mapping_sync.py"
++
++
++def load_fixture(path: Path) -> list[dict]:
++    return json.loads(path.read_text(encoding="utf-8"))
++
++
++def make_record(
++    unit_id: str,
++    *,
++    unit_types: tuple[str, ...] = ("text_reference",),
++    section_title: str | None = "合成材料单元标题",
++) -> dict:
++    record: dict = {
++        "material_unit_id": unit_id,
++        "source_document_id": "doc_synthetic",
++        "source_file": "synthetic/sample.pdf",
++        "page_start": 1,
++        "page_end": 1,
++        "vehicle_refs": [
++            {"group_id": "byd", "series_id": "byd_qin", "confidence": 1.0}
++        ],
++        "repair_refs": [
++            {
++                "system_group_id": "body",
++                "system_id": "generic",
++                "material_unit_type": unit_type,
++            }
++            for unit_type in unit_types
++        ],
++        "provenance": {"source_type": "repair_manual", "confidence": 0.9},
++    }
++    if section_title is not None:
++        record["section_title"] = section_title
++    return record
++
++
++def run_main(*paths: Path) -> tuple[int, str]:
++    captured = io.StringIO()
++    with contextlib.redirect_stdout(captured):
++        code = main([str(path) for path in paths])
++    return code, captured.getvalue()
++
++
++class CheckMaterialMappingSyncTests(unittest.TestCase):
++    def test_clean_fixture_has_no_findings_and_exits_zero(self) -> None:
++        findings = collect_findings(load_fixture(SOURCE_PATH), load_fixture(CLEAN_PATH))
++        self.assertEqual(findings, [])
++        code, output = run_main(SOURCE_PATH, CLEAN_PATH)
++        self.assertEqual(code, 0)
++        self.assertEqual(json.loads(output)["status"], "ok")
++
++    def test_drift_fixture_exits_nonzero(self) -> None:
++        code, _ = run_main(SOURCE_PATH, DRIFT_PATH)
++        self.assertEqual(code, 1)
++
++    def test_deleted_id_detected_as_missing_in_synced(self) -> None:
++        findings = collect_findings(load_fixture(SOURCE_PATH), load_fixture(DRIFT_PATH))
++        missing = [
++            finding for finding in findings if finding["kind"] == "missing_in_synced"
++        ]
++        self.assertEqual(
++            [finding["material_unit_id"] for finding in missing],
++            ["material.doc_byd_qin.trunk_lid_adjust.p15"],
++        )
++
++    def test_unit_type_drift_reports_both_values(self) -> None:
++        findings = collect_findings(load_fixture(SOURCE_PATH), load_fixture(DRIFT_PATH))
++        drift = [
++            finding
++            for finding in findings
++            if finding["kind"] == "unit_type_drift"
++            and finding["material_unit_id"]
++            == "material.doc_byd_qin.anti_theft_ecu.p11_12"
++        ]
++        self.assertEqual(len(drift), 1)
++        self.assertEqual(drift[0]["source_unit_types"], ["ecu_terminal_reference"])
++        self.assertEqual(drift[0]["synced_unit_types"], ["remove_install"])
++
++    def test_summary_drift_detected(self) -> None:
++        findings = collect_findings(load_fixture(SOURCE_PATH), load_fixture(DRIFT_PATH))
++        drift = [
++            finding
++            for finding in findings
++            if finding["kind"] == "summary_drift"
++            and finding["material_unit_id"] == "material.doc_byd_han.fuse_relay.p30"
++        ]
++        self.assertEqual(len(drift), 1)
++        self.assertEqual(drift[0]["source_section_title"], "保险丝与继电器盒")
++        self.assertEqual(drift[0]["synced_section_title"], "保险丝与继电器盒(前舱)")
++
++    def test_extra_id_in_synced_detected(self) -> None:
++        source = [make_record("material.syn.a")]
++        synced = [make_record("material.syn.a"), make_record("material.syn.b")]
++        findings = collect_findings(source, synced)
++        self.assertEqual(
++            [
++                finding["material_unit_id"]
++                for finding in findings
++                if finding["kind"] == "extra_in_synced"
++            ],
++            ["material.syn.b"],
++        )
++
++    def test_duplicate_id_rejected_with_nonzero_exit(self) -> None:
++        source = [make_record("material.syn.a")]
++        synced = [make_record("material.syn.a"), make_record("material.syn.a")]
++        findings = collect_findings(source, synced)
++        self.assertEqual(
++            [finding["kind"] for finding in findings], ["duplicate_id"]
++        )
++        with tempfile.TemporaryDirectory() as tmp:
++            base = Path(tmp)
++            source_path = base / "source.json"
++            synced_path = base / "synced.json"
++            source_path.write_text(json.dumps(source), encoding="utf-8")
++            synced_path.write_text(json.dumps(synced), encoding="utf-8")
++            code, _ = run_main(source_path, synced_path)
++        self.assertEqual(code, 1)
++
++    def test_summary_missing_asymmetry_is_drift_but_symmetric_missing_is_not(self) -> None:
++        with_title = make_record("material.syn.a", section_title="有标题")
++        without_title = make_record("material.syn.a", section_title=None)
++
++        findings = collect_findings([with_title], [without_title])
++        self.assertEqual([finding["kind"] for finding in findings], ["summary_drift"])
++
++        findings = collect_findings([without_title], [copy.deepcopy(without_title)])
++        self.assertEqual(findings, [])
++
++    def test_unit_type_multiset_is_order_insensitive(self) -> None:
++        ordered = make_record(
++            "material.syn.a",
++            unit_types=("diagnostic_procedure", "text_reference"),
++        )
++        swapped = make_record(
++            "material.syn.a",
++            unit_types=("text_reference", "diagnostic_procedure"),
++        )
++        self.assertEqual(collect_findings([ordered], [swapped]), [])
++
++        other_multiset = make_record(
++            "material.syn.a",
++            unit_types=("text_reference", "text_reference"),
++        )
++        findings = collect_findings([ordered], [other_multiset])
++        self.assertEqual([finding["kind"] for finding in findings], ["unit_type_drift"])
++
++    def test_input_errors_exit_two(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            base = Path(tmp)
++            bad_json = base / "bad.json"
++            bad_json.write_text('{"broken": ', encoding="utf-8")
++            top_level_object = base / "object.json"
++            top_level_object.write_text(
++                json.dumps(make_record("material.syn.a")), encoding="utf-8"
++            )
++            missing = base / "missing.json"
++
++            self.assertEqual(run_main(missing, CLEAN_PATH)[0], 2)
++            self.assertEqual(run_main(SOURCE_PATH, bad_json)[0], 2)
++            self.assertEqual(run_main(SOURCE_PATH, top_level_object)[0], 2)
++            with self.assertRaises(MaterialSyncInputError):
++                load_mapping_records(missing)
++            with self.assertRaises(MaterialSyncInputError):
++                load_mapping_records(top_level_object)
++
++    def test_subprocess_exit_codes(self) -> None:
++        clean = subprocess.run(
++            [sys.executable, str(SCRIPT_PATH), str(SOURCE_PATH), str(CLEAN_PATH)],
++            capture_output=True,
++            text=True,
++        )
++        self.assertEqual(clean.returncode, 0, clean.stderr)
++        self.assertEqual(json.loads(clean.stdout)["status"], "ok")
++
++        drift = subprocess.run(
++            [sys.executable, str(SCRIPT_PATH), str(SOURCE_PATH), str(DRIFT_PATH)],
++            capture_output=True,
++            text=True,
++        )
++        self.assertEqual(drift.returncode, 1, drift.stderr)
++        report = json.loads(drift.stdout)
++        self.assertEqual(report["status"], "drift")
++        self.assertEqual(report["findings_count"], 3)
++
++
++if __name__ == "__main__":
++    unittest.main()

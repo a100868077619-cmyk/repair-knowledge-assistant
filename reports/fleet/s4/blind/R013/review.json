@@ -1,0 +1,60 @@
+{
+  "anon_id": "R013",
+  "task": "PT-09",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/catalog-letter-index.test.mjs"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": "TAP version 13\n# Subtest: buildLetterGroups groups brands A-Z with same-letter brands merged and name_cn order\nok 1 - buildLetterGroups groups brands A-Z with same-letter brands merged and name_cn order\n  ---\n  duration_ms: 2.783515\n  type: 'test'\n  ...\n# Subtest: brands without a usable initial fall into the trailing \\# group without throwing\nok 2 - brands without a usable initial fall into the trailing \\# group without throwing\n  ---\n  duration_ms: 0.662046\n  type: 'test'\n  ...\n# Subtest: buildLetterGroups tolerates empty, non-array, and incomplete inputs\nok 3 - buildLetterGroups tolerates empty, non-array, and incomplete inputs\n  ---\n  duration_ms: 0.354828\n  type: 'test'\n  ...\n# Subtest: buildDrillSteps follows drill_config order and drops the terminal model step\nok 4 - buildDrillSteps follows drill_config order and drops the terminal model step\n  ---\n  duration_ms: 0.265652\n  type: 'test'\n  ...\n# Subtest: unknown dimension codes keep their row with the raw code as label and empty values\nok 5 - unknown dimension codes keep their row with the raw code as label and empty values\n  ---\n  duration_ms: 0.22076\n  type: 'test'\n  ...\n# Subtest: buildModelStep lists model names and degrades to empty values safely\nok 6 - buildModelStep lists model names and degrades to empty values safely\n  ---\n  duration_ms: 0.14606\n  type: 'test'\n  ...\n1..6\n# tests 6\n# suites 0\n# pass 6\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 158.846459\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "- tests"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "apps/client-web/src/components/SeriesDrill.vue",
+          "apps/client-web/src/components/catalogDrillOrder.js",
+          "apps/client-web/src/components/catalogLetterGroups.js",
+          "apps/client-web/src/views/BrandsView.vue",
+          "apps/client-web/src/views/SeriesView.vue",
+          "apps/client-web/tests/catalog-letter-index.test.mjs"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T04:18:11.906787Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 370210,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 13,
+          "inputTokens": 732463,
+          "outputTokens": 21781,
+          "totalTokens": 754244,
+          "cacheReadTokens": 665344,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 88900,
+        "cost_yuan": "3.556",
+        "tripped_after": false,
+        "result_head": "规划完成，已写入 `.s4/plan.md`。核心结论如下：\n\n**任务理解与关键消歧**：规格中 ①(source_uri 优先)与 ④(误配对拒绝)的分界是本计划的关键设计决策——解析器侧 `document_id` 不在 registry 中时按 source_uri 兜底删除(①,现状代码已支持)；而 `document_id` 与 `source_uri` 各自都能在 registry 解析却指向不同记录时，必须以 ValueError→400 拒绝且零副作用(④)。既有两个删除测试只传 `document_id`,最小修复不影响它们。\n\n**基线调查发现(只读)**：\n- **④基线即红**:`_delete_document`(`app.py:4012-4024`)先按 document_id 查 registry,误配对时会静默删掉错误文档并返回 200——这正是需要 app.py 最小修复的红点，修复方案已写入计划(仅重写解析块约 12 行)。\n- **云调用风险**：删除流程对每个 source_uri 会调 `_find_local_source_file`,本地未命中时执行 aliyun CLI 子进程下载。计划用三层防护结构性杜绝：夹具放置本地源 PDF + `purge_oss=False` + 防御性 patch,并加 `subprocess.run` 断言记录器。\n- **环境性限制**：本工作树 `data/` 仅有 `benchmark/`,`test_api_query.py` 在 import 阶段(模块级加载 `data/local-pipeline-demo/...chunks.jsonl`)即失败——预先存在、与本任务无关。因此新测试模块完全自包含(只依赖 `tests/fixtures/delete_chain_workspa"
+      },
+      {
+        "stage": "implement",
+        "budget_error": "Budget factor tokens is exhausted for task PT-17",
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 37,
+          "inputTokens": 2133681,
+          "outputTokens": 25704,
+          "totalTokens": 2159385,
+          "cacheReadTokens": 2028160,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 131225,
+        "cost_yuan_attempted": "5.249",
+        "wall_ms": 413924,
+        "result_head": "任务完成，四项冻结规格全部通过验收，报告已写入 `.s4/implement.md` 与 `.s4/final.md`。\n\n**交付物**(全部在允许路径内、已暂存未 commit):\n- 新增守卫测试 `services/api-query/tests/test_document_delete_chain.py`(6 用例)+ 合成夹具 `services/api-query/tests/fixtures/delete_chain_workspace/`(16 文件，仅在临时目录演练，真实 `data/` 零触碰)；\n- `app.py` 最小修复(仅 `_delete_document` 的记录解析块，13 行换 13 行)：id 与 uri 各自命中 registry 但指向不同记录时抛 `ValueError`→HTTP 400,source_uri 优先解析保持不变，其余形态与现"
+      }
+    ],
+    "arm": "B",
+    "stopped": "budget_exhausted"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "services/api-query/src/api_query/app.py",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-parse-worker/doc_parsed_target.chunks.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_keep.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_target.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_chunks.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_material_mappings.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_keep.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_target.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/registry/document_registry.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-keep.pdf",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-target.pdf",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.normalized.json",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.parse-status.json",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.chunks.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.material-mappings.jsonl",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.normalized.json",
+      "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.parse-status.json",
+      "services/api-query/tests/test_document_delete_chain.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "services/api-query/tests/test_document_delete_chain.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

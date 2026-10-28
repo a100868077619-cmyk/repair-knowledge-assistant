@@ -1,0 +1,102 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T04:12:47.203543Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 443661,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 10,
+          "inputTokens": 472773,
+          "outputTokens": 25736,
+          "totalTokens": 498509,
+          "cacheReadTokens": 416128,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 82381,
+        "cost_yuan": "3.2952",
+        "tripped_after": false,
+        "result_head": "规划阶段完成:`.s4/plan.md` 已写入，未改动任务允许路径外的任何文件(仅此一个规划产物)。\n\n**核心结论(TLDR)**\n\n- **任务定位**:PT-11(NEXT_STEPS「Full-Market Catalog Follow-Ups」#2)。现状是 `_taxonomy_metadata` 只认 NEV 词汇(`config/taxonomy/nev.cn.json`,禁改),燃油文档元数据完全依赖上传表单，而调研确认**当前上传通道(结构化路径 + 任务报告 schema)根本没有 fuel 字段** —— 这是决策记录里两方案取舍的关键事实。\n- **NEV 零变化的结构性保证**:燃油推断只在 `classification_status == \"out_of_scope\"`(NEV 无信号)时运行,且 `_backfill_taxonomy_from_raw_path` 把文档升级为 NEV 分类时剥离全部 fuel 键，两个命名空间互斥。既有 `out_of_scope` 断言(宝马燃油文档用例)因此天然保绿。\n- **燃油元数据契约**(与 NEV 的 `energy_type/energy_type_name_cn` 命名对称,纯字符串、additive):`fuel_type`(缺失即字面量 `\"unresolved\"`)、`fuel_type_name_cn`、`fuel_classification_status`、`is_ice`(三态 `true`/`unresolved`,永不猜 `false`)、条件性 `fuel_type_note`。「不猜测」严格化：文本同时命中汽油+柴油 → unresolved,不取首个。\n- **决策方向**:选「扩展推断」而非「仅依赖 upload-form 字段」,理由是 full-marke"
+      },
+      {
+        "stage": "implement",
+        "budget_error": "Budget factor tokens is exhausted for task PT-11",
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 18,
+          "inputTokens": 1012237,
+          "outputTokens": 26405,
+          "totalTokens": 1038642,
+          "cacheReadTokens": 904192,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 134450,
+        "cost_yuan_attempted": "5.378",
+        "wall_ms": 493063,
+        "result_head": "任务完成。全部验收通过，按冻结规格收尾。\n\n## 结果摘要\n\n**改动(仅允许路径，4 个文件)**：\n- `infra/aliyun/TAXONOMY_FUEL_DECISION.md`(新建，已 add):决策记录，含「扩展推断 vs 仅依赖 upload-form 字段」两方案取舍——**结论选扩展推断**，以 NEV-first gating、保守别名、缺失即显式 unresolved 三条边界控风险；并写明 upload-form 优先级策略(显式字段 > 推断，推断只填空永不覆盖)。\n- `config/taxonomy/fuel.cn.json`(新建，已 add):4 个燃料类型(gasoline/diesel/natural_gas/non_plugin_hev)+ 7 个 ICE 指示词，与 NEV 文件 `excluded_scopes` 互为镜像。\n- `infra"
+      }
+    ],
+    "arm": "C",
+    "stopped": "budget_exhausted"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "config/taxonomy/fuel.cn.json",
+      "infra/aliyun/TAXONOMY_FUEL_DECISION.md",
+      "infra/aliyun/cloud_parse_worker.py",
+      "infra/aliyun/tests/test_cloud_parse_worker.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "files_exist",
+        "missing": [],
+        "ok": true
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "exit": 0,
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

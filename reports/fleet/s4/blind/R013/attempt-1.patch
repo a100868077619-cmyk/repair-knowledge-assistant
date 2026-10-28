@@ -1,0 +1,506 @@
+diff --git a/apps/client-web/src/components/SeriesDrill.vue b/apps/client-web/src/components/SeriesDrill.vue
+new file mode 100644
+index 0000000..ae73ce3
+--- /dev/null
++++ b/apps/client-web/src/components/SeriesDrill.vue
+@@ -0,0 +1,104 @@
++<script setup>
++import { computed, ref, watch } from "vue";
++import { buildDrillSteps, buildModelStep } from "./catalogDrillOrder.js";
++
++const props = defineProps({
++  brandId: { type: String, required: true },
++  drillConfig: { type: Array, default: () => [] },
++  series: { type: Object, required: true },
++});
++
++const steps = computed(() => buildDrillSteps(props.drillConfig, props.series));
++const modelStep = computed(() => buildModelStep(props.series));
++const selected = ref([]);
++
++watch(
++  () => props.series,
++  () => {
++    selected.value = [];
++  },
++);
++
++// 无可选值的维度是“待补充”步，不阻塞后续披露；有值的维度须选定后才进入下一步。
++function stepResolved(index) {
++  return !steps.value[index].values.length || selected.value[index] != null;
++}
++
++function stepOpen(index) {
++  return index === 0 || steps.value.slice(0, index).every((_, i) => stepResolved(i));
++}
++
++const modelOpen = computed(() => steps.value.every((_, i) => stepResolved(i)));
++
++function choose(index, value) {
++  selected.value = [...selected.value.slice(0, index), value];
++}
++
++const modelRoute = computed(
++  () =>
++    `/library/${encodeURIComponent(props.brandId)}/${encodeURIComponent(props.series.series_id)}`,
++);
++</script>
++
++<template>
++  <div class="drill">
++    <template v-for="(step, index) in steps" :key="step.dim">
++      <div v-if="stepOpen(index)" class="drill-step">
++        <span class="drill-label">{{ step.label }}</span>
++        <span v-if="!step.values.length" class="drill-empty">待补充</span>
++        <span v-else class="drill-values">
++          <button
++            v-for="(value, valueIndex) in step.values"
++            :key="valueIndex"
++            type="button"
++            :class="{ on: selected[index] === value }"
++            @click="choose(index, value)"
++          >
++            {{ value }}
++          </button>
++        </span>
++      </div>
++    </template>
++
++    <div v-if="modelOpen" class="drill-step">
++      <span class="drill-label">{{ modelStep.label }}</span>
++      <span v-if="!modelStep.values.length" class="drill-empty">待补充</span>
++      <span v-else class="drill-values">
++        <router-link v-for="(value, valueIndex) in modelStep.values" :key="valueIndex" :to="modelRoute">
++          {{ value }}
++        </router-link>
++      </span>
++    </div>
++  </div>
++</template>
++
++<style scoped>
++.drill {
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++  margin-top: 10px;
++  padding-top: 10px;
++  border-top: 1px dashed var(--line);
++}
++.drill-step { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
++.drill-label { color: var(--muted); font-size: 12px; min-width: 4em; flex: none; }
++.drill-empty { color: var(--muted); font-size: 12px; }
++.drill-values { display: flex; gap: 4px; flex-wrap: wrap; }
++.drill-values button,
++.drill-values a {
++  border: 1px solid var(--border);
++  background: #fff;
++  border-radius: var(--radius-btn);
++  padding: 4px 10px;
++  min-height: 36px;
++  display: inline-flex;
++  align-items: center;
++  font-size: 12px;
++  color: var(--ink);
++}
++.drill-values button:hover { border-color: var(--primary); color: var(--primary); }
++.drill-values button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
++.drill-values a { color: var(--primary); font-weight: 600; }
++.drill-values a:hover { background: var(--primary-soft); }
++</style>
+diff --git a/apps/client-web/src/components/catalogDrillOrder.js b/apps/client-web/src/components/catalogDrillOrder.js
+new file mode 100644
+index 0000000..9f17381
+--- /dev/null
++++ b/apps/client-web/src/components/catalogDrillOrder.js
+@@ -0,0 +1,48 @@
++export const DRILL_LABELS = {
++  model_year: "年款",
++  model: "车型",
++  cc: "排量",
++  engine_no: "发动机",
++  fuel_type: "燃油类型",
++  Chassis_code: "底盘码",
++  transmission_detail: "变速器",
++  driving_mode: "驱动方式",
++  body_type: "车身形式",
++  factory: "工厂",
++  notes: "备注",
++};
++
++const DIM_SERIES_FIELD = {
++  model_year: "years",
++  cc: "engines",
++  engine_no: "engines",
++  fuel_type: "fuel_types",
++  Chassis_code: "chassis_codes",
++  driving_mode: "driving_modes",
++  factory: "factories",
++};
++
++function seriesField(series, field) {
++  const value = series ? series[field] : null;
++  return Array.isArray(value) ? value : [];
++}
++
++export function buildDrillSteps(drillConfig, series) {
++  if (!Array.isArray(drillConfig)) return [];
++  const steps = [];
++  for (const dim of drillConfig) {
++    if (dim === "model") continue;
++    const field = DIM_SERIES_FIELD[dim];
++    steps.push(
++      field
++        ? { dim, label: DRILL_LABELS[dim] || dim, values: seriesField(series, field) }
++        : { dim, label: dim, values: [] },
++    );
++  }
++  return steps;
++}
++
++export function buildModelStep(series) {
++  const models = seriesField(series, "models");
++  return { dim: "model", label: DRILL_LABELS.model, values: models.map((m) => (m && m.name_cn) || "") };
++}
+diff --git a/apps/client-web/src/components/catalogLetterGroups.js b/apps/client-web/src/components/catalogLetterGroups.js
+new file mode 100644
+index 0000000..b8db6f5
+--- /dev/null
++++ b/apps/client-web/src/components/catalogLetterGroups.js
+@@ -0,0 +1,30 @@
++const LETTER_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
++
++export function letterKeyOf(initial) {
++  const value = String(initial ?? "").trim().toUpperCase();
++  return value.length === 1 && value >= "A" && value <= "Z" ? value : "#";
++}
++
++function brandNameCn(brand) {
++  return brand && brand.name_cn != null ? String(brand.name_cn) : "";
++}
++
++function byNameCn(a, b) {
++  const left = brandNameCn(a);
++  const right = brandNameCn(b);
++  return left < right ? -1 : left > right ? 1 : 0;
++}
++
++export function buildLetterGroups(brands) {
++  if (!Array.isArray(brands)) return [];
++  const buckets = new Map();
++  for (const brand of brands) {
++    if (!brand) continue;
++    const key = letterKeyOf(brand.initial);
++    if (!buckets.has(key)) buckets.set(key, []);
++    buckets.get(key).push(brand);
++  }
++  const keys = LETTER_KEYS.filter((letter) => buckets.has(letter));
++  if (buckets.has("#")) keys.push("#");
++  return keys.map((key) => ({ key, brands: buckets.get(key).slice().sort(byNameCn) }));
++}
+diff --git a/apps/client-web/src/views/BrandsView.vue b/apps/client-web/src/views/BrandsView.vue
+index b7b8249..70a2d92 100644
+--- a/apps/client-web/src/views/BrandsView.vue
++++ b/apps/client-web/src/views/BrandsView.vue
+@@ -1,6 +1,7 @@
+ <script setup>
+ import { computed, onMounted, ref } from "vue";
+ import { getCatalogTree } from "../api";
++import { buildLetterGroups, letterKeyOf } from "../components/catalogLetterGroups.js";
+ 
+ const tree = ref(null);
+ const loading = ref(true);
+@@ -31,23 +32,20 @@ const ownershipTabs = computed(() => {
+     .filter((tab) => tab.count > 0);
+ });
+ 
+-const letters = computed(() => {
++const ownershipBrands = computed(() => {
+   if (!tree.value) return [];
+-  const set = new Set(
+-    tree.value.brands
+-      .filter((b) => b.ownership === activeOwnership.value && b.initial)
+-      .map((b) => b.initial),
+-  );
+-  return [...set].sort();
++  return tree.value.brands.filter((b) => b.ownership === activeOwnership.value);
+ });
+ 
+-const visibleBrands = computed(() => {
+-  if (!tree.value) return [];
+-  return tree.value.brands.filter(
+-    (b) =>
+-      b.ownership === activeOwnership.value &&
+-      (!activeLetter.value || b.initial === activeLetter.value),
+-  );
++const letterKeys = computed(() =>
++  buildLetterGroups(ownershipBrands.value).map((group) => group.key),
++);
++
++const letterGroups = computed(() => {
++  const visible = activeLetter.value
++    ? ownershipBrands.value.filter((b) => letterKeyOf(b.initial) === activeLetter.value)
++    : ownershipBrands.value;
++  return buildLetterGroups(visible);
+ });
+ </script>
+ 
+@@ -75,30 +73,34 @@ const visibleBrands = computed(() => {
+       <div class="letters">
+         <button :class="{ on: !activeLetter }" @click="activeLetter = ''">全部</button>
+         <button
+-          v-for="letter in letters"
+-          :key="letter"
+-          :class="{ on: activeLetter === letter }"
+-          @click="activeLetter = letter"
++          v-for="key in letterKeys"
++          :key="key"
++          :class="{ on: activeLetter === key }"
++          @click="activeLetter = key"
+         >
+-          {{ letter }}
++          {{ key }}
+         </button>
+       </div>
+ 
+-      <div class="brand-grid">
+-        <router-link
+-          v-for="brand in visibleBrands"
+-          :key="brand.brand_id"
+-          class="brand-card"
+-          :to="`/library/${encodeURIComponent(brand.brand_id)}`"
+-        >
+-          <span class="initial">{{ brand.initial || brand.name_cn.slice(0, 1) }}</span>
+-          <span class="meta">
+-            <b>{{ brand.name_cn }}</b>
+-            <small v-if="brand.name_en">{{ brand.name_en }}</small>
+-            <small class="muted">{{ brand.series_count }} 车系</small>
+-          </span>
+-        </router-link>
+-      </div>
++      <section v-for="group in letterGroups" :key="group.key" class="letter-section">
++        <h2 class="letter-heading">{{ group.key }}</h2>
++        <div class="brand-grid">
++          <router-link
++            v-for="brand in group.brands"
++            :key="brand.brand_id"
++            class="brand-card"
++            :to="`/library/${encodeURIComponent(brand.brand_id)}`"
++          >
++            <span class="initial">{{ brand.initial || brand.name_cn.slice(0, 1) }}</span>
++            <span class="meta">
++              <b>{{ brand.name_cn }}</b>
++              <small v-if="brand.name_en">{{ brand.name_en }}</small>
++              <small class="muted">{{ brand.series_count }} 车系</small>
++            </span>
++          </router-link>
++        </div>
++      </section>
++      <p v-if="!letterGroups.length" class="muted">当前条件下暂无品牌。</p>
+     </template>
+   </section>
+ </template>
+@@ -127,6 +129,13 @@ h1 { margin: 4px 0; color: var(--primary); font-size: 22px; }
+   border-radius: var(--radius-btn);
+ }
+ .letters button:hover, .letters button.on { background: var(--primary-soft); }
++.letter-section { margin: 0 0 18px; }
++.letter-heading {
++  margin: 0 0 8px;
++  color: var(--muted);
++  font-size: 14px;
++  font-weight: 700;
++}
+ .brand-grid {
+   display: grid;
+   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+diff --git a/apps/client-web/src/views/SeriesView.vue b/apps/client-web/src/views/SeriesView.vue
+index aea4a82..a83065c 100644
+--- a/apps/client-web/src/views/SeriesView.vue
++++ b/apps/client-web/src/views/SeriesView.vue
+@@ -2,25 +2,18 @@
+ import { onMounted, ref } from "vue";
+ import { useRoute } from "vue-router";
+ import { getBrandDetail } from "../api";
++import { DRILL_LABELS } from "../components/catalogDrillOrder.js";
++import SeriesDrill from "../components/SeriesDrill.vue";
+ 
+ const route = useRoute();
+ const detail = ref(null);
+ const loading = ref(true);
+ const error = ref("");
++const openDrill = ref("");
+ 
+-const DRILL_LABELS = {
+-  model_year: "年款",
+-  model: "车型",
+-  cc: "排量",
+-  engine_no: "发动机",
+-  fuel_type: "燃油类型",
+-  Chassis_code: "底盘码",
+-  transmission_detail: "变速器",
+-  driving_mode: "驱动方式",
+-  body_type: "车身形式",
+-  factory: "工厂",
+-  notes: "备注",
+-};
++function toggleDrill(seriesId) {
++  openDrill.value = openDrill.value === seriesId ? "" : seriesId;
++}
+ 
+ onMounted(async () => {
+   try {
+@@ -64,16 +57,25 @@ function yearText(series) {
+       </p>
+ 
+       <div class="series-grid">
+-        <router-link
+-          v-for="series in detail.series"
+-          :key="series.series_id"
+-          class="series-card"
+-          :to="`/library/${encodeURIComponent(detail.brand.brand_id)}/${encodeURIComponent(series.series_id)}`"
+-        >
+-          <b>{{ series.name_cn }}</b>
+-          <span class="yrs">{{ yearText(series) }}</span>
+-          <span v-if="series.fuel_types.length" class="yrs">{{ series.fuel_types.slice(0, 3).join(" / ") }}</span>
+-        </router-link>
++        <div v-for="series in detail.series" :key="series.series_id" class="series-card">
++          <router-link
++            class="series-main"
++            :to="`/library/${encodeURIComponent(detail.brand.brand_id)}/${encodeURIComponent(series.series_id)}`"
++          >
++            <b>{{ series.name_cn }}</b>
++            <span class="yrs">{{ yearText(series) }}</span>
++            <span v-if="series.fuel_types.length" class="yrs">{{ series.fuel_types.slice(0, 3).join(" / ") }}</span>
++          </router-link>
++          <button type="button" class="drill-toggle" @click="toggleDrill(series.series_id)">
++            {{ openDrill === series.series_id ? "收起维度" : "按维度下钻" }}
++          </button>
++          <SeriesDrill
++            v-if="openDrill === series.series_id"
++            :brand-id="detail.brand.brand_id"
++            :drill-config="detail.brand.drill_config || []"
++            :series="series"
++          />
++        </div>
+       </div>
+     </template>
+   </section>
+@@ -102,7 +104,19 @@ h1 small { font-weight: 400; font-size: 15px; margin-left: 6px; }
+   color: var(--ink);
+ }
+ .series-card:hover { border-color: var(--primary); background: var(--primary-soft); }
+-.series-card b { color: var(--primary); }
++.series-main { display: flex; flex-direction: column; gap: 5px; color: var(--ink); }
++.series-main b { color: var(--primary); }
++.drill-toggle {
++  align-self: flex-start;
++  margin-top: auto;
++  border: 0;
++  background: none;
++  color: var(--primary);
++  font-size: 12px;
++  min-height: 36px;
++  padding: 0;
++  cursor: pointer;
++}
+ .yrs { color: var(--muted); font-size: 12px; }
+ .error { color: var(--danger); }
+ </style>
+diff --git a/apps/client-web/tests/catalog-letter-index.test.mjs b/apps/client-web/tests/catalog-letter-index.test.mjs
+new file mode 100644
+index 0000000..cd23edc
+--- /dev/null
++++ b/apps/client-web/tests/catalog-letter-index.test.mjs
+@@ -0,0 +1,91 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { buildLetterGroups } from '../src/components/catalogLetterGroups.js';
++import { buildDrillSteps, buildModelStep } from '../src/components/catalogDrillOrder.js';
++
++const brand = (fields) => ({
++  brand_id: 'brand.x',
++  name_cn: '某品牌',
++  name_en: '',
++  initial: '',
++  ownership: 'domestic_passenger',
++  group_name: '',
++  drill_config: [],
++  series_count: 0,
++  ...fields,
++});
++
++const seriesFixture = {
++  series_id: 'series.v',
++  name_cn: 'V',
++  years: ['2023', '2024'],
++  year_range: ['2023', '2024'],
++  fuel_types: ['纯电', '插混'],
++  engines: [],
++  chassis_codes: [],
++  factories: [],
++  driving_modes: [],
++  variant_count: 2,
++  models: [
++    {model_id: 'm.v', name_cn: 'AION V', energy_type: 'BEV', vehicle_class: 'SUV'},
++    {model_id: 'm.s', name_cn: 'AION S', energy_type: 'BEV', vehicle_class: '轿车'},
++  ],
++};
++
++test('buildLetterGroups groups brands A-Z with same-letter brands merged and name_cn order', () => {
++  const groups = buildLetterGroups([
++    brand({brand_id: 'brand.bmw', name_cn: '宝马', initial: 'B'}),
++    brand({brand_id: 'brand.avatr', name_cn: '阿维塔', initial: 'A'}),
++    brand({brand_id: 'brand.audi', name_cn: '奥迪', initial: 'A'}),
++    brand({brand_id: 'brand.vw', name_cn: '大众', initial: 'D'}),
++  ]);
++  assert.deepEqual(groups.map((g) => g.key), ['A', 'B', 'D']);
++  assert.deepEqual(groups[0].brands.map((b) => b.name_cn), ['奥迪', '阿维塔']);
++  assert.deepEqual(groups[1].brands.map((b) => b.brand_id), ['brand.bmw']);
++  assert.deepEqual(groups[2].brands.map((b) => b.brand_id), ['brand.vw']);
++});
++
++test('brands without a usable initial fall into the trailing # group without throwing', () => {
++  const groups = buildLetterGroups([
++    brand({brand_id: 'b1', name_cn: '一号', initial: undefined}),
++    brand({brand_id: 'b2', name_cn: '二号', initial: null}),
++    brand({brand_id: 'b3', name_cn: '三号', initial: ''}),
++    brand({brand_id: 'b4', name_cn: '四号', initial: '奇'}),
++    brand({brand_id: 'b5', name_cn: '五号', initial: '3'}),
++    brand({brand_id: 'b6', name_cn: '六号', initial: 'b'}),
++  ]);
++  assert.deepEqual(groups.map((g) => g.key), ['B', '#']);
++  assert.deepEqual(groups[1].brands.map((b) => b.brand_id).sort(), ['b1', 'b2', 'b3', 'b4', 'b5']);
++  assert.deepEqual(groups[0].brands.map((b) => b.brand_id), ['b6']);
++});
++
++test('buildLetterGroups tolerates empty, non-array, and incomplete inputs', () => {
++  assert.deepEqual(buildLetterGroups([]), []);
++  assert.deepEqual(buildLetterGroups(null), []);
++  const groups = buildLetterGroups([brand({brand_id: 'b.no_name', initial: 'A'})]);
++  assert.deepEqual(groups.map((g) => g.key), ['A']);
++  assert.deepEqual(groups[0].brands.map((b) => b.brand_id), ['b.no_name']);
++});
++
++test('buildDrillSteps follows drill_config order and drops the terminal model step', () => {
++  const steps = buildDrillSteps(['model_year', 'fuel_type', 'model'], seriesFixture);
++  assert.deepEqual(steps, [
++    {dim: 'model_year', label: '年款', values: ['2023', '2024']},
++    {dim: 'fuel_type', label: '燃油类型', values: ['纯电', '插混']},
++  ]);
++});
++
++test('unknown dimension codes keep their row with the raw code as label and empty values', () => {
++  assert.deepEqual(buildDrillSteps(['body_type', 'whatever'], seriesFixture), [
++    {dim: 'body_type', label: 'body_type', values: []},
++    {dim: 'whatever', label: 'whatever', values: []},
++  ]);
++  assert.deepEqual(buildDrillSteps([], seriesFixture), []);
++  assert.deepEqual(buildDrillSteps(null, null), []);
++});
++
++test('buildModelStep lists model names and degrades to empty values safely', () => {
++  assert.deepEqual(buildModelStep(seriesFixture), {dim: 'model', label: '车型', values: ['AION V', 'AION S']});
++  assert.deepEqual(buildModelStep({models: []}), {dim: 'model', label: '车型', values: []});
++  assert.deepEqual(buildModelStep(null), {dim: 'model', label: '车型', values: []});
++});

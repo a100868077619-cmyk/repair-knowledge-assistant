@@ -1,0 +1,327 @@
+{
+  "run_id": "s4-C-PT-07",
+  "task": "PT-07",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:02:09.875040Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:02:09.938621Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 21628,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 15508,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11434,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12913,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_originals_ready_gap.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:03:13.222624Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 13343,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 13363,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11246,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12096,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_originals_ready_gap.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T05:51:31.036139Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T07:04:05.454627Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 111531,
+    "attempts": 2
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 111531
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:02:09Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:02:31Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 21628
+      }
+    },
+    {
+      "at": "2026-10-27T07:02:47Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 15508
+      }
+    },
+    {
+      "at": "2026-10-27T07:02:58Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11434
+      }
+    },
+    {
+      "at": "2026-10-27T07:03:11Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12913
+      }
+    },
+    {
+      "at": "2026-10-27T07:03:13Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:03:26Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 13343
+      }
+    },
+    {
+      "at": "2026-10-27T07:03:39Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 13363
+      }
+    },
+    {
+      "at": "2026-10-27T07:03:51Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11246
+      }
+    },
+    {
+      "at": "2026-10-27T07:04:03Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12096
+      }
+    }
+  ]
+}

@@ -1,0 +1,417 @@
+diff --git a/apps/client-web/src/views/TechnicalCardView.vue b/apps/client-web/src/views/TechnicalCardView.vue
+index dd161f8..16c8e16 100644
+--- a/apps/client-web/src/views/TechnicalCardView.vue
++++ b/apps/client-web/src/views/TechnicalCardView.vue
+@@ -293,10 +293,27 @@ onMounted(async () => {
+         </template>
+       </article>
+ 
+-      <!-- ④ 原件阅读 -->
++      <!-- ④ 材料单元类型（可选节：旧 payload 无该键则不渲染） -->
++      <article v-if="card.material_unit_types" class="tc-section">
++        <header>
++          <h2>④ 材料单元类型</h2>
++          <span class="badge" :class="statusMeta(card.material_unit_types.status).cls">
++            {{ statusMeta(card.material_unit_types.status).label }}
++          </span>
++        </header>
++        <p class="muted">{{ card.material_unit_types.message }}</p>
++        <div v-if="(card.material_unit_types.types || []).length" class="chip-row">
++          <span v-for="t in card.material_unit_types.types" :key="t.code" class="veh-chip">
++            {{ t.name_cn || t.code }}<span class="muted small"> ×{{ t.evidence_count }}</span>
++          </span>
++        </div>
++        <p class="muted small">类型来自已映射材料单元的 repair_refs；未映射即如实显示缺口，不用模型推断补齐。</p>
++      </article>
++
++      <!-- ⑤ 原件阅读 -->
+       <article class="tc-section">
+         <header>
+-          <h2>④ 原件阅读</h2>
++          <h2>⑤ 原件阅读</h2>
+           <span class="badge" :class="statusMeta(card.originals.status).cls">{{ statusMeta(card.originals.status).label }}</span>
+         </header>
+         <p class="muted">{{ card.originals.message }}</p>
+diff --git a/apps/client-web/tests/technical-card.test.mjs b/apps/client-web/tests/technical-card.test.mjs
+index e815f47..3b0ca8c 100644
+--- a/apps/client-web/tests/technical-card.test.mjs
++++ b/apps/client-web/tests/technical-card.test.mjs
+@@ -1,6 +1,13 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
++import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, dirname, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
+ import { buildTechnicalCard } from '../src/api/index.js';
++import * as Vue from 'vue';
++import { renderToString } from 'vue/server-renderer';
++import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
+ 
+ globalThis.window = {CLIENT_API_BASE:'/api'};
+ const requests = [];
+@@ -35,3 +42,147 @@ test('technical card sanitizes non-string scope fields into honest empty values'
+     brand_id:'', series_id:'', doc_type:'', intent_text:'', top_k:5,
+   });
+ });
++
++/* ---- SSR render harness over the real SFC ----
++ * Compiles TechnicalCardView.vue with @vue/compiler-sfc, rewrites its imports
++ * to real absolute module URLs (single vue instance: index.mjs -> CJS, the
++ * same one vue/server-renderer requires), then runs setup() manually with a
++ * fixture card and server-renders the vnode tree. */
++
++const TESTS_DIR = dirname(fileURLToPath(import.meta.url));
++const VUE_URL = pathToFileURL(resolve(TESTS_DIR, '../node_modules/vue/index.mjs')).href;
++const API_URL = pathToFileURL(resolve(TESTS_DIR, '../src/api/index.js')).href;
++const ROUTER_MOCK_URL = 'data:text/javascript;base64,' + Buffer.from(`
++export function useRoute() {
++  return { query: { brand_id: 'brand.aion', series_id: 'series.aion.v', doc_type: 'repair_manual', q: '制动液' } };
++}
++export function useRouter() {
++  return { push: async () => {}, replace: async () => {} };
++}
++`, 'utf8').toString('base64');
++
++let viewPromise = null;
++
++async function loadView() {
++  if (!viewPromise) viewPromise = (async () => {
++    const sfcPath = resolve(TESTS_DIR, '../src/views/TechnicalCardView.vue');
++    const source = readFileSync(sfcPath, 'utf8');
++    const { descriptor, errors } = parse(source, { filename: sfcPath });
++    assert.deepEqual(errors, []);
++    const id = 'tc-card-test';
++    const script = compileScript(descriptor, { id, inlineTemplate: false });
++    const template = compileTemplate({
++      source: descriptor.template.content,
++      filename: sfcPath,
++      id,
++      scoped: true,
++      compilerOptions: { mode: 'module' },
++    });
++    let code = `${script.content}\n${template.code}`;
++    code = code.replace(/from\s+(['"])(vue|vue-router|\.\.\/api)\1/g, (_m, quote, spec) => {
++      const target = spec === 'vue' ? VUE_URL : spec === 'vue-router' ? ROUTER_MOCK_URL : API_URL;
++      return `from ${quote}${target}${quote}`;
++    });
++    const tmpDir = mkdtempSync(join(tmpdir(), 'tc-sfc-'));
++    const tmpFile = join(tmpDir, 'TechnicalCardView.compiled.mjs');
++    writeFileSync(tmpFile, code);
++    const mod = await import(pathToFileURL(tmpFile).href);
++    return { mod, cleanup: () => rmSync(tmpDir, { recursive: true, force: true }) };
++  })();
++  return viewPromise;
++}
++
++function baseFixtureCard() {
++  return {
++    schema_version: 'technical-card.knowledge.v1',
++    card_status: 'partial',
++    generated_at: '2026-10-27T00:00:00Z',
++    scope: { brand_id: 'brand.aion', series_id: 'series.aion.v', doc_type: 'repair_manual', intent_text: '制动液' },
++    vehicle: {
++      status: 'ready', brand_id: 'brand.aion', brand_name_cn: '埃安', brand_name_en: 'AION',
++      group_name: '广汽集团', identity_source: 'catalog_selection', missing_fields: [],
++      pending_confirmations: [], series_id: 'series.aion.v', series_name_cn: 'V',
++      year_range: ['2020', '2021'], fuel_types: ['BEV'], engines: [], chassis_codes: [], variant_count: 4,
++      message: '已按目录选择限定车辆；车辆身份未经 VIN 级核验。',
++    },
++    intent: {
++      status: 'ready', doc_type: 'repair_manual', doc_type_label: '维修手册', text: '制动液',
++      resolved_system: null, system_candidates: [], dtc_codes: [], missing_fields: [],
++      message: '维修项目：制动液。',
++    },
++    evidence: {
++      status: 'ready', message: '严格限定检索命中 1 条证据；验证状态 verified。', strict: true,
++      filters: { brand: '埃安', model: 'AION V', doc_type: 'repair_manual' },
++      items: [
++        { chunk_id: 'chunk-1', text: '制动液更换周期：每 2 年或 4 万公里。', source_file: 'a.pdf', page_start: 12, page_end: 12, page_images: [] },
++      ],
++      material_units: [], verification: { status: 'verified', confidence: 0.9, issues: [] }, trace_id: 'trace-1',
++    },
++    originals: {
++      status: 'ready', message: '命中 1 份已收录原件。',
++      results: [
++        { title: '制动液', brand: 'aion', series: 'aion-v', year: '2020', doc_type: 'repair_manual', chapters: ['保养操作'], oss_key: 'raw/brand/aion/x.pdf', open_state: 'cached' },
++      ],
++      total: 1,
++    },
++    notices: ['本卡为知识侧最小闭环。'],
++  };
++}
++
++async function renderCard(card) {
++  const { mod } = await loadView();
++  const bindings = mod.default.setup({}, { expose() {} });
++  bindings.card.value = card;
++  const ctx = Vue.proxyRefs(bindings);
++  const tree = mod.render(ctx, {});
++  const html = await renderToString(Vue.createSSRApp({ render: () => tree }));
++  // template comments (section markers) are preserved in SSR output; assertions
++  // must target rendered content, so strip them
++  return html.replace(/<!--.*?-->/gs, '');
++}
++
++test('technical card view renders the material-unit-type section when ready', async (t) => {
++  const { cleanup } = await loadView();
++  t.after(cleanup);
++  const card = baseFixtureCard();
++  card.material_unit_types = {
++    status: 'ready',
++    message: '证据已映射材料单元，命中 2 种材料单元类型：维修手册、电路图（类型取自材料单元映射 repair_refs，非模型推断）。',
++    types: [
++      { code: 'repair_manual', name_cn: '维修手册', evidence_count: 2 },
++      { code: 'wiring_diagram', name_cn: '电路图', evidence_count: 1 },
++    ],
++  };
++  const html = await renderCard(card);
++  assert.ok(html.includes('材料单元类型'), 'section heading should render');
++  assert.ok(html.includes('证据已映射材料单元'), 'ready message should render');
++  assert.ok(html.includes('电路图'), 'type chip should render');
++  assert.ok(html.includes('×2'), 'per-type evidence count should render');
++  // legacy sections stay intact alongside the new one
++  assert.ok(html.includes('a.pdf'), 'evidence items should still render');
++  assert.ok(html.includes('原件阅读'), 'originals section should still render');
++});
++
++test('technical card view renders material-unit-type section as missing without chips', async (t) => {
++  const { cleanup } = await loadView();
++  t.after(cleanup);
++  const card = baseFixtureCard();
++  card.material_unit_types = {
++    status: 'missing',
++    message: '当前证据未携带材料单元类型映射；类型未知，不虚构、不由模型推断补齐。',
++    types: [],
++  };
++  const html = await renderCard(card);
++  assert.ok(html.includes('材料单元类型'), 'section heading should render');
++  assert.ok(html.includes('当前证据未携带材料单元类型映射'), 'missing message should render');
++  assert.ok(!html.includes('电路图'), 'no type chips should render in missing state');
++});
++
++test('technical card view omits material-unit-type section for legacy payloads', async (t) => {
++  const { cleanup } = await loadView();
++  t.after(cleanup);
++  const html = await renderCard(baseFixtureCard());
++  assert.ok(!html.includes('材料单元类型'), 'section must not render when the key is absent');
++  assert.ok(html.includes('a.pdf'), 'evidence items should still render');
++  assert.ok(html.includes('原件阅读'), 'originals section should still render');
++});
+diff --git a/services/api-query/src/api_query/app.py b/services/api-query/src/api_query/app.py
+index 4374f65..91e23c0 100755
+--- a/services/api-query/src/api_query/app.py
++++ b/services/api-query/src/api_query/app.py
+@@ -1553,6 +1553,69 @@ def _raw_doc_open_state(oss_key: str) -> str:
+     return "unavailable"
+ 
+ 
++def _material_unit_types_from_evidence(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
++    """Distinct material-unit type codes carried by evidence items' material_unit
++    summaries, in first-seen order, each counted per evidence item (one item
++    repeating a code counts once). No codes are invented or inferred."""
++    counts: dict[str, int] = {}
++    for item in items or []:
++        refs = ((item.get("material_unit") or {}).get("repair_refs")) or []
++        seen_in_item: set[str] = set()
++        for ref in refs:
++            if not isinstance(ref, dict):
++                continue
++            code = str(ref.get("material_unit_type") or "").strip()
++            if not code or code in seen_in_item:
++                continue
++            seen_in_item.add(code)
++            counts[code] = counts.get(code, 0) + 1
++    return [{"code": code, "evidence_count": count} for code, count in counts.items()]
++
++
++def _technical_card_material_unit_types_section(evidence_section: dict[str, Any]) -> dict[str, Any]:
++    """Optional card section: material-unit types strictly derived from the
++    evidence items' repair_refs mappings. Has types -> ready; none -> missing
++    (never fabricated); retrieval not run / failed mirrors the evidence section."""
++    status = evidence_section.get("status")
++    if status == "conditional":
++        return {
++            "status": "conditional",
++            "message": "车辆或维修项目未确认，尚未检索，材料单元类型未知。",
++            "types": [],
++        }
++    if status == "error":
++        return {
++            "status": "error",
++            "message": "证据检索失败，材料单元类型无法获知。",
++            "types": [],
++        }
++    types = _material_unit_types_from_evidence(evidence_section.get("items") or [])
++    if not types:
++        return {
++            "status": "missing",
++            "message": "当前证据未携带材料单元类型映射；类型未知，不虚构、不由模型推断补齐。",
++            "types": [],
++        }
++    catalog_types = _load_repair_catalog().data.get("material_unit_types") or []
++    names_by_code = {
++        str(entry.get("code") or ""): entry.get("name_cn")
++        for entry in catalog_types
++        if isinstance(entry, dict)
++    }
++    labels: list[str] = []
++    for entry in types:
++        entry["name_cn"] = names_by_code.get(entry["code"])
++        labels.append(str(entry["name_cn"] or entry["code"]))
++    return {
++        "status": "ready",
++        "message": (
++            f"证据已映射材料单元，命中 {len(types)} 种材料单元类型：{'、'.join(labels)}"
++            "（类型取自材料单元映射 repair_refs，非模型推断）。"
++        ),
++        "types": types,
++    }
++
++
+ def _technical_card_vehicle_section(brand_id: str, series_id: str, notices: list[str]) -> dict[str, Any]:
+     if not brand_id:
+         return {
+@@ -1776,6 +1839,10 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
+                         "当前检索含维修系统/故障码限定，可修改维修项目后重新生成以调整限定条件。"
+                     )
+ 
++    # optional section: derived only from evidence items, never aggregated
++    # into card_status, so legacy card_status semantics stay unchanged
++    material_unit_types_section = _technical_card_material_unit_types_section(evidence_section)
++
+     originals_section: dict[str, Any] = {
+         "status": "conditional",
+         "message": "",
+@@ -1875,6 +1942,7 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
+         "vehicle": vehicle,
+         "intent": intent,
+         "evidence": evidence_section,
++        "material_unit_types": material_unit_types_section,
+         "originals": originals_section,
+         "notices": notices,
+     }
+diff --git a/services/api-query/tests/test_technical_card.py b/services/api-query/tests/test_technical_card.py
+index 6caec70..0af89a5 100644
+--- a/services/api-query/tests/test_technical_card.py
++++ b/services/api-query/tests/test_technical_card.py
+@@ -306,6 +306,119 @@ class TechnicalCardEndpointTest(unittest.TestCase):
+                     thread.join(timeout=3)
+ 
+ 
++class TechnicalCardMaterialUnitTypesTest(unittest.TestCase):
++    """Optional material-unit-type card section derived from evidence items."""
++
++    def _card_with_items(self, items, status="verified"):
++        def fake_pipeline(payload):
++            return _fake_pipeline_result(items, payload.get("filters", {}), status=status)
++
++        with patch.object(api_module, "_load_raw_docs_index", return_value=list(RAW_ROWS)):
++            return _technical_card_payload(
++                {
++                    "brand_id": "brand.aion",
++                    "series_id": _aion_v_series_id(),
++                    "doc_type": "repair_manual",
++                    "intent_text": "制动液更换",
++                },
++                fake_pipeline,
++            )
++
++    def test_ready_when_evidence_items_carry_unit_types(self):
++        items = [
++            {
++                "chunk_id": "chunk-1",
++                "text": "制动液更换周期：每 2 年或 4 万公里。",
++                "source_file": "a.pdf",
++                "page_start": 12,
++                "material_unit": {
++                    "repair_refs": [
++                        {"system_id": "braking", "material_unit_type": "repair_manual"},
++                        {"system_id": "braking", "material_unit_type": "wiring_diagram"},
++                    ],
++                },
++            },
++            {
++                "chunk_id": "chunk-2",
++                "text": "制动系统电路图。",
++                "source_file": "b.pdf",
++                "page_start": 3,
++                "material_unit": {
++                    "repair_refs": [
++                        {"system_id": "braking", "material_unit_type": "repair_manual"},
++                    ],
++                },
++            },
++        ]
++        card = self._card_with_items(items)
++        section = card["material_unit_types"]
++        self.assertEqual(section["status"], "ready")
++        self.assertEqual(
++            section["types"],
++            [
++                {"code": "repair_manual", "name_cn": "维修手册", "evidence_count": 2},
++                {"code": "wiring_diagram", "name_cn": "电路图", "evidence_count": 1},
++            ],
++        )
++        self.assertIn("非模型推断", section["message"])
++
++    def test_missing_when_no_unit_types_in_evidence(self):
++        card = self._card_with_items(
++            [{"chunk_id": "chunk-1", "text": "制动液更换周期。", "source_file": "a.pdf", "page_start": 12}]
++        )
++        section = card["material_unit_types"]
++        self.assertEqual(section["status"], "missing")
++        self.assertEqual(section["types"], [])
++        self.assertIn("不虚构", section["message"])
++        # optional section never degrades the legacy card_status contract
++        self.assertEqual(card["evidence"]["status"], "ready")
++        self.assertEqual(card["card_status"], "ready")
++
++    def test_conditional_when_query_not_run(self):
++        card = _technical_card_payload(
++            {}, lambda payload: _fake_pipeline_result([], payload.get("filters", {}))
++        )
++        section = card["material_unit_types"]
++        self.assertEqual(section["status"], "conditional")
++        self.assertEqual(section["types"], [])
++        self.assertIn("尚未检索", section["message"])
++
++    def test_error_propagates_from_pipeline(self):
++        def broken_pipeline(payload):
++            raise RuntimeError("index corrupted")
++
++        with patch.object(api_module, "_load_raw_docs_index", return_value=[]):
++            card = _technical_card_payload(
++                {
++                    "brand_id": "brand.aion",
++                    "series_id": _aion_v_series_id(),
++                    "doc_type": "repair_manual",
++                },
++                broken_pipeline,
++            )
++        self.assertEqual(card["material_unit_types"]["status"], "error")
++        self.assertIn("证据检索失败", card["material_unit_types"]["message"])
++
++    def test_unknown_type_code_keeps_code_without_fabricated_name(self):
++        card = self._card_with_items(
++            [
++                {
++                    "chunk_id": "chunk-1",
++                    "text": "未知类型材料。",
++                    "source_file": "a.pdf",
++                    "page_start": 1,
++                    "material_unit": {"repair_refs": [{"material_unit_type": "not_in_tree"}]},
++                }
++            ]
++        )
++        section = card["material_unit_types"]
++        self.assertEqual(section["status"], "ready")
++        self.assertEqual(
++            section["types"],
++            [{"code": "not_in_tree", "name_cn": None, "evidence_count": 1}],
++        )
++
++
+ class TechnicalCardIntentMappingTest(unittest.TestCase):
+     """intent_text → repair-system / DTC strict mapping (single hit only)."""
+ 

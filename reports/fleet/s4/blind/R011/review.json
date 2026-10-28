@@ -1,0 +1,78 @@
+{
+  "anon_id": "R011",
+  "task": "PT-17",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "services/api-query/tests/test_document_delete_chain.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "services/api-query/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_api_query (unittest.loader._FailedTest.test_api_query)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "services/api-query/src/api_query/app.py",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-parse-worker/doc_parsed_target.chunks.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_keep.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_target.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_chunks.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_material_mappings.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_keep.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_target.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/registry/document_registry.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-keep.pdf",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-target.pdf",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.normalized.json",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.parse-status.json",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.chunks.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.material-mappings.jsonl",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.normalized.json",
+          "services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.parse-status.json",
+          "services/api-query/tests/test_document_delete_chain.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

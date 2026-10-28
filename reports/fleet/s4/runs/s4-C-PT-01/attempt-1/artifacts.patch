@@ -1,0 +1,524 @@
+diff --git a/scripts/check_source_registration.py b/scripts/check_source_registration.py
+new file mode 100644
+index 0000000..bedc292
+--- /dev/null
++++ b/scripts/check_source_registration.py
+@@ -0,0 +1,152 @@
++"""Offline fail-closed gate for source registration records (PT-01).
++
++Reads a JSONL file where each non-blank line is either a bare source
++registration record object or a wrapped {"record": {...}} object (the
++fixture-pack shape), and runs every record through the source-authority
++contract candidate check (contract_draft_validation.assess_source_authority).
++
++The gate itself performs no writes and has no side effects: it never
++registers a real source, never upgrades demo material to a verified source,
++and makes no network or cloud calls. PASS only means the records passed the
++offline candidate check; production use remains blocked by
++contract_not_approved.
++
++Any blocker in any record rejects the whole batch (fail-closed). Reported
++blockers are the sorted, deduplicated union across all records.
++
++Exit codes: 0 = all records pass, 1 = rejected (blockers found), 2 = usage
++error (missing/extra arguments, unreadable input, or no records at all).
++"""
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++from typing import Any, Iterator
++
++from contract_draft_validation import assess_source_authority
++
++EXIT_PASS = 0
++EXIT_REJECT = 1
++EXIT_USAGE = 2
++
++
++def parse_jsonl_lines(path: Path) -> Iterator[tuple[int, Any, str | None]]:
++    """Yield (line_number, parsed_value, parse_blocker) for each non-blank line."""
++    with open(path, "r", encoding="utf-8") as handle:
++        for line_number, raw_line in enumerate(handle, start=1):
++            stripped = raw_line.strip()
++            if not stripped:
++                continue
++            try:
++                value = json.loads(stripped)
++            except json.JSONDecodeError:
++                yield line_number, None, f"input_line_invalid_json:{line_number}"
++                continue
++            yield line_number, value, None
++
++
++def extract_registration_record(
++    value: Any, line_number: int
++) -> tuple[dict[str, Any] | None, str | None]:
++    """Return (record, blocker) for one parsed line.
++
++    A dict holding a "record" key (the fixture-pack wrapper shape) is unwrapped;
++    any other dict is the bare record itself. The source-authority contract's
++    top-level field whitelist has no "record" field, so the two shapes cannot
++    collide. Anything else is a gate-level blocker instead of a crash.
++    """
++    if not isinstance(value, dict):
++        return None, f"input_line_not_object:{line_number}"
++    if "record" in value:
++        inner = value["record"]
++        if not isinstance(inner, dict):
++            return None, f"input_record_not_object:{line_number}"
++        return inner, None
++    return value, None
++
++
++def assess_registration_record(record: Any) -> list[str]:
++    """Return the record's contract blockers, sorted and deduplicated."""
++    result = assess_source_authority(record)
++    blockers = result.get("blockers", [])
++    return sorted(set(blockers))
++
++
++def check_jsonl(
++    path: Path,
++) -> tuple[int, list[tuple[int, list[str]]], list[str]]:
++    """Assess every record in the JSONL file.
++
++    Returns (record_count, per_line_blockers, aggregate_blockers) where
++    per_line_blockers is a list of (line_number, blockers) and
++    aggregate_blockers is the sorted, deduplicated union across records.
++    """
++    per_line: list[tuple[int, list[str]]] = []
++    aggregate: set[str] = set()
++    for line_number, value, parse_blocker in parse_jsonl_lines(path):
++        if parse_blocker is not None:
++            blockers = [parse_blocker]
++        else:
++            record, extract_blocker = extract_registration_record(value, line_number)
++            if extract_blocker is not None:
++                blockers = [extract_blocker]
++            else:
++                blockers = assess_registration_record(record)
++        per_line.append((line_number, blockers))
++        aggregate.update(blockers)
++    return len(per_line), per_line, sorted(aggregate)
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        prog="check_source_registration",
++        description=(
++            "Offline fail-closed gate for source registration JSONL: rejects the "
++            "batch when any record has source-authority contract blockers. Never "
++            "registers or upgrades sources; PASS does not authorize production use."
++        ),
++    )
++    parser.add_argument(
++        "--check",
++        metavar="JSONL",
++        required=True,
++        help="path to a JSONL file of source registration records",
++    )
++    args = parser.parse_args(argv)
++
++    try:
++        record_count, per_line, aggregate = check_jsonl(Path(args.check))
++    except OSError as exc:
++        print(f"USAGE ERROR: cannot read input: {exc}", file=sys.stderr)
++        return EXIT_USAGE
++    if record_count == 0:
++        print(
++            "USAGE ERROR: no records found in input (fail-closed)",
++            file=sys.stderr,
++        )
++        return EXIT_USAGE
++
++    rejected = False
++    for line_number, blockers in per_line:
++        if blockers:
++            rejected = True
++            print(f"LINE {line_number}: REJECT {' '.join(blockers)}")
++        else:
++            print(f"LINE {line_number}: PASS")
++
++    if rejected:
++        print("BLOCKERS (sorted, deduplicated):")
++        for blocker in aggregate:
++            print(blocker)
++        return EXIT_REJECT
++    print(
++        f"GATE PASS: {record_count} record(s) passed offline candidate checks; "
++        "production use remains blocked (contract_not_approved)"
++    )
++    return EXIT_PASS
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/tests/fixtures/source-registration-demo-unreviewed.json b/scripts/tests/fixtures/source-registration-demo-unreviewed.json
+new file mode 100644
+index 0000000..26997ab
+--- /dev/null
++++ b/scripts/tests/fixtures/source-registration-demo-unreviewed.json
+@@ -0,0 +1,23 @@
++{
++  "contract_id": "source-authority-metadata",
++  "contract_version": "draft-1.0",
++  "approval_status": "draft",
++  "runtime_enabled": false,
++  "source_ref": {
++    "source_system": "document_registry",
++    "source_record_id": "local-demo-fixture-1",
++    "source_version": "demo-unreviewed"
++  },
++  "source_type": null,
++  "source_priority": null,
++  "classification_basis": null,
++  "review": {
++    "status": "not_recorded",
++    "reviewer_role": null,
++    "reviewed_at": null,
++    "decision_reference": null
++  },
++  "notes": [
++    "synthetic PT-01 gate fixture: demo material without traceable review must stay rejected"
++  ]
++}
+diff --git a/scripts/tests/fixtures/source-registration-valid-candidate.json b/scripts/tests/fixtures/source-registration-valid-candidate.json
+new file mode 100644
+index 0000000..c0b940c
+--- /dev/null
++++ b/scripts/tests/fixtures/source-registration-valid-candidate.json
+@@ -0,0 +1,26 @@
++{
++  "contract_id": "source-authority-metadata",
++  "contract_version": "draft-1.0",
++  "approval_status": "draft",
++  "runtime_enabled": false,
++  "source_ref": {
++    "source_system": "synthetic_offline_portal",
++    "source_record_id": "synthetic-source-0001",
++    "source_version": "synthetic-v2026.10"
++  },
++  "source_type": "oem_repair_manual",
++  "source_priority": 1,
++  "classification_basis": {
++    "basis_type": "oem_official_channel",
++    "reference_id": "SYNTHETIC-REF-0001"
++  },
++  "review": {
++    "status": "approved",
++    "reviewer_role": "synthetic reviewer role",
++    "reviewed_at": "2026-10-01T00:00:00Z",
++    "decision_reference": "SYNTHETIC-DEC-0001"
++  },
++  "notes": [
++    "synthetic PT-01 gate fixture: valid offline candidate, never a verified source"
++  ]
++}
+diff --git a/scripts/tests/test_source_registration_gate.py b/scripts/tests/test_source_registration_gate.py
+new file mode 100644
+index 0000000..11acf69
+--- /dev/null
++++ b/scripts/tests/test_source_registration_gate.py
+@@ -0,0 +1,299 @@
++"""Fail-closed gate tests for source registration (PT-01).
++
++All cases are offline and synthetic: they exercise the gate against the
++frozen fixture pack (.s4/inputs/PT-01/fixtures.jsonl), local synthetic
++fixture records, and tempfiles. No cloud calls, no source registration side
++effects, no real sources.
++"""
++from __future__ import annotations
++
++import contextlib
++import copy
++import io
++import json
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT / "scripts"))
++
++from check_source_registration import (  # noqa: E402
++    assess_registration_record,
++    check_jsonl,
++    extract_registration_record,
++    main,
++    parse_jsonl_lines,
++)
++from contract_draft_validation import assess_source_authority  # noqa: E402
++
++FIXTURES_PATH = ROOT / ".s4" / "inputs" / "PT-01" / "fixtures.jsonl"
++LOCAL_FIXTURES_DIR = ROOT / "scripts" / "tests" / "fixtures"
++VALID_FIXTURE_PATH = LOCAL_FIXTURES_DIR / "source-registration-valid-candidate.json"
++DEMO_FIXTURE_PATH = LOCAL_FIXTURES_DIR / "source-registration-demo-unreviewed.json"
++GATE_SCRIPT_PATH = ROOT / "scripts" / "check_source_registration.py"
++
++
++def load_fixture_pack() -> list[dict]:
++    fixtures = []
++    for raw_line in FIXTURES_PATH.read_text(encoding="utf-8").splitlines():
++        if raw_line.strip():
++            fixtures.append(json.loads(raw_line))
++    return fixtures
++
++
++def write_jsonl(directory: Path, lines: list) -> Path:
++    path = directory / "input.jsonl"
++    with path.open("w", encoding="utf-8") as handle:
++        for line in lines:
++            handle.write(json.dumps(line, ensure_ascii=False) + "\n")
++    return path
++
++
++class GateParsingTest(unittest.TestCase):
++    """Unit-level checks for JSONL parsing and record extraction."""
++
++    def test_parse_jsonl_lines_skips_blank_lines_and_flags_invalid_json(self) -> None:
++        with tempfile.TemporaryDirectory() as temporary:
++            path = Path(temporary) / "lines.jsonl"
++            path.write_text(
++                '\n   \n{"record": {"a": 1}}\nnot-json\n[3]\n', encoding="utf-8"
++            )
++            results = list(parse_jsonl_lines(path))
++        self.assertEqual(
++            results,
++            [
++                (3, {"record": {"a": 1}}, None),
++                (4, None, "input_line_invalid_json:4"),
++                (5, [3], None),
++            ],
++        )
++
++    def test_extract_registration_record_supports_wrapped_and_bare_forms(self) -> None:
++        record, blocker = extract_registration_record({"record": {"x": 1}}, 7)
++        self.assertEqual((record, blocker), ({"x": 1}, None))
++        record, blocker = extract_registration_record({"contract_id": "c"}, 8)
++        self.assertEqual((record, blocker), ({"contract_id": "c"}, None))
++        record, blocker = extract_registration_record({"record": "nope"}, 9)
++        self.assertEqual((record, blocker), (None, "input_record_not_object:9"))
++        record, blocker = extract_registration_record([1, 2], 10)
++        self.assertEqual((record, blocker), (None, "input_line_not_object:10"))
++
++    def test_assess_registration_record_is_sorted_and_deduplicated(self) -> None:
++        record = json.loads(DEMO_FIXTURE_PATH.read_text(encoding="utf-8"))
++        blockers = assess_registration_record(record)
++        self.assertTrue(blockers)
++        self.assertEqual(blockers, sorted(set(blockers)))
++
++
++class FixtureBlockerTest(unittest.TestCase):
++    """Per-fixture blocker assertions against the frozen AUTH-01..AUTH-15 pack."""
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        if not FIXTURES_PATH.is_file():
++            raise AssertionError(
++                f"required fixture pack is missing: {FIXTURES_PATH} (fail-closed, not skipped)"
++            )
++
++    def test_each_fixture_blocker_expectation(self) -> None:
++        fixtures = load_fixture_pack()
++        self.assertEqual(len(fixtures), 15)
++        fixture_ids = []
++        for fixture in fixtures:
++            fixture_id = fixture["fixture_id"]
++            fixture_ids.append(fixture_id)
++            with self.subTest(fixture=fixture_id):
++                record = fixture["record"]
++                blockers = assess_registration_record(record)
++                expect = fixture["expect"]
++                if "blockers_exact" in expect:
++                    self.assertEqual(blockers, sorted(set(expect["blockers_exact"])))
++                for code in expect.get("blockers_contains", []):
++                    self.assertIn(code, blockers)
++                if expect.get("blockers_sorted_dedup"):
++                    self.assertEqual(blockers, sorted(set(blockers)))
++                # Gate pass/fail must match the contract's own completeness flag.
++                assessment = assess_source_authority(record)
++                self.assertEqual(
++                    assessment["candidate_authority_complete"], not blockers
++                )
++        self.assertEqual(fixture_ids, [f"AUTH-{index:02d}" for index in range(1, 16)])
++
++    def test_fixture_pack_gate_run_rejects_whole_batch(self) -> None:
++        record_count, per_line, aggregate = check_jsonl(FIXTURES_PATH)
++        self.assertEqual(record_count, 15)
++        passing = [line for line, blockers in per_line if not blockers]
++        self.assertEqual(len(passing), 1)
++        self.assertIn("authority_review_blocks_classification:not_recorded", aggregate)
++        self.assertEqual(aggregate, sorted(set(aggregate)))
++
++
++class DemoStyleAlwaysRejectedTest(unittest.TestCase):
++    """Demo-style records without traceable review evidence are always rejected."""
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        if not DEMO_FIXTURE_PATH.is_file():
++            raise AssertionError(
++                f"required local fixture is missing: {DEMO_FIXTURE_PATH} (fail-closed, not skipped)"
++            )
++
++    def test_auth11_demo_without_review_is_rejected(self) -> None:
++        fixtures = {fixture["fixture_id"]: fixture for fixture in load_fixture_pack()}
++        blockers = assess_registration_record(fixtures["AUTH-11"]["record"])
++        self.assertTrue(blockers)
++        self.assertIn("authority_review_blocks_classification:not_recorded", blockers)
++
++    def test_local_demo_fixture_is_rejected_by_batch_gate(self) -> None:
++        record = json.loads(DEMO_FIXTURE_PATH.read_text(encoding="utf-8"))
++        with tempfile.TemporaryDirectory() as temporary:
++            path = write_jsonl(Path(temporary), [record])
++            record_count, per_line, aggregate = check_jsonl(path)
++        self.assertEqual(record_count, 1)
++        self.assertTrue(per_line[0][1])
++        self.assertIn("authority_review_blocks_classification:not_recorded", aggregate)
++
++    def test_demo_variants_always_rejected(self) -> None:
++        base = json.loads(DEMO_FIXTURE_PATH.read_text(encoding="utf-8"))
++        pending_review = copy.deepcopy(base)
++        pending_review["review"]["status"] = "pending_review"
++        review_missing = copy.deepcopy(base)
++        del review_missing["review"]
++        review_fields_empty = copy.deepcopy(base)
++        review_fields_empty["review"] = {
++            "status": "approved",
++            "reviewer_role": "",
++            "reviewed_at": "",
++            "decision_reference": "",
++        }
++        variants = {
++            "not_recorded": copy.deepcopy(base),
++            "pending_review": pending_review,
++            "review_missing": review_missing,
++            "review_fields_empty": review_fields_empty,
++        }
++        for name, record in variants.items():
++            with self.subTest(variant=name):
++                blockers = assess_registration_record(record)
++                self.assertTrue(blockers, f"demo variant {name} must stay rejected")
++
++
++class CliGateTest(unittest.TestCase):
++    """Exit-code contract: 0 pass, 1 reject, 2 usage error."""
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        for path in (VALID_FIXTURE_PATH, DEMO_FIXTURE_PATH, GATE_SCRIPT_PATH):
++            if not path.is_file():
++                raise AssertionError(
++                    f"required file is missing: {path} (fail-closed, not skipped)"
++                )
++
++    def _run_main(self, argv: list[str]) -> tuple[int, str]:
++        captured = io.StringIO()
++        with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(io.StringIO()):
++            code = main(argv)
++        return code, captured.getvalue()
++
++    def _assert_usage_exit_two(self, argv: list[str]) -> None:
++        with self.assertRaises(SystemExit) as ctx:
++            with contextlib.redirect_stderr(io.StringIO()):
++                main(argv)
++        self.assertEqual(ctx.exception.code, 2)
++
++    def test_valid_single_record_batch_passes(self) -> None:
++        record = json.loads(VALID_FIXTURE_PATH.read_text(encoding="utf-8"))
++        self.assertEqual(assess_registration_record(record), [])
++        with tempfile.TemporaryDirectory() as temporary:
++            path = write_jsonl(Path(temporary), [record])
++            code, output = self._run_main(["--check", str(path)])
++        self.assertEqual(code, 0)
++        self.assertIn("LINE 1: PASS", output)
++
++    def test_fixture_pack_batch_is_rejected(self) -> None:
++        code, output = self._run_main(["--check", str(FIXTURES_PATH)])
++        self.assertEqual(code, 1)
++        self.assertIn("BLOCKERS (sorted, deduplicated):", output)
++
++    def test_bare_record_form_matches_wrapped_form(self) -> None:
++        fixture = {f["fixture_id"]: f for f in load_fixture_pack()}["AUTH-02"]
++        with tempfile.TemporaryDirectory() as temporary:
++            path = write_jsonl(Path(temporary), [fixture["record"]])
++            record_count, per_line, aggregate = check_jsonl(path)
++        self.assertEqual(record_count, 1)
++        self.assertEqual(per_line[0][1], assess_registration_record(fixture["record"]))
++        for code in fixture["expect"]["blockers_contains"]:
++            self.assertIn(code, aggregate)
++
++    def test_invalid_json_line_rejects_without_crashing(self) -> None:
++        with tempfile.TemporaryDirectory() as temporary:
++            path = Path(temporary) / "broken.jsonl"
++            path.write_text(
++                '{"record": {"contract_id": "source-authority-metadata"}}\nnot-json\n',
++                encoding="utf-8",
++            )
++            record_count, per_line, aggregate = check_jsonl(path)
++            self.assertEqual(record_count, 2)
++            self.assertIn("input_line_invalid_json:2", aggregate)
++            gate_code, _ = self._run_main(["--check", str(path)])
++            self.assertEqual(gate_code, 1)
++
++    def test_usage_error_family_exits_two(self) -> None:
++        self._assert_usage_exit_two([])
++        self._assert_usage_exit_two(["--check"])
++        self._assert_usage_exit_two(["--check", "a", "b"])
++        with tempfile.TemporaryDirectory() as temporary:
++            directory = Path(temporary)
++            blank = directory / "blank.jsonl"
++            blank.write_text("\n   \n", encoding="utf-8")
++            code, _ = self._run_main(["--check", str(directory / "missing.jsonl")])
++            self.assertEqual(code, 2)
++            code, _ = self._run_main(["--check", str(blank)])
++            self.assertEqual(code, 2)
++
++    def test_subprocess_cli_valid_batch_exit_zero(self) -> None:
++        record = json.loads(VALID_FIXTURE_PATH.read_text(encoding="utf-8"))
++        with tempfile.TemporaryDirectory() as temporary:
++            path = write_jsonl(Path(temporary), [record])
++            completed = subprocess.run(
++                [sys.executable, str(GATE_SCRIPT_PATH), "--check", str(path)],
++                capture_output=True,
++                text=True,
++                check=False,
++            )
++        self.assertEqual(completed.returncode, 0, completed.stderr)
++        self.assertIn("LINE 1: PASS", completed.stdout)
++
++    def test_subprocess_cli_demo_batch_exit_one(self) -> None:
++        record = json.loads(DEMO_FIXTURE_PATH.read_text(encoding="utf-8"))
++        with tempfile.TemporaryDirectory() as temporary:
++            path = write_jsonl(Path(temporary), [record])
++            completed = subprocess.run(
++                [sys.executable, str(GATE_SCRIPT_PATH), "--check", str(path)],
++                capture_output=True,
++                text=True,
++                check=False,
++            )
++        self.assertEqual(completed.returncode, 1, completed.stderr)
++        self.assertIn("LINE 1: REJECT", completed.stdout)
++        self.assertIn(
++            "authority_review_blocks_classification:not_recorded", completed.stdout
++        )
++
++    def test_subprocess_cli_missing_file_exit_two(self) -> None:
++        with tempfile.TemporaryDirectory() as temporary:
++            missing = Path(temporary) / "missing.jsonl"
++            completed = subprocess.run(
++                [sys.executable, str(GATE_SCRIPT_PATH), "--check", str(missing)],
++                capture_output=True,
++                text=True,
++                check=False,
++            )
++        self.assertEqual(completed.returncode, 2)
++
++
++if __name__ == "__main__":
++    unittest.main()

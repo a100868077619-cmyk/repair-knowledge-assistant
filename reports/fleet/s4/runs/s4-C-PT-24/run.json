@@ -1,0 +1,191 @@
+{
+  "run_id": "s4-C-PT-24",
+  "task": "PT-24",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T04:28:24.360487Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T04:28:25.026284Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 664070,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 15,
+              "inputTokens": 980028,
+              "outputTokens": 25084,
+              "totalTokens": 1005112,
+              "cacheReadTokens": 850496,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 154616,
+            "cost_yuan": "6.1846",
+            "tripped_after": false,
+            "result_head": "规划阶段完成，实施计划已写入 `.s4/plan.md`。要点如下：\n\n**任务理解**：为 `scripts/contract_draft_validation.py` 的离线候选检查器新建专用边界测试套件 + 合成夹具，钉住四个已登记于 `offline-contract-test-matrix.md` 的语义边界(VEH-32/33/34/35/36):naive/带时区时间戳等值与一秒翻转边界、三个 source 字段的数字/布尔/数组/空串类型拒绝矩阵、catalog_version 漂移矩阵(7 行)、source_version 跨记录比较政策保持 BLOCKED(不擅自比较)。\n\n**要新建的文件**(共 3 个，均 git add 不 commit):\n1. `docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json` — 带时区基线夹具：全部时间戳用 +08:00 偏移(钉住 UTC 归一化)、source_version 跨记录异构(钉住无比较政策)，载入即通过候选检查；\n2. `docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json` — naive 对照夹具，载入即被 invalid 阻断；\n3. `scripts/tests/test_contract_draft_validation_time_boundary.py` — 6 个测试类、约 18 个用例(含 50+ subTest),沿用既有测试的加载/变异模式。\n\n**关键侦察结论**(已用探针实测):\n- 三条基线全绿：既有守卫 94 tests OK、校验脚本 exit 0、客户端 `node --test "
+          },
+          {
+            "stage": "implement",
+            "budget_error": "Budget factor tokens is exhausted for task PT-24",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 22,
+              "inputTokens": 1202413,
+              "outputTokens": 23063,
+              "totalTokens": 1225476,
+              "cacheReadTokens": 1144640,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 80836,
+            "cost_yuan_attempted": "3.2334",
+            "wall_ms": 319169,
+            "result_head": "任务完成，验收全部通过。总结如下：\n\n## 产物(3 个新文件，均已 `git add` 仅暂存，未 commit)\n\n1. **`docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json`** — 带时区绿色锚点夹具：7 条 verified 证据，时间戳全部用非 UTC 的 `+08:00` 偏移(钉住“先归一化到 UTC 再比较”)，source_version 跨记录异构(fixture-v1/v2/v3/v4,钉住“无跨记录一致性政策”)。定稿前已用一次性 assess 自检为完整候选。\n2. **`docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json`** — naive 对照夹具：所有时间戳无时"
+          }
+        ],
+        "arm": "C",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "docs/contracts/vehicle-applicability-time-boundary-naive.synthetic.test.json",
+          "docs/contracts/vehicle-applicability-time-boundary.synthetic.test.json",
+          "scripts/tests/test_contract_draft_validation_time_boundary.py"
+        ],
+        "untracked": [
+          "apps/client-web/tests/contract-schema.test.mjs"
+        ],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation_time_boundary.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/contract-schema.test.mjs"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T04:28:24.426016Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_contract_draft_validation.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      },
+      "1": {
+        "argv": [
+          "node",
+          "--test",
+          "tests/contract-schema.test.mjs"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T05:23:41.635848Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 154616,
+    "cost_amount": "6.1846",
+    "currency": "CNY",
+    "wall_ms": 664070,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 235452,
+    "wall_ms": 983239
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T04:28:24Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T05:18:21Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 154616,
+        "cost_amount": "6.1846",
+        "wall_ms": 664070
+      }
+    },
+    {
+      "at": "2026-10-27T05:23:40Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T05:23:40Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

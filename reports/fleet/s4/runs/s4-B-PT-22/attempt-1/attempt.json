@@ -1,0 +1,113 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T07:06:50.389293Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 11966,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "implement",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 12570,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "verify",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 13144,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "fix",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 14505,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "B"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [
+      "apps/client-web/tests/contract-schema.test.mjs"
+    ],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_contract_draft_validation.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      },
+      {
+        "kind": "cmd",
+        "argv": [
+          "node",
+          "--test",
+          "tests/contract-schema.test.mjs"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": "0998\n  type: 'test'\n  ...\n# Subtest: shared synthetic vehicle candidate validates but remains draft and VIN-minimized\nok 5 - shared synthetic vehicle candidate validates but remains draft and VIN-minimized\n  ---\n  duration_ms: 0.363736\n  type: 'test'\n  ...\n# Subtest: shared synthetic vehicle candidate rejects contract identity and state drift\nok 6 - shared synthetic vehicle candidate rejects contract identity and state drift\n  ---\n  duration_ms: 1.480817\n  type: 'test'\n  ...\n# Subtest: vehicle schema is structural: semantic evidence gaps remain for the Python candidate checker\nok 7 - vehicle schema is structural: semantic evidence gaps remain for the Python candidate checker\n  ---\n  duration_ms: 0.908242\n  type: 'test'\n  ...\n# Subtest: vehicle schema requires source metadata strings and leaves version policy unresolved\nok 8 - vehicle schema requires source metadata strings and leaves version policy unresolved\n  ---\n  duration_ms: 0.489104\n  type: 'test'\n  ...\n# Subtest: vehicle schema enforces nested object and array structure\nok 9 - vehicle schema enforces nested object and array structure\n  ---\n  duration_ms: 0.862647\n  type: 'test'\n  ...\n# Subtest: Ajv rejects the nested unknown override used in the semantic-only assessment boundary test\nok 10 - Ajv rejects the nested unknown override used in the semantic-only assessment boundary test\n  ---\n  duration_ms: 0.554829\n  type: 'test'\n  ...\n# Subtest: Ajv reports multiple structural errors by path without defining a formal error order\nok 11 - Ajv reports multiple structural errors by path without defining a formal error order\n  ---\n  duration_ms: 0.412945\n  type: 'test'\n  ...\n# Subtest: vehicle schema rejects missing fields, unknown evidence statuses, invalid timestamps and extra keys\nok 12 - vehicle schema rejects missing fields, unknown evidence statuses, invalid timestamps and extra keys\n  ---\n  duration_ms: 0.501087\n  type: 'test'\n  ...\n# Subtest: rights schema validates pending-review shape but never upgrades it to approval\nok 13 - rights schema validates pending-review shape but never upgrades it to approval\n  ---\n  duration_ms: 0.267376\n  type: 'test'\n  ...\n# Subtest: rights schema rejects unknown statuses/uses, invalid dates, wrong types and extra keys\nok 14 - rights schema rejects unknown statuses/uses, invalid dates, wrong types and extra keys\n  ---\n  duration_ms: 2.358781\n  type: 'test'\n  ...\n1..14\n# tests 14\n# suites 0\n# pass 14\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 294.157066\n"
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_contract_draft_validation.py"
+        ],
+        "exit": 0,
+        "new_failures": [],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--test",
+          "tests/contract-schema.test.mjs"
+        ],
+        "exit": 0,
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

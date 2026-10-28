@@ -1,0 +1,124 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T05:23:43.463933Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 340256,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 10,
+          "inputTokens": 665602,
+          "outputTokens": 16412,
+          "totalTokens": 682014,
+          "cacheReadTokens": 590720,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 91294,
+        "cost_yuan": "3.6518",
+        "tripped_after": false,
+        "result_head": "规划完成，实施计划已写入 `.s4/plan.md`。核心结论：\n\n**任务理解与关键判定**\n- 三条冻结断言映射到现行契约：①建议只出现在响应的建议字段 `suggested_filters`（`app.py:1088`）且不泄漏到 `filters`/evidence/material_units；②默认路径下用户 filters 原样回显、不被建议改写或注入；③车型建议与材料单元证据共存时顶层 12 键集合稳定、重复请求仅 `trace_id` 不同。这正是 NEXT_STEPS 第 6 条“vehicle suggestions plus material-unit evidence”证明的 API 级版本。\n- “suggestions 字段”按字面改名会破坏**不可改动**的现有测试（`test_api_query.py:565` 断言 `suggested_filters`）和前端消费方，属边界强制失败，故解释为建议所在字段 `suggested_filters`，理由已固化进计划。\n\n**只读分析结论**：`_clean_filters`、`_merge_filters_with_suggested` 均构造新 dict，`to_dict()`/`_attach_page_images` 无共享可变状态——现行 app.py 预期已满足三条断言，**预期测试即绿、app.py 零改动**。规格中“如需修复且先红”按条件句处理：绿路径用“临时故意破坏建议装配点→红→还原→绿”证明测试非空洞；若真红则只允许改 `app.py` 建议装配三处之一。\n\n**测试设计**（3 用例，HTTP 集成 + 全合成夹具）：沿用 `test_selected_vehicle_scope.py` 的临时目录 + `ThreadingHTTPServer` 模式；夹具 chun"
+      },
+      {
+        "stage": "implement",
+        "ok": true,
+        "timeout": false,
+        "wall_ms": 536805,
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 43,
+          "inputTokens": 2042090,
+          "outputTokens": 22967,
+          "totalTokens": 2065057,
+          "cacheReadTokens": 1994048,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 71009,
+        "cost_yuan": "2.8404",
+        "tripped_after": false,
+        "result_head": "任务完成。唯一代码产物是已暂存的新测试文件，`app.py` 与 `query_intent.schema.json` 均零改动，3 个新用例对未改动代码全绿，并完成了非空洞红证与回归验证。\n\n**产物与边界**\n- 新建 `services/api-query/tests/test_query_intent_suggestions.py`(已 `git add`,未 commit):3 个用例、合成夹具(临时目录内一条 anti_theft chunk + 一条 material mapping,env 隔离 trace 与注册表)，不触真实云/数据。\n- `services/api-query/src/api_query/app.py` **零改动**(`git diff` 为空)，`config/catalog/query_intent.schema.json` 零改动，未 commit/push/联网/装依赖，`.s4/final.md` 与 `.s4/implement.md` 已写。\n\n**三条冻结断言的落法**\n1. **建议只在建议字段**：意图命中时建议恰为 `{brand: 比亚迪, model: 秦, system: anti_theft}` 且只存在于 `suggested_filters`(现行契约字段名，`test_api_query.py:565` 与前端消费，不可改名);`filters == {}`,建议不泄漏进 filters/evidence/material_units。\n2. **用户过滤器不变**：部分 filters 精确回显、无注入键；冲突 filters(`brand: 埃安`)+ `auto_relax_filters: False` 下用户值原样幸存、诚实空证据；调用方 dict 前后不变。\n3. **车型建议与材料单元"
+      },
+      {
+        "stage": "verify",
+        "budget_error": "Budget factor tokens is exhausted for task PT-21",
+        "usage": {
+          "source": "provider",
+          "modelRequestCount": 13,
+          "inputTokens": 394029,
+          "outputTokens": 12641,
+          "totalTokens": 406670,
+          "cacheReadTokens": 367232,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "webFetchRequests": 0,
+          "webSearchRequests": 0
+        },
+        "billable_tokens": 39438,
+        "cost_yuan_attempted": "1.5775",
+        "wall_ms": 225137,
+        "result_head": "验证审查完成，结论：**通过，无阻断缺陷**。报告已写入 `.s4/review.md`,本阶段未改动任何实现代码。\n\n**验收核对结果(逐条)**\n- **建议只出现在建议字段**：测试断言 `suggested_filters` 恰为 `{brand: 比亚迪, model: 秦, system: anti_theft}`,且不泄漏进 `filters`/`evidence`/`material_units`。实现侧 `app.py:965` 仅在显式 `auto_override_filters` 时才并建议，默认路径不并入，与断言对应。规格的 \"suggestions 字段\" 按现行契约解释为 `suggested_filters`(开发方已在 docstring 留痕，web 前端与 test_api_query.py 消费该名且不可改)——审查者核契约后认同。\n- **用户过滤"
+      }
+    ],
+    "arm": "B",
+    "stopped": "budget_exhausted"
+  },
+  "changed_files": {
+    "modified_vs_head": [
+      "services/api-query/tests/test_query_intent_suggestions.py"
+    ],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "services/api-query/tests/test_query_intent_suggestions.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

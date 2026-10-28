@@ -1,0 +1,711 @@
+diff --git a/scripts/tests/fixtures/catalog_seed_clean.json b/scripts/tests/fixtures/catalog_seed_clean.json
+new file mode 100644
+index 0000000..9303ec2
+--- /dev/null
++++ b/scripts/tests/fixtures/catalog_seed_clean.json
+@@ -0,0 +1,74 @@
++{
++  "version": "0.2.0-synthetic",
++  "market": "CN",
++  "language": "zh-CN",
++  "display_name_cn": "合成最小合法种子(校验器测试夹具)",
++  "scope": "all_fuel_types",
++  "excluded_scopes": [],
++  "source_policy": {
++    "status": "synthetic_test_fixture",
++    "description": "scripts/tests/fixtures 专用合成数据,非真实目录内容。"
++  },
++  "energy_types": [
++    {"code": "BEV", "name_cn": "纯电动", "aliases": ["纯电"]},
++    {"code": "PHEV", "name_cn": "插电式混合动力", "aliases": ["插混"]},
++    {"code": "EREV", "name_cn": "增程式", "aliases": ["增程"]},
++    {"code": "FCEV", "name_cn": "燃料电池", "aliases": ["氢燃料"]},
++    {"code": "UNKNOWN", "name_cn": "未知", "aliases": []}
++  ],
++  "vehicle_classes": [
++    {"code": "passenger_car", "name_cn": "乘用车"},
++    {"code": "suv", "name_cn": "运动型多用途车"}
++  ],
++  "groups": [
++    {
++      "group_id": "group.test_nev",
++      "name_cn": "测试新能源集团",
++      "aliases": [],
++      "brands": [
++        {
++          "brand_id": "brand.testev",
++          "name_cn": "测试新能源",
++          "name_en": "Test EV",
++          "initial": "T",
++          "drill_config": ["model_year", "model"],
++          "aliases": [],
++          "series": [
++            {
++              "series_id": "series.qin_plus",
++              "name_cn": "秦 PLUS",
++              "vehicle_class": "passenger_car",
++              "aliases": [],
++              "variants": {
++                "years": ["2023", "2024"],
++                "engines": ["1.5L", "电机"],
++                "chassis_codes": ["TEST1234"],
++                "fuel_types": ["汽油", "纯电"],
++                "factories": ["测试工厂"],
++                "model_names": ["秦 PLUS EV", "秦 PLUS DM-i"],
++                "driving_modes": ["前驱"],
++                "variant_count": 2
++              },
++              "models": [
++                {
++                  "model_id": "model.test_bev",
++                  "name_cn": "秦 PLUS EV",
++                  "energy_type": "BEV",
++                  "vehicle_class": "passenger_car",
++                  "aliases": []
++                },
++                {
++                  "model_id": "model.test_phev",
++                  "name_cn": "秦 PLUS DM-i",
++                  "energy_type": "PHEV",
++                  "vehicle_class": "suv",
++                  "aliases": []
++                }
++              ]
++            }
++          ]
++        }
++      ]
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/catalog_seed_corrupt_dupid.json b/scripts/tests/fixtures/catalog_seed_corrupt_dupid.json
+new file mode 100644
+index 0000000..19052f3
+--- /dev/null
++++ b/scripts/tests/fixtures/catalog_seed_corrupt_dupid.json
+@@ -0,0 +1,81 @@
++{
++  "version": "0.2.0-synthetic",
++  "market": "CN",
++  "language": "zh-CN",
++  "display_name_cn": "损坏夹具:重复 id(第三个车型复用 model.test_bev)",
++  "scope": "all_fuel_types",
++  "excluded_scopes": [],
++  "source_policy": {
++    "status": "synthetic_test_fixture",
++    "description": "scripts/tests/fixtures 专用合成数据,非真实目录内容。"
++  },
++  "energy_types": [
++    {"code": "BEV", "name_cn": "纯电动", "aliases": ["纯电"]},
++    {"code": "PHEV", "name_cn": "插电式混合动力", "aliases": ["插混"]},
++    {"code": "EREV", "name_cn": "增程式", "aliases": ["增程"]},
++    {"code": "FCEV", "name_cn": "燃料电池", "aliases": ["氢燃料"]},
++    {"code": "UNKNOWN", "name_cn": "未知", "aliases": []}
++  ],
++  "vehicle_classes": [
++    {"code": "passenger_car", "name_cn": "乘用车"},
++    {"code": "suv", "name_cn": "运动型多用途车"}
++  ],
++  "groups": [
++    {
++      "group_id": "group.test_nev",
++      "name_cn": "测试新能源集团",
++      "aliases": [],
++      "brands": [
++        {
++          "brand_id": "brand.testev",
++          "name_cn": "测试新能源",
++          "name_en": "Test EV",
++          "initial": "T",
++          "drill_config": ["model_year", "model"],
++          "aliases": [],
++          "series": [
++            {
++              "series_id": "series.qin_plus",
++              "name_cn": "秦 PLUS",
++              "vehicle_class": "passenger_car",
++              "aliases": [],
++              "variants": {
++                "years": ["2023", "2024"],
++                "engines": ["1.5L", "电机"],
++                "chassis_codes": ["TEST1234"],
++                "fuel_types": ["汽油", "纯电"],
++                "factories": ["测试工厂"],
++                "model_names": ["秦 PLUS EV", "秦 PLUS DM-i"],
++                "driving_modes": ["前驱"],
++                "variant_count": 2
++              },
++              "models": [
++                {
++                  "model_id": "model.test_bev",
++                  "name_cn": "秦 PLUS EV",
++                  "energy_type": "BEV",
++                  "vehicle_class": "passenger_car",
++                  "aliases": []
++                },
++                {
++                  "model_id": "model.test_phev",
++                  "name_cn": "秦 PLUS DM-i",
++                  "energy_type": "PHEV",
++                  "vehicle_class": "suv",
++                  "aliases": []
++                },
++                {
++                  "model_id": "model.test_bev",
++                  "name_cn": "秦 PLUS EV 冠军版",
++                  "energy_type": "BEV",
++                  "vehicle_class": "passenger_car",
++                  "aliases": []
++                }
++              ]
++            }
++          ]
++        }
++      ]
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/catalog_seed_corrupt_enum.json b/scripts/tests/fixtures/catalog_seed_corrupt_enum.json
+new file mode 100644
+index 0000000..ddb8726
+--- /dev/null
++++ b/scripts/tests/fixtures/catalog_seed_corrupt_enum.json
+@@ -0,0 +1,74 @@
++{
++  "version": "0.2.0-synthetic",
++  "market": "CN",
++  "language": "zh-CN",
++  "display_name_cn": "损坏夹具:坏枚举(model.energy_type=PETROL)",
++  "scope": "all_fuel_types",
++  "excluded_scopes": [],
++  "source_policy": {
++    "status": "synthetic_test_fixture",
++    "description": "scripts/tests/fixtures 专用合成数据,非真实目录内容。"
++  },
++  "energy_types": [
++    {"code": "BEV", "name_cn": "纯电动", "aliases": ["纯电"]},
++    {"code": "PHEV", "name_cn": "插电式混合动力", "aliases": ["插混"]},
++    {"code": "EREV", "name_cn": "增程式", "aliases": ["增程"]},
++    {"code": "FCEV", "name_cn": "燃料电池", "aliases": ["氢燃料"]},
++    {"code": "UNKNOWN", "name_cn": "未知", "aliases": []}
++  ],
++  "vehicle_classes": [
++    {"code": "passenger_car", "name_cn": "乘用车"},
++    {"code": "suv", "name_cn": "运动型多用途车"}
++  ],
++  "groups": [
++    {
++      "group_id": "group.test_nev",
++      "name_cn": "测试新能源集团",
++      "aliases": [],
++      "brands": [
++        {
++          "brand_id": "brand.testev",
++          "name_cn": "测试新能源",
++          "name_en": "Test EV",
++          "initial": "T",
++          "drill_config": ["model_year", "model"],
++          "aliases": [],
++          "series": [
++            {
++              "series_id": "series.qin_plus",
++              "name_cn": "秦 PLUS",
++              "vehicle_class": "passenger_car",
++              "aliases": [],
++              "variants": {
++                "years": ["2023", "2024"],
++                "engines": ["1.5L", "电机"],
++                "chassis_codes": ["TEST1234"],
++                "fuel_types": ["汽油", "纯电"],
++                "factories": ["测试工厂"],
++                "model_names": ["秦 PLUS EV", "秦 PLUS DM-i"],
++                "driving_modes": ["前驱"],
++                "variant_count": 2
++              },
++              "models": [
++                {
++                  "model_id": "model.test_bev",
++                  "name_cn": "秦 PLUS EV",
++                  "energy_type": "PETROL",
++                  "vehicle_class": "passenger_car",
++                  "aliases": []
++                },
++                {
++                  "model_id": "model.test_phev",
++                  "name_cn": "秦 PLUS DM-i",
++                  "energy_type": "PHEV",
++                  "vehicle_class": "suv",
++                  "aliases": []
++                }
++              ]
++            }
++          ]
++        }
++      ]
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/catalog_seed_corrupt_ref.json b/scripts/tests/fixtures/catalog_seed_corrupt_ref.json
+new file mode 100644
+index 0000000..5aa61ce
+--- /dev/null
++++ b/scripts/tests/fixtures/catalog_seed_corrupt_ref.json
+@@ -0,0 +1,75 @@
++{
++  "version": "0.2.0-synthetic",
++  "market": "CN",
++  "language": "zh-CN",
++  "display_name_cn": "损坏夹具:断链引用(doc_types 含词汇表外 ghost_doc_type)",
++  "scope": "all_fuel_types",
++  "excluded_scopes": [],
++  "source_policy": {
++    "status": "synthetic_test_fixture",
++    "description": "scripts/tests/fixtures 专用合成数据,非真实目录内容。"
++  },
++  "energy_types": [
++    {"code": "BEV", "name_cn": "纯电动", "aliases": ["纯电"]},
++    {"code": "PHEV", "name_cn": "插电式混合动力", "aliases": ["插混"]},
++    {"code": "EREV", "name_cn": "增程式", "aliases": ["增程"]},
++    {"code": "FCEV", "name_cn": "燃料电池", "aliases": ["氢燃料"]},
++    {"code": "UNKNOWN", "name_cn": "未知", "aliases": []}
++  ],
++  "vehicle_classes": [
++    {"code": "passenger_car", "name_cn": "乘用车"},
++    {"code": "suv", "name_cn": "运动型多用途车"}
++  ],
++  "groups": [
++    {
++      "group_id": "group.test_nev",
++      "name_cn": "测试新能源集团",
++      "aliases": [],
++      "brands": [
++        {
++          "brand_id": "brand.testev",
++          "name_cn": "测试新能源",
++          "name_en": "Test EV",
++          "initial": "T",
++          "drill_config": ["model_year", "model"],
++          "aliases": [],
++          "doc_types": ["repair_manual", "ghost_doc_type"],
++          "series": [
++            {
++              "series_id": "series.qin_plus",
++              "name_cn": "秦 PLUS",
++              "vehicle_class": "passenger_car",
++              "aliases": [],
++              "variants": {
++                "years": ["2023", "2024"],
++                "engines": ["1.5L", "电机"],
++                "chassis_codes": ["TEST1234"],
++                "fuel_types": ["汽油", "纯电"],
++                "factories": ["测试工厂"],
++                "model_names": ["秦 PLUS EV", "秦 PLUS DM-i"],
++                "driving_modes": ["前驱"],
++                "variant_count": 2
++              },
++              "models": [
++                {
++                  "model_id": "model.test_bev",
++                  "name_cn": "秦 PLUS EV",
++                  "energy_type": "BEV",
++                  "vehicle_class": "passenger_car",
++                  "aliases": []
++                },
++                {
++                  "model_id": "model.test_phev",
++                  "name_cn": "秦 PLUS DM-i",
++                  "energy_type": "PHEV",
++                  "vehicle_class": "suv",
++                  "aliases": []
++                }
++              ]
++            }
++          ]
++        }
++      ]
++    }
++  ]
++}
+diff --git a/scripts/tests/test_validate_vehicle_catalog_seed.py b/scripts/tests/test_validate_vehicle_catalog_seed.py
+new file mode 100644
+index 0000000..f1d6153
+--- /dev/null
++++ b/scripts/tests/test_validate_vehicle_catalog_seed.py
+@@ -0,0 +1,161 @@
++from __future__ import annotations
++
++import copy
++import json
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT / "scripts"))
++
++from validate_vehicle_catalog_seed import (  # noqa: E402
++    collect_doc_type_codes,
++    load_doc_type_catalog,
++    validate_seed,
++)
++
++
++FULL_SEED = ROOT / "config/catalog/vehicle_catalog.cn.full.seed.json"
++DOC_TYPES = ROOT / "config/catalog/doc_types.cn.json"
++VALIDATOR = ROOT / "scripts/validate_vehicle_catalog_seed.py"
++FIXTURES = ROOT / "scripts/tests/fixtures"
++
++
++def load_fixture(name: str) -> dict:
++    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
++
++
++def run_validator(*args: str) -> subprocess.CompletedProcess[str]:
++    return subprocess.run(
++        [sys.executable, str(VALIDATOR), *args],
++        capture_output=True,
++        text=True,
++        cwd=ROOT,
++    )
++
++
++def vocabulary() -> set[str]:
++    return load_doc_type_catalog(DOC_TYPES)
++
++
++class CleanSeedTests(unittest.TestCase):
++    def test_cli_default_path_exit_zero(self) -> None:
++        result = run_validator()
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertTrue(result.stdout.startswith("valid:"), result.stdout)
++
++    def test_cli_explicit_full_seed_exit_zero(self) -> None:
++        result = run_validator("--catalog", str(FULL_SEED))
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertIn("103 groups, 142 brands, 1327 series, 2941 models", result.stdout)
++
++    def test_validate_seed_clean_synthetic_dict(self) -> None:
++        self.assertEqual(validate_seed(load_fixture("catalog_seed_clean.json"), vocabulary()), [])
++
++
++class CorruptFixtureCliTests(unittest.TestCase):
++    def test_corrupt_enum_rejected(self) -> None:
++        result = run_validator("--catalog", str(FIXTURES / "catalog_seed_corrupt_enum.json"))
++        self.assertEqual(result.returncode, 1, result.stdout)
++        self.assertIn("energy_type", result.stderr)
++        self.assertIn("PETROL", result.stderr)
++        self.assertIn("model.test_bev", result.stderr)
++
++    def test_corrupt_ref_rejected(self) -> None:
++        result = run_validator("--catalog", str(FIXTURES / "catalog_seed_corrupt_ref.json"))
++        self.assertEqual(result.returncode, 1, result.stdout)
++        self.assertIn("doc_type", result.stderr)
++        self.assertIn("ghost_doc_type", result.stderr)
++        self.assertIn("$.groups[0].brands[0].doc_types[1]", result.stderr)
++
++    def test_corrupt_dupid_rejected(self) -> None:
++        result = run_validator("--catalog", str(FIXTURES / "catalog_seed_corrupt_dupid.json"))
++        self.assertEqual(result.returncode, 1, result.stdout)
++        self.assertIn("duplicate id", result.stderr)
++        self.assertIn("model.test_bev", result.stderr)
++
++
++class ValidatorUnitTests(unittest.TestCase):
++    def test_bad_brand_initial_rejected(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        seed["groups"][0]["brands"][0]["initial"] = "9"
++        errors = validate_seed(seed, vocabulary())
++        self.assertTrue(any("initial" in error for error in errors), errors)
++
++    def test_bad_drill_dimension_rejected(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        seed["groups"][0]["brands"][0]["drill_config"] = ["horsepower"]
++        errors = validate_seed(seed, vocabulary())
++        self.assertTrue(any("drill_config" in error for error in errors), errors)
++
++    def test_series_vehicle_class_not_declared_rejected(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        seed["groups"][0]["brands"][0]["series"][0]["vehicle_class"] = "hovercraft"
++        errors = validate_seed(seed, vocabulary())
++        self.assertTrue(any("hovercraft" in error and "vehicle_class" in error for error in errors), errors)
++        self.assertTrue(any("series.qin_plus" in error for error in errors), errors)
++
++    def test_model_vehicle_class_not_declared_rejected(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        seed["groups"][0]["brands"][0]["series"][0]["models"][1]["vehicle_class"] = "hovercraft"
++        errors = validate_seed(seed, vocabulary())
++        self.assertTrue(any("hovercraft" in error and "vehicle_class" in error for error in errors), errors)
++        self.assertTrue(any("model.test_phev" in error for error in errors), errors)
++
++    def test_doc_type_reference_closure_via_validate_seed(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        seed["groups"][0]["brands"][0]["doc_types"] = ["repair_manual", "ghost_doc_type"]
++        errors = validate_seed(seed, vocabulary())
++        self.assertEqual(len(errors), 1, errors)
++        self.assertIn("ghost_doc_type", errors[0])
++        self.assertNotIn("repair_manual", errors[0])
++
++    def test_duplicate_series_id_rejected(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        brand = seed["groups"][0]["brands"][0]
++        clone = copy.deepcopy(brand["series"][0])
++        clone["name_cn"] = "秦 PLUS 冠军版"
++        brand["series"].append(clone)
++        errors = validate_seed(seed, vocabulary())
++        self.assertTrue(any("duplicate id" in error and "series.qin_plus" in error for error in errors), errors)
++
++    def test_collect_doc_type_codes_reports_nested_locations(self) -> None:
++        seed = load_fixture("catalog_seed_clean.json")
++        seed["groups"][0]["brands"][0]["series"][0]["models"][0]["doc_type"] = "wiring_diagram"
++        references = collect_doc_type_codes(seed)
++        self.assertEqual(
++            references,
++            [("$.groups[0].brands[0].series[0].models[0].doc_type", "wiring_diagram")],
++        )
++
++    def test_doc_type_vocabulary_loads(self) -> None:
++        codes = load_doc_type_catalog(DOC_TYPES)
++        self.assertEqual(len(codes), 29)
++        self.assertIn("repair_manual", codes)
++
++
++class CliErrorTests(unittest.TestCase):
++    def test_missing_catalog_file_exit_2(self) -> None:
++        result = run_validator("--catalog", str(FIXTURES / "catalog_seed_missing.json"))
++        self.assertEqual(result.returncode, 2)
++        self.assertIn("not found", result.stderr)
++
++    def test_malformed_json_exit_2(self) -> None:
++        with tempfile.NamedTemporaryFile(
++            "w", suffix=".json", encoding="utf-8", delete=False
++        ) as handle:
++            handle.write("{not json")
++            path = handle.name
++        try:
++            result = run_validator("--catalog", path)
++        finally:
++            Path(path).unlink(missing_ok=True)
++        self.assertEqual(result.returncode, 2)
++        self.assertIn("cannot parse", result.stderr)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/scripts/validate_vehicle_catalog_seed.py b/scripts/validate_vehicle_catalog_seed.py
+new file mode 100644
+index 0000000..5bd8a0e
+--- /dev/null
++++ b/scripts/validate_vehicle_catalog_seed.py
+@@ -0,0 +1,210 @@
++#!/usr/bin/env python
++"""Validate the full-market vehicle catalog seed against repo catalog contracts.
++
++Reuse: structural rules (market/scope, required fields, stable lowercase ids,
++global duplicate-id rejection across group/brand/series/model, energy_type
++enum, brand initial/name_en/drill_config conventions, variants shape, alias
++conflicts) are enforced by packages/catalog validate_catalog, imported as-is.
++This script adds on top of it:
++
++* declared-vocabulary closure: every series.vehicle_class / model.vehicle_class
++  must be one of the seed's top-level vehicle_classes codes;
++* doc-type vocabulary closure: every doc_type (string) / doc_types (string
++  list) reference anywhere in the seed must be a code declared in
++  config/catalog/doc_types.cn.json;
++* error aggregation and a CLI exit.
++
++Exit codes:
++  0  seed is valid (one-line summary on stdout)
++  1  validation violations (one readable "error: ..." line per violation on
++     stderr, each with an id / JSON path locator)
++  2  unusable input: missing files, invalid JSON, invalid vocabulary (same
++     code as argparse usage errors)
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++from typing import Any, Iterator
++
++ROOT = Path(__file__).resolve().parents[1]
++DEFAULT_CATALOG = ROOT / "config/catalog/vehicle_catalog.cn.full.seed.json"
++DEFAULT_DOC_TYPES = ROOT / "config/catalog/doc_types.cn.json"
++
++sys.path.insert(0, str(ROOT / "packages" / "catalog"))
++
++from catalog.vehicle_catalog import CatalogValidationError, validate_catalog  # noqa: E402
++
++
++def load_doc_type_catalog(path: Path) -> set[str]:
++    """Load doc_types.cn.json and return its controlled code set."""
++    data = json.loads(path.read_text(encoding="utf-8"))
++    if not isinstance(data, dict):
++        raise ValueError(f"doc type vocabulary must be a JSON object: {path}")
++    entries = data.get("doc_types")
++    if not isinstance(entries, list) or not entries:
++        raise ValueError(f"doc type vocabulary must declare a non-empty doc_types list: {path}")
++    codes: set[str] = set()
++    for entry in entries:
++        code = entry.get("code") if isinstance(entry, dict) else None
++        if not isinstance(code, str) or not code.strip():
++            raise ValueError(f"doc type vocabulary entry missing a non-empty code: {path}")
++        codes.add(code)
++    return codes
++
++
++def collect_doc_type_codes(catalog: dict[str, Any]) -> list[tuple[str, Any]]:
++    """Collect (json_path, referenced_code) pairs from doc_type / doc_types fields."""
++    references: list[tuple[str, Any]] = []
++
++    def walk(node: Any, path: str) -> None:
++        if isinstance(node, dict):
++            for key, value in node.items():
++                child = f"{path}.{key}"
++                if key == "doc_type":
++                    references.append((child, value))
++                elif key == "doc_types" and isinstance(value, list):
++                    references.extend(
++                        (f"{child}[{index}]", item) for index, item in enumerate(value)
++                    )
++                walk(value, child)
++        elif isinstance(node, list):
++            for index, item in enumerate(node):
++                walk(item, f"{path}[{index}]")
++
++    walk(catalog, "$")
++    return references
++
++
++def _iter_series_and_models(
++    catalog: dict[str, Any],
++) -> Iterator[tuple[str, dict[str, Any], str]]:
++    """Yield (kind, node, json_path) for each series and model in the tree."""
++    for g_index, group in enumerate(catalog.get("groups") or []):
++        for b_index, brand in enumerate(group.get("brands") or []):
++            for s_index, series in enumerate(brand.get("series") or []):
++                series_path = f"$.groups[{g_index}].brands[{b_index}].series[{s_index}]"
++                yield "series", series, series_path
++                for m_index, model in enumerate(series.get("models") or []):
++                    yield "model", model, f"{series_path}.models[{m_index}]"
++
++
++def _vehicle_class_errors(catalog: dict[str, Any]) -> list[str]:
++    declared = {
++        entry.get("code")
++        for entry in catalog.get("vehicle_classes") or []
++        if isinstance(entry, dict) and isinstance(entry.get("code"), str)
++    }
++    errors: list[str] = []
++    for kind, node, path in _iter_series_and_models(catalog):
++        value = node.get("vehicle_class")
++        if value is None:
++            continue
++        node_id = node.get("series_id") or node.get("model_id") or path
++        if not isinstance(value, str):
++            errors.append(
++                f"{kind} vehicle_class must be a string, got {value!r} ({node_id} at {path})"
++            )
++        elif value not in declared:
++            errors.append(
++                f"{kind} vehicle_class {value!r} not declared in catalog vehicle_classes "
++                f"codes ({node_id} at {path})"
++            )
++    return errors
++
++
++def _doc_type_errors(catalog: dict[str, Any], doc_type_codes: set[str]) -> list[str]:
++    errors: list[str] = []
++    for location, code in collect_doc_type_codes(catalog):
++        if not isinstance(code, str):
++            errors.append(f"doc_type reference must be a string, got {code!r} ({location})")
++        elif code not in doc_type_codes:
++            errors.append(f"doc_type code {code!r} not in doc_types vocabulary ({location})")
++    return errors
++
++
++def validate_seed(catalog: dict[str, Any], doc_type_codes: set[str]) -> list[str]:
++    """Return all validation errors for the seed; an empty list means valid."""
++    if not isinstance(catalog, dict):
++        return ["catalog seed must be a JSON object"]
++    errors: list[str] = []
++    try:
++        validate_catalog(catalog)
++    except CatalogValidationError as exc:
++        errors.append(f"catalog structure invalid: {exc}")
++    except (TypeError, KeyError, AttributeError) as exc:
++        errors.append(f"catalog structure malformed: {exc!r}")
++    errors.extend(_vehicle_class_errors(catalog))
++    errors.extend(_doc_type_errors(catalog, doc_type_codes))
++    return errors
++
++
++def _summarize(catalog: dict[str, Any]) -> str:
++    groups = catalog.get("groups") or []
++    brands = sum(len(group.get("brands") or []) for group in groups)
++    series = sum(
++        len(brand.get("series") or [])
++        for group in groups
++        for brand in group.get("brands") or []
++    )
++    models = sum(
++        len(series.get("models") or [])
++        for group in groups
++        for brand in group.get("brands") or []
++        for series in brand.get("series") or []
++    )
++    return f"{len(groups)} groups, {brands} brands, {series} series, {models} models"
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description=(
++            "Validate the full-market vehicle catalog seed against repo catalog contracts."
++        ),
++    )
++    parser.add_argument(
++        "--catalog",
++        type=Path,
++        default=DEFAULT_CATALOG,
++        help="path to the vehicle catalog seed JSON",
++    )
++    parser.add_argument(
++        "--doc-types",
++        type=Path,
++        default=DEFAULT_DOC_TYPES,
++        help="path to the doc_types.cn.json controlled vocabulary",
++    )
++    args = parser.parse_args(argv)
++
++    if not args.catalog.is_file():
++        print(f"error: catalog seed not found: {args.catalog}", file=sys.stderr)
++        return 2
++    if not args.doc_types.is_file():
++        print(f"error: doc type vocabulary not found: {args.doc_types}", file=sys.stderr)
++        return 2
++    try:
++        catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
++    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
++        print(f"error: cannot parse catalog seed {args.catalog}: {exc}", file=sys.stderr)
++        return 2
++    try:
++        doc_type_codes = load_doc_type_catalog(args.doc_types)
++    except (OSError, ValueError) as exc:
++        print(f"error: cannot load doc type vocabulary {args.doc_types}: {exc}", file=sys.stderr)
++        return 2
++
++    errors = validate_seed(catalog, doc_type_codes)
++    if errors:
++        for message in errors:
++            print(f"error: {message}", file=sys.stderr)
++        return 1
++
++    print(f"valid: {args.catalog} ({_summarize(catalog)})")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

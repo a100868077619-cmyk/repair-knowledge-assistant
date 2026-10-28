@@ -1,0 +1,70 @@
+{
+  "anon_id": "R025",
+  "task": "PT-23",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "files_exist",
+            "missing": [],
+            "ok": true
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/contract-schema.test.mjs"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "docs/contracts/semantic-vs-structure-review-2026-batch14.md"
+        ],
+        "untracked": [
+          "apps/client-web/tests/contract-schema.test.mjs"
+        ],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

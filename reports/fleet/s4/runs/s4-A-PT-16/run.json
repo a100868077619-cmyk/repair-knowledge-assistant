@@ -1,0 +1,165 @@
+{
+  "run_id": "s4-A-PT-16",
+  "task": "PT-16",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T04:03:29.265400Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T04:03:29.679670Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "budget_error": "Budget factor tokens is exhausted for task PT-16",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 19,
+              "inputTokens": 1054335,
+              "outputTokens": 50591,
+              "totalTokens": 1104926,
+              "cacheReadTokens": 992000,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 112926,
+            "cost_yuan_attempted": "4.2347",
+            "wall_ms": 879384,
+            "result_head": "任务完成。交付物如下：\n\n**新增 `scripts/check_secrets_static.py`**(纯标准库，只检测、不删除、不联网)：\n- 11 个规则族：私钥块、Aliyun LTAI / AWS AKIA·ASIA / GitHub ghp_ / Slack xox / Google AIza / JWT 字面形态、URL 内嵌 `user:pass@`,以及三类赋值规则(带引号赋值含 JSON 键名与 camelCase、`.env`/export 环境变量风格、YAML 裸值)。\n- 占位符白名单(`${VAR}`、`<…>`、`changeme`、`os.getenv` 引用、路径值、短值等)避免模板/文档误报；命中行只报 `路径:行号: [规则] 描述`,不回显值本身；目录递归跳过 `.git/.venv/node_modules` 等；二进制文件跳过。\n- 退出码语"
+          }
+        ],
+        "arm": "A",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_secrets_static.py",
+          "scripts/tests/fixtures/secrets_scan_clean/.env.example",
+          "scripts/tests/fixtures/secrets_scan_clean/README.md",
+          "scripts/tests/fixtures/secrets_scan_clean/app.py",
+          "scripts/tests/fixtures/secrets_scan_clean/config.template.json",
+          "scripts/tests/fixtures/secrets_scan_clean/deploy.yaml",
+          "scripts/tests/fixtures/secrets_scan_dirty/aliyun_conf.py",
+          "scripts/tests/fixtures/secrets_scan_dirty/app_settings.json",
+          "scripts/tests/fixtures/secrets_scan_dirty/aws_conf.env",
+          "scripts/tests/fixtures/secrets_scan_dirty/db_conn.txt",
+          "scripts/tests/fixtures/secrets_scan_dirty/deploy_config.yaml",
+          "scripts/tests/fixtures/secrets_scan_dirty/openssh_key_sample.txt",
+          "scripts/tests/fixtures/secrets_scan_dirty/rsa_key_sample.pem",
+          "scripts/tests/fixtures/secrets_scan_dirty/sdk_client.py",
+          "scripts/tests/fixtures/secrets_scan_dirty/service_tokens.txt",
+          "scripts/tests/test_check_secrets_static.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_secrets_static.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 1,
+            "baseline_fail_count": 1,
+            "fail_names_now": [
+              "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+            ],
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T04:03:29.322849Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "scripts/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "failed": [
+          "test_local_benchmark_passes (test_retrieval_benchmark.RetrievalBenchmarkTest.test_local_benchmark_passes)"
+        ],
+        "fail_count": 1
+      }
+    }
+  },
+  "finished_at": "2026-10-27T04:18:10.104839Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 0,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 112926,
+    "wall_ms": 879384
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T04:03:29Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T04:18:09Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T04:18:09Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

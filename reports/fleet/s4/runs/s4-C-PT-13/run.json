@@ -1,0 +1,609 @@
+{
+  "run_id": "s4-C-PT-13",
+  "task": "PT-13",
+  "arm": "C",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T07:12:18.787770Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T07:12:19.106398Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 13116,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 14739,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 13523,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 13955,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_validate_vehicle_catalog_seed.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "config/catalog/vehicle_catalog.cn.full.seed.json"
+            ],
+            "exit": 2,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_enum.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_ref.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_dupid.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/catalog/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 2,
+      "started_at": "2026-10-27T07:13:14.851660Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 13237,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 10801,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 14270,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 10369,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_validate_vehicle_catalog_seed.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "config/catalog/vehicle_catalog.cn.full.seed.json"
+            ],
+            "exit": 2,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_enum.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_ref.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_dupid.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/catalog/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 3,
+      "started_at": "2026-10-27T07:14:03.923292Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 10772,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "implement",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 11240,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "verify",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 12204,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          },
+          {
+            "stage": "fix",
+            "ok": false,
+            "timeout": false,
+            "wall_ms": 15693,
+            "usage": {},
+            "billable_tokens": 0,
+            "cost_yuan": "0.0",
+            "tripped_after": false
+          }
+        ],
+        "arm": "C"
+      },
+      "changed_files": {
+        "modified_vs_head": [],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": false,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_validate_vehicle_catalog_seed.py"
+            ],
+            "exit": 1,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "config/catalog/vehicle_catalog.cn.full.seed.json"
+            ],
+            "exit": 2,
+            "expect": 0,
+            "ok": false,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_enum.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_ref.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/validate_vehicle_catalog_seed.py",
+              "--seed",
+              "scripts/tests/fixtures/catalog_seed_corrupt_dupid.json"
+            ],
+            "exit": 2,
+            "expect": "nonzero",
+            "ok": true,
+            "stdout_tail": ""
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "packages/catalog/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T07:12:18.846116Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "packages/catalog/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T07:14:54.168817Z",
+  "fail_reason": "acceptance",
+  "budget_used": {
+    "tokens": 0,
+    "cost_amount": "0",
+    "currency": "CNY",
+    "wall_ms": 153919,
+    "attempts": 3
+  },
+  "usage_attempted": {
+    "billable_tokens": 0,
+    "wall_ms": 153919
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T07:12:19Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T07:12:32Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 13116
+      }
+    },
+    {
+      "at": "2026-10-27T07:12:46Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 14739
+      }
+    },
+    {
+      "at": "2026-10-27T07:13:00Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 13523
+      }
+    },
+    {
+      "at": "2026-10-27T07:13:14Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 13955
+      }
+    },
+    {
+      "at": "2026-10-27T07:13:14Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 2
+      }
+    },
+    {
+      "at": "2026-10-27T07:13:28Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 13237
+      }
+    },
+    {
+      "at": "2026-10-27T07:13:38Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 10801
+      }
+    },
+    {
+      "at": "2026-10-27T07:13:53Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 14270
+      }
+    },
+    {
+      "at": "2026-10-27T07:14:03Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 10369
+      }
+    },
+    {
+      "at": "2026-10-27T07:14:03Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 3
+      }
+    },
+    {
+      "at": "2026-10-27T07:14:14Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 10772
+      }
+    },
+    {
+      "at": "2026-10-27T07:14:25Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 11240
+      }
+    },
+    {
+      "at": "2026-10-27T07:14:38Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 12204
+      }
+    },
+    {
+      "at": "2026-10-27T07:14:53Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 0,
+        "cost_amount": "0",
+        "wall_ms": 15693
+      }
+    }
+  ]
+}

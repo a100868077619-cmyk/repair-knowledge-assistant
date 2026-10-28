@@ -1,0 +1,259 @@
+diff --git a/apps/wechat-mini-repair/lib/format.js b/apps/wechat-mini-repair/lib/format.js
+index cb5be31..c118e89 100644
+--- a/apps/wechat-mini-repair/lib/format.js
++++ b/apps/wechat-mini-repair/lib/format.js
+@@ -49,7 +49,6 @@ function compactEvidenceItem(item, apiBase) {
+     snippet: cleanText(item.text),
+     sourceFile: item.source_file || "",
+     documentTitle: item && item.document && item.document.title ? item.document.title : "",
+-    manualLink: item && item.document && item.document.manual_link ? item.document.manual_link : (item.source_uri || ""),
+     primaryImage,
+     pageImages,
+     extraImageCount: pageImages.length > 1 ? pageImages.length - 1 : 0,
+@@ -70,7 +69,7 @@ function compactQueryResult(data, apiBase) {
+       evidenceCount: typeof verification.evidence_count === "number" ? verification.evidence_count : evidence.length,
+       issues: Array.isArray(verification.issues) ? verification.issues : [],
+     },
+-    clarification: data.query_clarification || null,
++    clarification: data.clarification || null,
+     evidence: evidence.map((item) => compactEvidenceItem(item, apiBase)),
+   };
+ }
+diff --git a/services/api-query/src/api_query/app.py b/services/api-query/src/api_query/app.py
+index 4374f65..e66bc93 100755
+--- a/services/api-query/src/api_query/app.py
++++ b/services/api-query/src/api_query/app.py
+@@ -1454,7 +1454,6 @@ def _mini_evidence_item(item: dict[str, Any]) -> dict[str, Any]:
+     return {
+         "title": document.get("title") or item.get("source_file") or "维修资料页面",
+         "source_file": item.get("source_file"),
+-        "source_uri": item.get("source_uri"),
+         "page_start": item.get("page_start"),
+         "page_end": item.get("page_end"),
+         "text": item.get("text") or "",
+@@ -1468,7 +1467,6 @@ def _mini_evidence_item(item: dict[str, Any]) -> dict[str, Any]:
+             "year": document.get("year"),
+             "system": document.get("system"),
+             "doc_type": document.get("doc_type"),
+-            "manual_link": document.get("manual_link"),
+         },
+     }
+ 
+diff --git a/services/api-query/tests/test_mini_response_shape.py b/services/api-query/tests/test_mini_response_shape.py
+new file mode 100644
+index 0000000..9147d02
+--- /dev/null
++++ b/services/api-query/tests/test_mini_response_shape.py
+@@ -0,0 +1,212 @@
++from __future__ import annotations
++
++import json
++import sys
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[3]
++sys.path.insert(0, str(ROOT / "packages" / "retriever"))
++sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
++
++from api_query.app import _mini_query_response
++
++OSS_INTERNAL_URI = "oss://repair-knowledge-dev/raw/brand/byd/tang/tang-chassis.pdf"
++
++MINI_TOP_LEVEL_KEYS = {
++    "question",
++    "trace_id",
++    "answer_mode",
++    "verification",
++    "clarification",
++    "evidence",
++}
++
++MINI_VERIFICATION_KEYS = {"status", "confidence", "evidence_count", "issues"}
++
++MINI_EVIDENCE_ITEM_KEYS = {
++    "title",
++    "source_file",
++    "page_start",
++    "page_end",
++    "text",
++    "page_image_notice",
++    "page_images",
++    "document",
++}
++
++MINI_EVIDENCE_DOCUMENT_KEYS = {
++    "title",
++    "source_file",
++    "brand",
++    "model",
++    "year",
++    "system",
++    "doc_type",
++}
++
++# 内部标识/检索过程字段,禁止出现在 mini evidence item 顶层
++MINI_EVIDENCE_FORBIDDEN_KEYS = (
++    "source_uri",
++    "material_unit_id",
++    "material_unit",
++    "chunk_id",
++    "document_id",
++    "score",
++    "matched_terms",
++)
++
++# 内部存储路径/登记表字段,禁止出现在 mini evidence document 子字典
++MINI_DOCUMENT_FORBIDDEN_KEYS = (
++    "manual_link",
++    "canonical_source_uri",
++    "original_source_uri",
++    "source_uri",
++    "document_id",
++)
++
++
++def synthetic_evidence_item() -> dict:
++    """Synthetic pipeline evidence item stuffed with every leak-prone field.
++
++    The mini layer must drop the internal material-unit/OSS-URI fields while
++    keeping page numbers, manual title, evidence text and page previews.
++    """
++    return {
++        "chunk_id": "chunk-0001",
++        "material_unit_id": "mu-0001",
++        "material_unit": {"unit_id": "mu-0001", "title": "内部材料单元"},
++        "document_id": "doc-0001",
++        "score": 0.97,
++        "matched_terms": ["机油", "容量"],
++        "source_uri": OSS_INTERNAL_URI,
++        "source_file": "tang-chassis.pdf",
++        "page_start": 7,
++        "page_end": 8,
++        "text": "机油容量:5.5L(含机油滤清器更换)。",
++        "page_image_notice": "页面预览可用",
++        "page_images": [
++            {"page": 7, "url": "/page-images/demo/page-0007.png", "label": "Page 7"}
++        ],
++        "document": {
++            "document_id": "doc-0001",
++            "title": "唐 底盘维修手册",
++            "source_file": "tang-chassis.pdf",
++            "brand": "比亚迪",
++            "model": "唐",
++            "year": 2022,
++            "system": "chassis",
++            "doc_type": "service_manual",
++            "manual_link": OSS_INTERNAL_URI,
++            "canonical_source_uri": OSS_INTERNAL_URI,
++            "original_source_uri": OSS_INTERNAL_URI,
++        },
++    }
++
++
++def synthetic_evidence_item_without_document() -> dict:
++    item = synthetic_evidence_item()
++    del item["document"]
++    return item
++
++
++def synthetic_pipeline_payload() -> dict:
++    return {
++        "question": "唐底盘机油容量在哪一页",
++        "trace_id": "trace-mini-1",
++        "answer_mode": "evidence_only",
++        "verification": {
++            "status": "verified",
++            "confidence": 0.9,
++            "evidence_count": 2,
++            "issues": [],
++        },
++        "query_clarification": None,
++        "evidence": [
++            synthetic_evidence_item(),
++            synthetic_evidence_item_without_document(),
++        ],
++    }
++
++
++class MiniResponseShapeTest(unittest.TestCase):
++    """Pin the /mini/query response key sets (required + forbidden)."""
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        cls.response = _mini_query_response(synthetic_pipeline_payload())
++
++    def test_top_level_key_set(self) -> None:
++        self.assertEqual(set(self.response), MINI_TOP_LEVEL_KEYS)
++
++    def test_verification_key_set(self) -> None:
++        self.assertEqual(set(self.response["verification"]), MINI_VERIFICATION_KEYS)
++
++    def test_evidence_item_key_set(self) -> None:
++        for item in self.response["evidence"]:
++            self.assertEqual(set(item), MINI_EVIDENCE_ITEM_KEYS)
++        for item in self.response["evidence"]:
++            for key in MINI_EVIDENCE_FORBIDDEN_KEYS:
++                self.assertNotIn(
++                    key,
++                    item,
++                    msg=f"mini evidence item must not expose internal key: {key}",
++                )
++
++    def test_evidence_document_key_set(self) -> None:
++        for item in self.response["evidence"]:
++            self.assertEqual(set(item["document"]), MINI_EVIDENCE_DOCUMENT_KEYS)
++        for item in self.response["evidence"]:
++            for key in MINI_DOCUMENT_FORBIDDEN_KEYS:
++                self.assertNotIn(
++                    key,
++                    item["document"],
++                    msg=f"mini evidence document must not expose internal key: {key}",
++                )
++
++    def test_page_images_entry_key_set(self) -> None:
++        for item in self.response["evidence"]:
++            for image in item["page_images"]:
++                self.assertEqual(set(image), {"page", "label", "url"})
++        self.assertEqual(
++            self.response["evidence"][0]["page_images"][0]["url"],
++            "/page-images/demo/page-0007.png",
++        )
++
++    def test_no_oss_internal_uri_leak_in_values(self) -> None:
++        serialized = json.dumps(self.response, ensure_ascii=False)
++        self.assertNotIn("oss://", serialized)
++
++    def test_retained_content_fields(self) -> None:
++        item = self.response["evidence"][0]
++        self.assertEqual(item["page_start"], 7)
++        self.assertEqual(item["page_end"], 8)
++        self.assertEqual(item["title"], "唐 底盘维修手册")
++        self.assertEqual(item["document"]["title"], "唐 底盘维修手册")
++        self.assertEqual(item["text"], "机油容量:5.5L(含机油滤清器更换)。")
++        self.assertEqual(item["page_image_notice"], "页面预览可用")
++        self.assertEqual(item["source_file"], "tang-chassis.pdf")
++
++    def test_fallback_title_without_document(self) -> None:
++        fallback = self.response["evidence"][1]
++        self.assertEqual(fallback["document"]["title"], "tang-chassis")
++        self.assertEqual(fallback["title"], "tang-chassis")
++
++    def test_empty_evidence_insufficient_branch(self) -> None:
++        clarification = {"message": "请补充车型与年款"}
++        response = _mini_query_response(
++            {
++                "question": "刹车片规格",
++                "trace_id": "trace-mini-2",
++                "verification": {"status": "insufficient"},
++                "query_clarification": clarification,
++                "evidence": [],
++            }
++        )
++        self.assertEqual(response["answer_mode"], "insufficient_evidence")
++        self.assertEqual(response["evidence"], [])
++        self.assertEqual(response["clarification"], clarification)
++
++
++if __name__ == "__main__":
++    unittest.main()

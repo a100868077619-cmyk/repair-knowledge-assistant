@@ -1070,6 +1070,18 @@ def _proportion_ci(successes: int, total: int, n_boot: int = 10000, seed: int = 
     return _bootstrap_ci(vals, lambda s: sum(s) / len(s), n_boot, seed)
 
 
+def _task_spec(spec, task_id):
+    return next(t for t in spec["tasks"] if t["id"] == task_id)
+
+
+def rec_tier_cost(spec, task_id):
+    return _task_spec(spec, task_id)["budget"]["max_cost_yuan"]
+
+
+def rec_tier_tokens(spec, task_id):
+    return _task_spec(spec, task_id)["budget"]["max_tokens"]
+
+
 def cmd_report(args):
     data = json.loads((STATE_DIR / "queue.json").read_text(encoding="utf-8"))
     spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
@@ -1083,13 +1095,36 @@ def cmd_report(args):
         n_att = len(rec.get("attempts", []))
         first_pass = bool(rec.get("attempts") and rec["attempts"][0].get("acceptance", {}).get("ok")
                           and rec["status"] in ("passed", "human_pending"))
+        att_u = rec.get("usage_attempted") or {}
+        recovered = {}
+        rec_path = STATE_DIR / "runs" / run["run_id"] / "usage-recovered.json"
+        if rec_path.exists():
+            recovered = json.loads(rec_path.read_text(encoding="utf-8"))
+        tier_unit = (Decimal(str(rec_tier_cost(spec, rec["task"])))
+                     / Decimal(str(rec_tier_tokens(spec, rec["task"]))))
+        att_tokens = recovered.get("billable_tokens", att_u.get("billable_tokens", 0) or 0)
+        att_cost = float(tier_unit * Decimal(att_tokens))
         rows.append({"arm": run["arm"], "task": rec["task"], "status": rec["status"],
                      "attempts": n_att, "first_pass": first_pass,
-                     "tokens": rec["budget_used"]["tokens"],
-                     "cost": float(Decimal(rec["budget_used"]["cost_amount"])),
-                     "wall_ms": rec["budget_used"]["wall_ms"],
+                     "tokens": att_tokens,
+                     "tokens_charged": rec["budget_used"]["tokens"],
+                     "cost": att_cost,
+                     "cost_charged": float(Decimal(rec["budget_used"]["cost_amount"])),
+                     "wall_ms": recovered.get("duration_ms") or att_u.get("wall_ms")
+                     or rec["budget_used"]["wall_ms"],
+                     "execution_class": recovered.get("execution_class", "unrecovered"),
                      "fail_reason": rec.get("fail_reason")})
+    classes = {}
+    for r in rows:
+        classes[r["execution_class"]] = classes.get(r["execution_class"], 0) + 1
     report = {"generated_at": utcnow(), "note": "95% bootstrap CI; no point estimates",
+              "usage_basis": "recovered (zcode CLI db) preferred; attempted R-3/R-4 basis",
+              "execution_classes": classes,
+              "global_gate": {"cap_yuan": spec["budget_global"]["max_cost_yuan_total"],
+                              "attempted_cost_total": round(
+                                  sum(r["cost"] for r in rows), 4),
+                              "breached": sum(r["cost"] for r in rows)
+                              > float(spec["budget_global"]["max_cost_yuan_total"])},
               "per_arm": {}}
     for arm in ("A", "B", "C"):
         arm_rows = [r for r in rows if r["arm"] == arm]
@@ -1113,6 +1148,8 @@ def cmd_report(args):
             "rework_ci95": _bootstrap_ci(rework, lambda s: sum(s) / len(s)),
             "wall_seconds_ci95": _bootstrap_ci(walls, lambda s: sorted(s)[len(s) // 2]),
             "cost_yuan_total": round(sum(costs), 4),
+            "cost_yuan_total_charged": round(sum(r["cost_charged"] for r in arm_rows), 4),
+            "tokens_total_charged": sum(r["tokens_charged"] for r in arm_rows),
             "cost_yuan_ci95_per_task": _bootstrap_ci(costs, lambda s: sorted(s)[len(s) // 2]),
             "tokens_total": sum(tokens),
             "tokens_ci95_per_task": _bootstrap_ci(tokens, lambda s: sorted(s)[len(s) // 2]),

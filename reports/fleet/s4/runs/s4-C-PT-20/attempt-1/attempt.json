@@ -1,0 +1,88 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T07:05:54.275979Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 17404,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "implement",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 12471,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "verify",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 12517,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "fix",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 12066,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "C"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": false,
+    "results": [
+      {
+        "kind": "files_exist",
+        "missing": [
+          "docs/project-system/data-flow-overview.md"
+        ],
+        "ok": false
+      },
+      {
+        "kind": "file_contains",
+        "path": "docs/project-system/data-flow-overview.md",
+        "ok": false
+      },
+      {
+        "kind": "manual_links",
+        "argv": [
+          ".venv/bin/python",
+          "scripts/check_manual_links.py",
+          "--api-base",
+          "http://127.0.0.1:21010"
+        ],
+        "exit": 1,
+        "ok": false,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": []
+  }
+}

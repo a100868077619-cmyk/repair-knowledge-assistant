@@ -1,0 +1,97 @@
+{
+  "attempt": 1,
+  "started_at": "2026-10-27T07:04:20.903800Z",
+  "dispatch": {
+    "stages": [
+      {
+        "stage": "plan",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 10452,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "implement",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 10499,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "verify",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 14005,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      },
+      {
+        "stage": "fix",
+        "ok": false,
+        "timeout": false,
+        "wall_ms": 11857,
+        "usage": {},
+        "billable_tokens": 0,
+        "cost_yuan": "0.0",
+        "tripped_after": false
+      }
+    ],
+    "arm": "C"
+  },
+  "changed_files": {
+    "modified_vs_head": [],
+    "untracked": [],
+    "commits_since_base": 0
+  },
+  "path_violations": [],
+  "acceptance": {
+    "ok": true,
+    "results": [
+      {
+        "kind": "cmd",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "services/api-query/tests/test_catalog_cache.py"
+        ],
+        "exit": 0,
+        "expect": 0,
+        "ok": true,
+        "stdout_tail": ""
+      }
+    ]
+  },
+  "suites": {
+    "ok": true,
+    "suites": [
+      {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "services/api-query/tests",
+          "-p",
+          "test_*.py"
+        ],
+        "exit": 1,
+        "baseline_fail_count": 1,
+        "fail_names_now": [
+          "test_api_query (unittest.loader._FailedTest.test_api_query)"
+        ],
+        "new_failures": [],
+        "ok": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "anon_id": "R002",
+  "task": "PT-02",
+  "status": "failed",
+  "fail_reason": "budget_tripped_before_attempt",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_retrieval_benchmark.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "scripts/run_retrieval_benchmark.py",
+              "--chunks",
+              "scripts/tests/fixtures/qin_synthetic_chunks.jsonl",
+              "--cases",
+              "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": "{\n  \"passed\": 4,\n  \"total\": 4,\n  \"pass_rate\": 1.0,\n  \"outcomes\": [\n    {\n      \"case_id\": \"qin_2018_anti_theft_ecu_terminal\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_anti_theft_ecu_terminal\",\n      \"top_score\": 15.99\n    },\n    {\n      \"case_id\": \"qin_trunk_lid_adjustment\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_trunk_lid_adjustment\",\n      \"top_score\": 11.3556\n    },\n    {\n      \"case_id\": \"qin_window_control_system\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_window_diagnostic_entry\",\n      \"top_score\": 15.0444\n    },\n    {\n      \"case_id\": \"qin_window_symptom_table\",\n      \"passed\": true,\n      \"reason\": \"ok\",\n      \"top_chunk_id\": \"qin_window_diagnostic_entry\",\n      \"top_score\": 13.5793\n    }\n  ]\n}\n"
+          },
+          {
+            "kind": "tracked_files",
+            "patterns": [
+              "scripts/tests/fixtures/qin_*.jsonl"
+            ],
+            "found": [
+              "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl",
+              "scripts/tests/fixtures/qin_synthetic_chunks.jsonl"
+            ],
+            "ok": true
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "scripts/tests",
+              "-p",
+              "test_*.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/tests/fixtures/qin_retrieval_benchmark.jsonl",
+          "scripts/tests/fixtures/qin_synthetic_chunks.jsonl",
+          "scripts/tests/test_retrieval_benchmark.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "anon_id": "R009",
+  "task": "PT-11",
+  "status": "failed",
+  "fail_reason": "budget_exceeded",
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "infra/aliyun/tests/test_cloud_parse_worker.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "files_exist",
+            "missing": [],
+            "ok": true
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "infra/aliyun/tests/test_cloud_parse_worker.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      },
+      "path_violations": [],
+      "changed_files": {
+        "modified_vs_head": [
+          "config/taxonomy/fuel.cn.json",
+          "infra/aliyun/TAXONOMY_FUEL_DECISION.md",
+          "infra/aliyun/cloud_parse_worker.py",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      }
+    }
+  ]
+}

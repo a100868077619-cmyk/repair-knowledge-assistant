@@ -1,0 +1,472 @@
+diff --git a/services/api-query/src/api_query/app.py b/services/api-query/src/api_query/app.py
+index 4374f65..257c51d 100755
+--- a/services/api-query/src/api_query/app.py
++++ b/services/api-query/src/api_query/app.py
+@@ -4011,17 +4011,17 @@ def _delete_document(
+ ) -> dict[str, Any]:
+     registry_path = _document_registry_path()
+     registry = _load_document_registry(registry_path)
+-    record = None
+-    resolved_document_id = document_id
+-    if document_id:
+-        record = registry.get("by_document_id", {}).get(document_id)
+-    if not record and source_uri:
+-        record = registry.get("by_source_uri", {}).get(source_uri)
+-        if record:
+-            resolved_document_id = str(record.get("document_id") or "")
++    id_record = registry.get("by_document_id", {}).get(document_id) if document_id else None
++    uri_record = registry.get("by_source_uri", {}).get(source_uri) if source_uri else None
++    if id_record is not None and uri_record is not None and id_record is not uri_record:
++        raise ValueError(
++            f"document_id '{document_id}' and source_uri '{source_uri}' refer to different documents."
++        )
++    record = uri_record or id_record
+     if not record:
+         lookup = document_id or source_uri
+         raise FileNotFoundError(f"Document not found for {lookup}.")
++    resolved_document_id = str(record.get("document_id") or "")
+ 
+     material_mappings_path = _material_mappings_path_for_chunks(chunks_path)
+     delete_state = _collect_document_delete_state(
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-parse-worker/doc_parsed_target.chunks.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-parse-worker/doc_parsed_target.chunks.jsonl
+new file mode 100644
+index 0000000..30f9e09
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-parse-worker/doc_parsed_target.chunks.jsonl
+@@ -0,0 +1 @@
++{"chunk_id": "chk_target_1", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_type": "fluid_spec", "section_title": "制动液更换", "text": "删除目标 制动液 更换容量 规格说明", "page_start": 1, "page_end": 1}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_keep.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_keep.jsonl
+new file mode 100644
+index 0000000..a7b475e
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_keep.jsonl
+@@ -0,0 +1 @@
++{"chunk_id": "chk_keep_1", "document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "source_file": "delete-chain-keep.pdf", "chunk_type": "fluid_spec", "section_title": "机油更换", "text": "保留资料 机油 更换容量 规格说明", "page_start": 1, "page_end": 1}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_target.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_target.jsonl
+new file mode 100644
+index 0000000..30f9e09
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/chunks/doc_parsed_target.jsonl
+@@ -0,0 +1 @@
++{"chunk_id": "chk_target_1", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_type": "fluid_spec", "section_title": "制动液更换", "text": "删除目标 制动液 更换容量 规格说明", "page_start": 1, "page_end": 1}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_chunks.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_chunks.jsonl
+new file mode 100644
+index 0000000..acdc900
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_chunks.jsonl
+@@ -0,0 +1,4 @@
++{"chunk_id": "chk_target_1", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_type": "fluid_spec", "section_title": "制动液更换", "text": "删除目标 制动液 更换容量 规格说明", "page_start": 1, "page_end": 1}
++{"chunk_id": "chk_target_2", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_type": "procedure", "section_title": "制动液检查", "text": "删除目标 制动液 检查 步骤", "page_start": 2, "page_end": 2}
++{"chunk_id": "chk_keep_1", "document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "source_file": "delete-chain-keep.pdf", "chunk_type": "fluid_spec", "section_title": "机油更换", "text": "保留资料 机油 更换容量 规格说明", "page_start": 1, "page_end": 1}
++{"chunk_id": "chk_keep_2", "document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "source_file": "delete-chain-keep.pdf", "chunk_type": "procedure", "section_title": "机油检查", "text": "保留资料 机油 检查 步骤", "page_start": 2, "page_end": 2}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_material_mappings.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_material_mappings.jsonl
+new file mode 100644
+index 0000000..88de4e2
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/combined_material_mappings.jsonl
+@@ -0,0 +1,2 @@
++{"material_unit_id": "mu_target", "source_document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "content_refs": [{"chunk_id": "chk_target_1", "page_start": 1, "page_end": 1}, {"chunk_id": "chk_target_2", "page_start": 2, "page_end": 2}]}
++{"material_unit_id": "mu_keep", "source_document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "content_refs": [{"chunk_id": "chk_keep_1", "page_start": 1, "page_end": 1}, {"chunk_id": "chk_keep_2", "page_start": 2, "page_end": 2}]}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_keep.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_keep.jsonl
+new file mode 100644
+index 0000000..e4ee6ba
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_keep.jsonl
+@@ -0,0 +1 @@
++{"material_unit_id": "mu_keep", "source_document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "content_refs": [{"chunk_id": "chk_keep_1", "page_start": 1, "page_end": 1}, {"chunk_id": "chk_keep_2", "page_start": 2, "page_end": 2}]}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_target.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_target.jsonl
+new file mode 100644
+index 0000000..be1c895
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/cloud-search/material-mappings/doc_parsed_target.jsonl
+@@ -0,0 +1 @@
++{"material_unit_id": "mu_target", "source_document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "content_refs": [{"chunk_id": "chk_target_1", "page_start": 1, "page_end": 1}, {"chunk_id": "chk_target_2", "page_start": 2, "page_end": 2}]}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/registry/document_registry.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/registry/document_registry.jsonl
+new file mode 100644
+index 0000000..73be2c7
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/registry/document_registry.jsonl
+@@ -0,0 +1,2 @@
++{"document_id": "doc_registry_target", "title": "删除链目标手册", "source_file": "delete-chain-target.pdf", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "original_source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "canonical_source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "manual_link": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf"}
++{"document_id": "doc_registry_keep", "title": "删除链保留手册", "source_file": "delete-chain-keep.pdf", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "original_source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "canonical_source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "manual_link": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf"}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-keep.pdf b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-keep.pdf
+new file mode 100644
+index 0000000..549ad01
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-keep.pdf
+@@ -0,0 +1 @@
++%PDF-1.4 delete-chain synthetic dummy source (keep)
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-target.pdf b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-target.pdf
+new file mode 100644
+index 0000000..f762ef7
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/delete-chain-target.pdf
+@@ -0,0 +1 @@
++%PDF-1.4 delete-chain synthetic dummy source (target)
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.normalized.json b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.normalized.json
+new file mode 100644
+index 0000000..2c2487e
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.normalized.json
+@@ -0,0 +1 @@
++{"document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "source_file": "delete-chain-keep.pdf", "task_id": "task_parsed_keep", "title": "删除链保留手册", "chunk_count": 2}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.parse-status.json b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.parse-status.json
+new file mode 100644
+index 0000000..798424f
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_keep.parse-status.json
+@@ -0,0 +1 @@
++{"task_id": "task_parsed_keep", "document_id": "doc_parsed_keep", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf", "source_file": "delete-chain-keep.pdf", "chunk_count": 2}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.chunks.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.chunks.jsonl
+new file mode 100644
+index 0000000..94776a7
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.chunks.jsonl
+@@ -0,0 +1,2 @@
++{"chunk_id": "chk_target_1", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_type": "fluid_spec", "section_title": "制动液更换", "text": "删除目标 制动液 更换容量 规格说明", "page_start": 1, "page_end": 1}
++{"chunk_id": "chk_target_2", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_type": "procedure", "section_title": "制动液检查", "text": "删除目标 制动液 检查 步骤", "page_start": 2, "page_end": 2}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.material-mappings.jsonl b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.material-mappings.jsonl
+new file mode 100644
+index 0000000..be1c895
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.material-mappings.jsonl
+@@ -0,0 +1 @@
++{"material_unit_id": "mu_target", "source_document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "content_refs": [{"chunk_id": "chk_target_1", "page_start": 1, "page_end": 1}, {"chunk_id": "chk_target_2", "page_start": 2, "page_end": 2}]}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.normalized.json b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.normalized.json
+new file mode 100644
+index 0000000..d261c89
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.normalized.json
+@@ -0,0 +1 @@
++{"document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "task_id": "task_parsed_target", "title": "删除链目标手册", "chunk_count": 2}
+diff --git a/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.parse-status.json b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.parse-status.json
+new file mode 100644
+index 0000000..1795572
+--- /dev/null
++++ b/services/api-query/tests/fixtures/delete_chain_workspace/data/web-parse-latest/doc_parsed_target.parse-status.json
+@@ -0,0 +1 @@
++{"task_id": "task_parsed_target", "document_id": "doc_parsed_target", "source_uri": "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf", "source_file": "delete-chain-target.pdf", "chunk_count": 2}
+diff --git a/services/api-query/tests/test_document_delete_chain.py b/services/api-query/tests/test_document_delete_chain.py
+new file mode 100644
+index 0000000..d979fd6
+--- /dev/null
++++ b/services/api-query/tests/test_document_delete_chain.py
+@@ -0,0 +1,318 @@
++"""Guard tests for the document delete chain (S4-B-PT-17).
++
++The suite is fully self-contained: it copies the synthetic workspace under
++``fixtures/delete_chain_workspace/`` into a temp directory and never touches
++the repository's real ``data/`` files. All delete drills run with
++``purge_oss=False`` plus defensive patches so that no OSS download, no
++``aliyun`` CLI subprocess, and no cloud side effect can occur.
++"""
++
++from __future__ import annotations
++
++import contextlib
++import json
++import os
++import shutil
++import sys
++import tempfile
++import threading
++import unittest
++from http.client import HTTPConnection
++from http.server import ThreadingHTTPServer
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import patch
++
++ROOT = Path(__file__).resolve().parents[3]
++sys.path.insert(0, str(ROOT / "packages" / "retriever"))
++sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
++
++from api_query import create_handler
++from api_query.app import (
++    _delete_document,
++    _load_chunk_index,
++    _load_document_registry,
++    _load_material_mapping_index,
++    _load_retriever_with_registry,
++)
++
++FIXTURE_WORKSPACE = Path(__file__).resolve().parent / "fixtures" / "delete_chain_workspace"
++
++TARGET_REGISTRY_ID = "doc_registry_target"
++KEEP_REGISTRY_ID = "doc_registry_keep"
++# Parser-side ids: they only appear in parse artifacts / indexes, never in
++# the upload registry — this is the "unreliable task id" of the frozen spec.
++TARGET_PARSED_ID = "doc_parsed_target"
++KEEP_PARSED_ID = "doc_parsed_keep"
++TARGET_SOURCE_URI = "oss://repair-knowledge-dev/raw/inbox/delete-chain-target.pdf"
++KEEP_SOURCE_URI = "oss://repair-knowledge-dev/raw/inbox/delete-chain-keep.pdf"
++
++
++class DocumentDeleteChainTest(unittest.TestCase):
++    @contextlib.contextmanager
++    def _workspace(self):
++        """Copy the synthetic workspace to a temp dir and isolate all paths.
++
++        Yields a namespace with the workspace layout plus a recorder that
++        fails the test if any subprocess is spawned inside api_query.app.
++        """
++        subprocess_calls: list[tuple] = []
++
++        def _forbid_subprocess(*args, **kwargs):
++            subprocess_calls.append(args)
++            raise AssertionError(f"subprocess.run must not be called: {args!r}")
++
++        with tempfile.TemporaryDirectory() as temp_dir:
++            root = Path(temp_dir) / "workspace"
++            shutil.copytree(FIXTURE_WORKSPACE, root)
++            registry_path = root / "data" / "registry" / "document_registry.jsonl"
++            chunks_path = root / "data" / "cloud-search" / "combined_chunks.jsonl"
++            mappings_path = root / "data" / "cloud-search" / "combined_material_mappings.jsonl"
++            with patch.dict(
++                os.environ,
++                {
++                    "DOCUMENT_REGISTRY_PATH": str(registry_path),
++                    "MATERIAL_MAPPINGS_PATH": str(mappings_path),
++                },
++                clear=False,
++            ), patch(
++                "api_query.app._download_oss_uri_to_local", return_value=None
++            ), patch(
++                "api_query.app.subprocess.run", side_effect=_forbid_subprocess
++            ):
++                yield SimpleNamespace(
++                    root=root,
++                    registry_path=registry_path,
++                    chunks_path=chunks_path,
++                    mappings_path=mappings_path,
++                    parse_dir=root / "data" / "web-parse-latest",
++                    worker_dir=root / "data" / "cloud-parse-worker",
++                    cloud_chunks_dir=root / "data" / "cloud-search" / "chunks",
++                    cloud_mappings_dir=root / "data" / "cloud-search" / "material-mappings",
++                    subprocess_calls=subprocess_calls,
++                )
++        self.assertEqual(
++            subprocess_calls,
++            [],
++            "delete chain must not spawn any subprocess (no aliyun CLI / pdftoppm)",
++        )
++
++    def _delete(self, ws, *, document_id: str = "", source_uri: str = "") -> dict:
++        return _delete_document(
++            document_id=document_id,
++            source_uri=source_uri,
++            chunks_path=ws.chunks_path,
++            root=ws.root,
++            purge_oss=False,
++        )
++
++    @contextlib.contextmanager
++    def _http_server(self, ws):
++        handler = create_handler(ws.chunks_path)
++        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
++        host, port = server.server_address
++        thread = threading.Thread(target=server.serve_forever, daemon=True)
++        thread.start()
++        try:
++            yield host, port
++        finally:
++            server.shutdown()
++            server.server_close()
++            thread.join(timeout=3)
++
++    def _post_delete(self, host: str, port: int, payload: dict) -> tuple[int, dict]:
++        conn = HTTPConnection(host, port, timeout=10)
++        try:
++            body = json.dumps(payload)
++            conn.request(
++                "POST",
++                "/documents/delete",
++                body=body,
++                headers={"Content-Type": "application/json"},
++            )
++            response = conn.getresponse()
++            return response.status, json.loads(response.read().decode("utf-8"))
++        finally:
++            conn.close()
++
++    def _snapshot_files(self, ws) -> dict[str, bytes]:
++        return {
++            str(path.relative_to(ws.root)): path.read_bytes()
++            for path in sorted(ws.root.rglob("*"))
++            if path.is_file()
++        }
++
++    # --- Spec ①: source_uri wins over an unreliable (parser-side) task id ---
++
++    def test_delete_prefers_source_uri_over_unreliable_task_document_id(self) -> None:
++        with self._workspace() as ws:
++            result = self._delete(
++                ws,
++                document_id=TARGET_PARSED_ID,  # not a registry id at all
++                source_uri=TARGET_SOURCE_URI,
++            )
++
++            self.assertEqual(result["status"], "deleted")
++            # The response must report the registry-resolved real id, not the
++            # unreliable parser-side id that came in as document_id.
++            self.assertEqual(result["document_id"], TARGET_REGISTRY_ID)
++            self.assertIn(TARGET_PARSED_ID, result["deleted_document_ids"])
++            self.assertIn(TARGET_SOURCE_URI, result["deleted_source_uris"])
++            # Target artifacts are gone, the keep record stays registered.
++            self.assertFalse((ws.parse_dir / f"{TARGET_PARSED_ID}.normalized.json").exists())
++            registry_text = ws.registry_path.read_text(encoding="utf-8")
++            self.assertNotIn(TARGET_REGISTRY_ID, registry_text)
++            self.assertIn(KEEP_REGISTRY_ID, registry_text)
++            # The keep source PDF must never appear in the removal list.
++            self.assertNotIn(
++                "delete-chain-keep.pdf",
++                str(result["removed_local_files"]),
++            )
++
++    # --- Spec ②: all four artifact classes are cleaned, keep side survives ---
++
++    def test_delete_removes_all_four_artifact_classes(self) -> None:
++        with self._workspace() as ws:
++            result = self._delete(ws, document_id=TARGET_REGISTRY_ID)
++            self.assertEqual(result["status"], "deleted")
++
++            # Class 1: registry — target row removed, keep row kept.
++            registry_text = ws.registry_path.read_text(encoding="utf-8")
++            self.assertNotIn(TARGET_REGISTRY_ID, registry_text)
++            self.assertNotIn("delete-chain-target.pdf", registry_text)
++            self.assertIn(KEEP_REGISTRY_ID, registry_text)
++
++            # Class 2: parse artifacts (web-parse-latest + cloud-parse-worker
++            # + local source PDF); keep side untouched.
++            for name in (
++                f"{TARGET_PARSED_ID}.normalized.json",
++                f"{TARGET_PARSED_ID}.chunks.jsonl",
++                f"{TARGET_PARSED_ID}.material-mappings.jsonl",
++                f"{TARGET_PARSED_ID}.parse-status.json",
++                "delete-chain-target.pdf",
++            ):
++                self.assertFalse((ws.parse_dir / name).exists(), name)
++            self.assertFalse((ws.worker_dir / f"{TARGET_PARSED_ID}.chunks.jsonl").exists())
++            for name in (
++                f"{KEEP_PARSED_ID}.normalized.json",
++                f"{KEEP_PARSED_ID}.parse-status.json",
++                "delete-chain-keep.pdf",
++            ):
++                self.assertTrue((ws.parse_dir / name).exists(), name)
++
++            # Class 3: per-document retrieval files under cloud-search.
++            self.assertFalse((ws.cloud_chunks_dir / f"{TARGET_PARSED_ID}.jsonl").exists())
++            self.assertFalse((ws.cloud_mappings_dir / f"{TARGET_PARSED_ID}.jsonl").exists())
++            self.assertTrue((ws.cloud_chunks_dir / f"{KEEP_PARSED_ID}.jsonl").exists())
++            self.assertTrue((ws.cloud_mappings_dir / f"{KEEP_PARSED_ID}.jsonl").exists())
++
++            # Class 4: merged combined indexes keep only the remainder rows.
++            chunks_text = ws.chunks_path.read_text(encoding="utf-8")
++            self.assertNotIn(TARGET_PARSED_ID, chunks_text)
++            self.assertNotIn("chk_target_1", chunks_text)
++            self.assertIn(KEEP_PARSED_ID, chunks_text)
++            self.assertIn("chk_keep_1", chunks_text)
++            mappings_text = ws.mappings_path.read_text(encoding="utf-8")
++            self.assertNotIn("mu_target", mappings_text)
++            self.assertNotIn(TARGET_PARSED_ID, mappings_text)
++            self.assertIn("mu_keep", mappings_text)
++
++    # --- Spec ③: reloaded indexes still serve the remaining document ---
++
++    def test_reloaded_index_after_delete_still_serves_remaining_document(self) -> None:
++        with self._workspace() as ws:
++            result = self._delete(ws, document_id=TARGET_REGISTRY_ID)
++            self.assertEqual(result["status"], "deleted")
++
++            # Rebuild exactly like the HTTP handler does after a delete.
++            registry = _load_document_registry(ws.registry_path)
++            retriever = _load_retriever_with_registry(ws.chunks_path, registry)
++            chunk_index = _load_chunk_index(ws.chunks_path)
++            material_index = _load_material_mapping_index(ws.mappings_path)
++
++            self.assertEqual(len(retriever.chunks), 2)
++            self.assertEqual(
++                {chunk["document_id"] for chunk in retriever.chunks},
++                {KEEP_PARSED_ID},
++            )
++
++            hits = retriever.search("保留资料 机油 更换容量")
++            self.assertTrue(hits)
++            self.assertEqual(hits[0].chunk["document_id"], KEEP_PARSED_ID)
++
++            # The deleted document must not come back for its own keywords.
++            deleted_hits = retriever.search("删除目标 制动液 更换容量")
++            self.assertTrue(
++                all(hit.chunk["document_id"] != TARGET_PARSED_ID for hit in deleted_hits)
++            )
++
++            self.assertEqual(
++                {uri for uri, _ in chunk_index["by_source_page"]},
++                {KEEP_SOURCE_URI},
++            )
++            self.assertNotIn("mu_target", material_index["by_unit_id"])
++            self.assertIn("mu_keep", material_index["by_unit_id"])
++
++    # --- Spec ④: forged task-id ↔ registry pairing is rejected, zero effects ---
++
++    def test_rejects_document_id_source_uri_mismatch(self) -> None:
++        with self._workspace() as ws:
++            before = self._snapshot_files(ws)
++
++            with self.assertRaises(ValueError):
++                self._delete(
++                    ws,
++                    document_id=KEEP_REGISTRY_ID,  # resolves, but to keep ...
++                    source_uri=TARGET_SOURCE_URI,  # ... while the uri says target
++                )
++
++            after = self._snapshot_files(ws)
++            self.assertEqual(sorted(before), sorted(after))
++            for relative_path, content in before.items():
++                self.assertEqual(after[relative_path], content, relative_path)
++
++    def test_http_delete_prefers_source_uri(self) -> None:
++        with self._workspace() as ws:
++            with self._http_server(ws) as (host, port):
++                status, payload = self._post_delete(
++                    host,
++                    port,
++                    {
++                        "document_id": TARGET_PARSED_ID,
++                        "source_uri": TARGET_SOURCE_URI,
++                        "purge_oss": False,
++                    },
++                )
++
++            self.assertEqual(status, 200)
++            self.assertEqual(payload["status"], "deleted")
++            self.assertEqual(payload["document_id"], TARGET_REGISTRY_ID)
++            registry_text = ws.registry_path.read_text(encoding="utf-8")
++            self.assertNotIn(TARGET_REGISTRY_ID, registry_text)
++            self.assertIn(KEEP_REGISTRY_ID, registry_text)
++            self.assertFalse((ws.parse_dir / f"{TARGET_PARSED_ID}.normalized.json").exists())
++
++    def test_http_delete_rejects_mismatched_pair(self) -> None:
++        with self._workspace() as ws:
++            before = self._snapshot_files(ws)
++            with self._http_server(ws) as (host, port):
++                status, payload = self._post_delete(
++                    host,
++                    port,
++                    {
++                        "document_id": KEEP_REGISTRY_ID,
++                        "source_uri": TARGET_SOURCE_URI,
++                        "purge_oss": False,
++                    },
++                )
++
++            self.assertEqual(status, 400)
++            self.assertIn("error", payload)
++            after = self._snapshot_files(ws)
++            self.assertEqual(sorted(before), sorted(after))
++            for relative_path, content in before.items():
++                self.assertEqual(after[relative_path], content, relative_path)
++
++
++if __name__ == "__main__":
++    unittest.main()

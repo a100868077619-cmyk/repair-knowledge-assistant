@@ -1,0 +1,1061 @@
+diff --git a/scripts/check_material_mapping_sync.py b/scripts/check_material_mapping_sync.py
+new file mode 100644
+index 0000000..7a8395b
+--- /dev/null
++++ b/scripts/check_material_mapping_sync.py
+@@ -0,0 +1,179 @@
++"""Check material-unit consistency between a mapping source and a synced dataset.
++
++Given two path arguments -- the authoritative material mapping source JSON and
++the synced search-dataset JSON -- this gate verifies that:
++
++1. the ``material_unit_id`` sets are equal in both directions (a unit deleted
++   from, or unknown to, the mapping source is drift);
++2. per-unit locating fields (``source_document_id`` / ``source_file`` /
++   ``page_start`` / ``page_end``) did not drift;
++3. the summary field (``section_title``) did not drift.
++
++Sync-side enrichment (extra dataset fields such as ``document`` or a retrieval
++``score``) is tolerated and never reported as drift. Complex projections
++(``vehicle_refs`` / ``repair_refs`` / ``content_refs`` / ``completeness`` /
++``provenance``) are intentionally not deep-compared because the sync pipeline
++may enrich them.
++
++Accepted input shapes for both files: a top-level JSON array of records, a
++JSON object with exactly one list field named ``material_units`` / ``units`` /
++``records`` / ``mappings`` / ``items``, or a ``.jsonl`` / ``.ndjson`` file with
++one record per line. Every record must be an object carrying a non-empty
++string ``material_unit_id``, unique within its file.
++
++Exit codes:
++  0  consistent (no drift);
++  1  drift detected;
++  2  input or usage error (missing file, invalid JSON, unrecognized structure,
++     record without a usable ``material_unit_id``, duplicate id in one file) --
++     argparse usage errors also exit 2.
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++
++UNIT_FIELDS = ("source_document_id", "source_file", "page_start", "page_end")
++SUMMARY_FIELDS = ("section_title",)
++CONTAINER_KEYS = ("material_units", "units", "records", "mappings", "items")
++JSONL_SUFFIXES = (".jsonl", ".ndjson")
++
++
++class InputError(Exception):
++    """Raised when an input file cannot be turned into mapping records."""
++
++
++def _parse_json_document(text: str, path: Path) -> list:
++    try:
++        payload = json.loads(text)
++    except json.JSONDecodeError as exc:
++        raise InputError(f"invalid JSON in {path}: {exc}") from exc
++    if isinstance(payload, list):
++        return payload
++    if isinstance(payload, dict):
++        matches = [key for key in CONTAINER_KEYS if isinstance(payload.get(key), list)]
++        if len(matches) == 1:
++            return payload[matches[0]]
++        if len(matches) > 1:
++            raise InputError(
++                f"{path}: ambiguous container fields {sorted(matches)}; expected exactly one"
++            )
++        raise InputError(
++            f"{path}: top-level object has no list field among {list(CONTAINER_KEYS)}"
++        )
++    raise InputError(f"{path}: top-level JSON must be an array or an object")
++
++
++def _parse_jsonl(text: str, path: Path) -> list:
++    records = []
++    for lineno, line in enumerate(text.splitlines(), start=1):
++        stripped = line.strip()
++        if not stripped:
++            continue
++        try:
++            records.append(json.loads(stripped))
++        except json.JSONDecodeError as exc:
++            raise InputError(f"invalid JSON on line {lineno} of {path}: {exc}") from exc
++    return records
++
++
++def load_records(path_text: str) -> list[dict]:
++    """Load mapping records from a JSON/JSONL file, validating shape and id uniqueness."""
++    path = Path(path_text)
++    if not path.is_file():
++        raise InputError(f"input file not found: {path}")
++    text = path.read_text(encoding="utf-8")
++    if path.suffix.lower() in JSONL_SUFFIXES:
++        records = _parse_jsonl(text, path)
++    else:
++        records = _parse_json_document(text, path)
++    if not records:
++        raise InputError(f"no material unit records found in {path}")
++    seen: set[str] = set()
++    for index, record in enumerate(records):
++        if not isinstance(record, dict):
++            raise InputError(f"record #{index} in {path} must be a JSON object")
++        unit_id = record.get("material_unit_id")
++        if not isinstance(unit_id, str) or not unit_id:
++            raise InputError(
++                f"record #{index} in {path} is missing a non-empty 'material_unit_id'"
++            )
++        if unit_id in seen:
++            raise InputError(f"duplicate material_unit_id {unit_id!r} in {path}")
++        seen.add(unit_id)
++    return records
++
++
++def collect_drift(source_records: list[dict], dataset_records: list[dict]) -> list[str]:
++    """Compare whitelisted fields per id and return human-readable drift findings."""
++    source_by_id = {record["material_unit_id"]: record for record in source_records}
++    dataset_by_id = {record["material_unit_id"]: record for record in dataset_records}
++    findings: list[str] = []
++    for unit_id in sorted(set(source_by_id) - set(dataset_by_id)):
++        findings.append(
++            f"[missing-id] {unit_id}: present in mapping source, absent from synced dataset"
++        )
++    for unit_id in sorted(set(dataset_by_id) - set(source_by_id)):
++        findings.append(
++            f"[extra-id] {unit_id}: present in synced dataset, absent from mapping source"
++        )
++    for unit_id in sorted(set(source_by_id) & set(dataset_by_id)):
++        source_record = source_by_id[unit_id]
++        dataset_record = dataset_by_id[unit_id]
++        for field in UNIT_FIELDS + SUMMARY_FIELDS:
++            expected = source_record.get(field)
++            actual = dataset_record.get(field)
++            if expected != actual:
++                kind = "unit" if field in UNIT_FIELDS else "summary"
++                findings.append(
++                    f"[field-drift] {unit_id}: {kind} field {field!r} drifted: "
++                    f"source={expected!r} dataset={actual!r}"
++                )
++    return findings
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description=(
++            "Check that a synced dataset stays consistent with its material mapping source."
++        )
++    )
++    parser.add_argument(
++        "mapping_source",
++        help="Path to the authoritative material mapping JSON/JSONL file.",
++    )
++    parser.add_argument(
++        "synced_dataset",
++        help="Path to the synced dataset JSON/JSONL file to verify.",
++    )
++    args = parser.parse_args(argv)
++
++    try:
++        source_records = load_records(args.mapping_source)
++        dataset_records = load_records(args.synced_dataset)
++    except InputError as exc:
++        print(f"input error: {exc}", file=sys.stderr)
++        return 2
++
++    findings = collect_drift(source_records, dataset_records)
++    if findings:
++        for finding in findings:
++            print(finding)
++        print(
++            f"material mapping sync check FAILED: {len(findings)} drift finding(s) "
++            f"between {args.mapping_source} and {args.synced_dataset}"
++        )
++        return 1
++
++    print(
++        f"material mapping sync check passed: {len(source_records)} material unit(s) "
++        f"consistent between {args.mapping_source} and {args.synced_dataset}"
++    )
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/tests/fixtures/material_sync_dataset_clean.json b/scripts/tests/fixtures/material_sync_dataset_clean.json
+new file mode 100644
+index 0000000..17c5651
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_dataset_clean.json
+@@ -0,0 +1,132 @@
++{
++  "dataset_version": "demo-sync-1",
++  "material_units": [
++    {
++      "material_unit_id": "material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit",
++      "source_document_id": "doc_byd_qin_2018_anti_theft",
++      "source_file": "2018比亚迪秦防盗系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/anti_theft.pdf",
++      "page_start": 11,
++      "page_end": 12,
++      "section_title": "防盗系统ECU端子图",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "model_id": "model.qin_2018",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "electronics",
++          "system_id": "anti_theft",
++          "subsystem_id": "anti_theft_ecu",
++          "material_unit_type": "ecu_terminal_reference",
++          "confidence": 0.88
++        }
++      ],
++      "content_refs": [
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0011_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0011.png"
++        },
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0012_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0012.png"
++        }
++      ],
++      "completeness": {
++        "page_grouping": "cross_page_unit",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.86,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.93
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_body-15-procedure-unit",
++      "source_document_id": "doc_byd_qin_body",
++      "source_file": "2018比亚迪秦车身门系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/body.pdf",
++      "page_start": 15,
++      "page_end": 15,
++      "section_title": "行李箱盖调整",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_mechanical",
++          "system_id": "trunk_lid",
++          "subsystem_id": "trunk_lid_adjustment",
++          "material_unit_type": "remove_install",
++          "confidence": 0.85
++        }
++      ],
++      "completeness": {
++        "page_grouping": "single_page",
++        "is_complete_unit": true,
++        "expected_page_count": 1
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.84,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.81
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_window-7-8-fault_code-unit",
++      "source_document_id": "doc_byd_qin_window",
++      "source_file": "比亚迪秦窗控系统.pdf",
++      "page_start": 7,
++      "page_end": 8,
++      "section_title": "窗控系统故障症状表",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.88
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_electrical",
++          "system_id": "window_control",
++          "subsystem_id": "window_lifter",
++          "material_unit_type": "diagnostic_procedure",
++          "confidence": 0.82
++        }
++      ],
++      "completeness": {
++        "page_grouping": "page_range",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.83,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.78
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/material_sync_dataset_missing_id.json b/scripts/tests/fixtures/material_sync_dataset_missing_id.json
+new file mode 100644
+index 0000000..e306c1d
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_dataset_missing_id.json
+@@ -0,0 +1,93 @@
++{
++  "dataset_version": "demo-sync-1-missing-id",
++  "material_units": [
++    {
++      "material_unit_id": "material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit",
++      "source_document_id": "doc_byd_qin_2018_anti_theft",
++      "source_file": "2018比亚迪秦防盗系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/anti_theft.pdf",
++      "page_start": 11,
++      "page_end": 12,
++      "section_title": "防盗系统ECU端子图",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "model_id": "model.qin_2018",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "electronics",
++          "system_id": "anti_theft",
++          "subsystem_id": "anti_theft_ecu",
++          "material_unit_type": "ecu_terminal_reference",
++          "confidence": 0.88
++        }
++      ],
++      "content_refs": [
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0011_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0011.png"
++        },
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0012_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0012.png"
++        }
++      ],
++      "completeness": {
++        "page_grouping": "cross_page_unit",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.86,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.93
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_window-7-8-fault_code-unit",
++      "source_document_id": "doc_byd_qin_window",
++      "source_file": "比亚迪秦窗控系统.pdf",
++      "page_start": 7,
++      "page_end": 8,
++      "section_title": "窗控系统故障症状表",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.88
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_electrical",
++          "system_id": "window_control",
++          "subsystem_id": "window_lifter",
++          "material_unit_type": "diagnostic_procedure",
++          "confidence": 0.82
++        }
++      ],
++      "completeness": {
++        "page_grouping": "page_range",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.83,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.78
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/material_sync_dataset_summary_drift.json b/scripts/tests/fixtures/material_sync_dataset_summary_drift.json
+new file mode 100644
+index 0000000..b6841d9
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_dataset_summary_drift.json
+@@ -0,0 +1,132 @@
++{
++  "dataset_version": "demo-sync-1-summary-drift",
++  "material_units": [
++    {
++      "material_unit_id": "material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit",
++      "source_document_id": "doc_byd_qin_2018_anti_theft",
++      "source_file": "2018比亚迪秦防盗系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/anti_theft.pdf",
++      "page_start": 11,
++      "page_end": 12,
++      "section_title": "防盗系统ECU端子图",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "model_id": "model.qin_2018",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "electronics",
++          "system_id": "anti_theft",
++          "subsystem_id": "anti_theft_ecu",
++          "material_unit_type": "ecu_terminal_reference",
++          "confidence": 0.88
++        }
++      ],
++      "content_refs": [
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0011_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0011.png"
++        },
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0012_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0012.png"
++        }
++      ],
++      "completeness": {
++        "page_grouping": "cross_page_unit",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.86,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.93
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_body-15-procedure-unit",
++      "source_document_id": "doc_byd_qin_body",
++      "source_file": "2018比亚迪秦车身门系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/body.pdf",
++      "page_start": 15,
++      "page_end": 15,
++      "section_title": "行李箱盖调整",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_mechanical",
++          "system_id": "trunk_lid",
++          "subsystem_id": "trunk_lid_adjustment",
++          "material_unit_type": "remove_install",
++          "confidence": 0.85
++        }
++      ],
++      "completeness": {
++        "page_grouping": "single_page",
++        "is_complete_unit": true,
++        "expected_page_count": 1
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.84,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.81
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_window-7-8-fault_code-unit",
++      "source_document_id": "doc_byd_qin_window",
++      "source_file": "比亚迪秦窗控系统.pdf",
++      "page_start": 7,
++      "page_end": 8,
++      "section_title": "窗控系统症状表",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.88
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_electrical",
++          "system_id": "window_control",
++          "subsystem_id": "window_lifter",
++          "material_unit_type": "diagnostic_procedure",
++          "confidence": 0.82
++        }
++      ],
++      "completeness": {
++        "page_grouping": "page_range",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.83,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.78
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/material_sync_dataset_unit_drift.json b/scripts/tests/fixtures/material_sync_dataset_unit_drift.json
+new file mode 100644
+index 0000000..b86d825
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_dataset_unit_drift.json
+@@ -0,0 +1,132 @@
++{
++  "dataset_version": "demo-sync-1-unit-drift",
++  "material_units": [
++    {
++      "material_unit_id": "material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit",
++      "source_document_id": "doc_byd_qin_2018_anti_theft",
++      "source_file": "2018比亚迪秦防盗系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/anti_theft.pdf",
++      "page_start": 11,
++      "page_end": 15,
++      "section_title": "防盗系统ECU端子图",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "model_id": "model.qin_2018",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "electronics",
++          "system_id": "anti_theft",
++          "subsystem_id": "anti_theft_ecu",
++          "material_unit_type": "ecu_terminal_reference",
++          "confidence": 0.88
++        }
++      ],
++      "content_refs": [
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0011_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0011.png"
++        },
++        {
++          "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0012_001_01",
++          "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0012.png"
++        }
++      ],
++      "completeness": {
++        "page_grouping": "cross_page_unit",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.86,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.93
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_body-15-procedure-unit",
++      "source_document_id": "doc_byd_qin_body",
++      "source_file": "2018比亚迪秦车身门系统.pdf",
++      "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/body.pdf",
++      "page_start": 15,
++      "page_end": 15,
++      "section_title": "行李箱盖调整",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.9
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_mechanical",
++          "system_id": "trunk_lid",
++          "subsystem_id": "trunk_lid_adjustment",
++          "material_unit_type": "remove_install",
++          "confidence": 0.85
++        }
++      ],
++      "completeness": {
++        "page_grouping": "single_page",
++        "is_complete_unit": true,
++        "expected_page_count": 1
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.84,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.81
++    },
++    {
++      "material_unit_id": "material-doc_byd_qin_window-7-8-fault_code-unit",
++      "source_document_id": "doc_byd_qin_window",
++      "source_file": "比亚迪秦窗控系统.pdf",
++      "page_start": 7,
++      "page_end": 8,
++      "section_title": "窗控系统故障症状表",
++      "vehicle_refs": [
++        {
++          "group_id": "group.cn_nev_seed",
++          "brand_id": "brand.byd",
++          "series_id": "series.cn_aec241f9",
++          "confidence": 0.88
++        }
++      ],
++      "repair_refs": [
++        {
++          "system_group_id": "body_electrical",
++          "system_id": "window_control",
++          "subsystem_id": "window_lifter",
++          "material_unit_type": "diagnostic_procedure",
++          "confidence": 0.82
++        }
++      ],
++      "completeness": {
++        "page_grouping": "page_range",
++        "is_complete_unit": true,
++        "expected_page_count": 2
++      },
++      "provenance": {
++        "source_type": "pdf_ingest",
++        "parser": "repair_chunker",
++        "confidence": 0.83,
++        "review_status": "auto"
++      },
++      "document": null,
++      "score": 0.78
++    }
++  ]
++}
+diff --git a/scripts/tests/fixtures/material_sync_source_clean.json b/scripts/tests/fixtures/material_sync_source_clean.json
+new file mode 100644
+index 0000000..43c67a0
+--- /dev/null
++++ b/scripts/tests/fixtures/material_sync_source_clean.json
+@@ -0,0 +1,123 @@
++[
++  {
++    "material_unit_id": "material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit",
++    "source_document_id": "doc_byd_qin_2018_anti_theft",
++    "source_file": "2018比亚迪秦防盗系统.pdf",
++    "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/anti_theft.pdf",
++    "page_start": 11,
++    "page_end": 12,
++    "section_title": "防盗系统ECU端子图",
++    "vehicle_refs": [
++      {
++        "group_id": "group.cn_nev_seed",
++        "brand_id": "brand.byd",
++        "series_id": "series.cn_aec241f9",
++        "model_id": "model.qin_2018",
++        "confidence": 0.9
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "electronics",
++        "system_id": "anti_theft",
++        "subsystem_id": "anti_theft_ecu",
++        "material_unit_type": "ecu_terminal_reference",
++        "confidence": 0.88
++      }
++    ],
++    "content_refs": [
++      {
++        "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0011_001_01",
++        "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0011.png"
++      },
++      {
++        "chunk_id": "chk_doc_byd_qin_2018_anti_theft_0012_001_01",
++        "page_image_uri": "/page-images/doc_byd_qin_2018_anti_theft/page-0012.png"
++      }
++    ],
++    "completeness": {
++      "page_grouping": "cross_page_unit",
++      "is_complete_unit": true,
++      "expected_page_count": 2
++    },
++    "provenance": {
++      "source_type": "pdf_ingest",
++      "parser": "repair_chunker",
++      "confidence": 0.86,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material-doc_byd_qin_body-15-procedure-unit",
++    "source_document_id": "doc_byd_qin_body",
++    "source_file": "2018比亚迪秦车身门系统.pdf",
++    "source_uri": "oss://repair-knowledge-dev/raw/byd/qin/body.pdf",
++    "page_start": 15,
++    "page_end": 15,
++    "section_title": "行李箱盖调整",
++    "vehicle_refs": [
++      {
++        "group_id": "group.cn_nev_seed",
++        "brand_id": "brand.byd",
++        "series_id": "series.cn_aec241f9",
++        "confidence": 0.9
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_mechanical",
++        "system_id": "trunk_lid",
++        "subsystem_id": "trunk_lid_adjustment",
++        "material_unit_type": "remove_install",
++        "confidence": 0.85
++      }
++    ],
++    "completeness": {
++      "page_grouping": "single_page",
++      "is_complete_unit": true,
++      "expected_page_count": 1
++    },
++    "provenance": {
++      "source_type": "pdf_ingest",
++      "parser": "repair_chunker",
++      "confidence": 0.84,
++      "review_status": "auto"
++    }
++  },
++  {
++    "material_unit_id": "material-doc_byd_qin_window-7-8-fault_code-unit",
++    "source_document_id": "doc_byd_qin_window",
++    "source_file": "比亚迪秦窗控系统.pdf",
++    "page_start": 7,
++    "page_end": 8,
++    "section_title": "窗控系统故障症状表",
++    "vehicle_refs": [
++      {
++        "group_id": "group.cn_nev_seed",
++        "brand_id": "brand.byd",
++        "series_id": "series.cn_aec241f9",
++        "confidence": 0.88
++      }
++    ],
++    "repair_refs": [
++      {
++        "system_group_id": "body_electrical",
++        "system_id": "window_control",
++        "subsystem_id": "window_lifter",
++        "material_unit_type": "diagnostic_procedure",
++        "confidence": 0.82
++      }
++    ],
++    "completeness": {
++      "page_grouping": "page_range",
++      "is_complete_unit": true,
++      "expected_page_count": 2
++    },
++    "provenance": {
++      "source_type": "pdf_ingest",
++      "parser": "repair_chunker",
++      "confidence": 0.83,
++      "review_status": "auto"
++    }
++  }
++]
+diff --git a/scripts/tests/test_check_material_mapping_sync.py b/scripts/tests/test_check_material_mapping_sync.py
+new file mode 100644
+index 0000000..47ddf79
+--- /dev/null
++++ b/scripts/tests/test_check_material_mapping_sync.py
+@@ -0,0 +1,228 @@
++from __future__ import annotations
++
++import json
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++if str(ROOT) not in sys.path:
++    sys.path.insert(0, str(ROOT))
++
++FIXTURES = ROOT / "scripts" / "tests" / "fixtures"
++SOURCE_CLEAN = FIXTURES / "material_sync_source_clean.json"
++DATASET_CLEAN = FIXTURES / "material_sync_dataset_clean.json"
++DATASET_MISSING_ID = FIXTURES / "material_sync_dataset_missing_id.json"
++DATASET_UNIT_DRIFT = FIXTURES / "material_sync_dataset_unit_drift.json"
++DATASET_SUMMARY_DRIFT = FIXTURES / "material_sync_dataset_summary_drift.json"
++DRIFT_TAGS = ("[missing-id]", "[extra-id]", "[field-drift]")
++
++from scripts.check_material_mapping_sync import (  # noqa: E402
++    collect_drift,
++    load_records,
++    main,
++)
++
++MISSING_UNIT_ID = "material-doc_byd_qin_body-15-procedure-unit"
++UNIT_DRIFT_UNIT_ID = "material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit"
++SUMMARY_DRIFT_UNIT_ID = "material-doc_byd_qin_window-7-8-fault_code-unit"
++
++
++def run_cli(*paths: Path) -> subprocess.CompletedProcess[str]:
++    command = [
++        sys.executable,
++        str(ROOT / "scripts" / "check_material_mapping_sync.py"),
++        *(str(path) for path in paths),
++    ]
++    return subprocess.run(command, capture_output=True, text=True, check=False)
++
++
++class MaterialMappingSyncCleanTests(unittest.TestCase):
++    def test_clean_pair_has_zero_drift_in_process(self) -> None:
++        source = load_records(str(SOURCE_CLEAN))
++        dataset = load_records(str(DATASET_CLEAN))
++        self.assertEqual(len(source), 3)
++        self.assertEqual(len(dataset), 3)
++        self.assertEqual(collect_drift(source, dataset), [])
++
++    def test_clean_pair_cli_exits_zero_without_drift_output(self) -> None:
++        result = run_cli(SOURCE_CLEAN, DATASET_CLEAN)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        for tag in DRIFT_TAGS:
++            self.assertNotIn(tag, result.stdout)
++
++    def test_dataset_enrichment_fields_do_not_count_as_drift(self) -> None:
++        dataset = load_records(str(DATASET_CLEAN))
++        for record in dataset:
++            self.assertIn("document", record)
++            self.assertIn("score", record)
++        self.assertEqual(collect_drift(load_records(str(SOURCE_CLEAN)), dataset), [])
++
++
++class MaterialMappingSyncDriftTests(unittest.TestCase):
++    def test_missing_id_is_detected(self) -> None:
++        self.assertEqual(main([str(SOURCE_CLEAN), str(DATASET_MISSING_ID)]), 1)
++
++        findings = collect_drift(
++            load_records(str(SOURCE_CLEAN)),
++            load_records(str(DATASET_MISSING_ID)),
++        )
++        report = "\n".join(findings)
++        self.assertIn(MISSING_UNIT_ID, report)
++        self.assertIn("[missing-id]", report)
++
++        result = run_cli(SOURCE_CLEAN, DATASET_MISSING_ID)
++        self.assertNotEqual(result.returncode, 0)
++        self.assertEqual(result.returncode, 1)
++        self.assertIn(MISSING_UNIT_ID, result.stdout)
++
++    def test_unit_field_drift_is_detected(self) -> None:
++        self.assertEqual(main([str(SOURCE_CLEAN), str(DATASET_UNIT_DRIFT)]), 1)
++
++        findings = collect_drift(
++            load_records(str(SOURCE_CLEAN)),
++            load_records(str(DATASET_UNIT_DRIFT)),
++        )
++        report = "\n".join(findings)
++        self.assertIn(UNIT_DRIFT_UNIT_ID, report)
++        self.assertIn("[field-drift]", report)
++        self.assertIn("page_end", report)
++        self.assertIn("12", report)
++        self.assertIn("15", report)
++
++    def test_summary_field_drift_is_detected(self) -> None:
++        self.assertEqual(main([str(SOURCE_CLEAN), str(DATASET_SUMMARY_DRIFT)]), 1)
++
++        findings = collect_drift(
++            load_records(str(SOURCE_CLEAN)),
++            load_records(str(DATASET_SUMMARY_DRIFT)),
++        )
++        report = "\n".join(findings)
++        self.assertIn(SUMMARY_DRIFT_UNIT_ID, report)
++        self.assertIn("[field-drift]", report)
++        self.assertIn("section_title", report)
++        self.assertIn("窗控系统故障症状表", report)
++        self.assertIn("窗控系统症状表", report)
++
++    def test_extra_id_in_dataset_is_detected(self) -> None:
++        payload = json.loads(DATASET_CLEAN.read_text(encoding="utf-8"))
++        extra_id = "material-doc_unknown_9999-3-procedure-unit"
++        payload["material_units"].append(
++            {
++                "material_unit_id": extra_id,
++                "source_document_id": "doc_unknown_9999",
++                "source_file": "未知文档.pdf",
++                "page_start": 3,
++                "page_end": 3,
++                "section_title": "未知章节",
++            }
++        )
++        with tempfile.TemporaryDirectory() as tmp:
++            extra_path = Path(tmp) / "material_sync_dataset_extra_id.json"
++            extra_path.write_text(
++                json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
++            )
++            self.assertEqual(main([str(SOURCE_CLEAN), str(extra_path)]), 1)
++
++            findings = collect_drift(
++                load_records(str(SOURCE_CLEAN)), load_records(str(extra_path))
++            )
++            report = "\n".join(findings)
++            self.assertIn("[extra-id]", report)
++            self.assertIn(extra_id, report)
++
++
++class MaterialMappingSyncInputErrorTests(unittest.TestCase):
++    def test_missing_file_exits_two(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            missing = Path(tmp) / "no_such_mapping.json"
++            self.assertEqual(main([str(missing), str(DATASET_CLEAN)]), 2)
++            self.assertEqual(main([str(SOURCE_CLEAN), str(missing)]), 2)
++
++    def _write_temp(self, tmp: str, name: str, text: str) -> Path:
++        path = Path(tmp) / name
++        path.write_text(text, encoding="utf-8")
++        return path
++
++    def test_invalid_json_syntax_exits_two(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            broken = self._write_temp(tmp, "broken.json", "{not valid json")
++            self.assertEqual(main([str(broken), str(DATASET_CLEAN)]), 2)
++
++    def test_unrecognized_top_level_structure_exits_two(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            scalar = self._write_temp(tmp, "scalar.json", "42")
++            self.assertEqual(main([str(scalar), str(DATASET_CLEAN)]), 2)
++
++            no_list = self._write_temp(tmp, "no_list.json", '{"version": "1"}')
++            self.assertEqual(main([str(no_list), str(DATASET_CLEAN)]), 2)
++
++            ambiguous = self._write_temp(
++                tmp,
++                "ambiguous.json",
++                '{"units": [{"material_unit_id": "a-1"}], '
++                '"records": [{"material_unit_id": "b-1"}]}',
++            )
++            self.assertEqual(main([str(ambiguous), str(DATASET_CLEAN)]), 2)
++
++    def test_record_without_material_unit_id_exits_two(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            no_id = self._write_temp(
++                tmp, "no_id.json", '[{"source_document_id": "doc_x"}]'
++            )
++            self.assertEqual(main([str(no_id), str(DATASET_CLEAN)]), 2)
++
++            blank_id = self._write_temp(
++                tmp, "blank_id.json", '[{"material_unit_id": ""}]'
++            )
++            self.assertEqual(main([str(blank_id), str(DATASET_CLEAN)]), 2)
++
++    def test_duplicate_id_within_one_file_exits_two(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            duplicated = self._write_temp(
++                tmp,
++                "duplicated.json",
++                '[{"material_unit_id": "doc_a-1"}, {"material_unit_id": "doc_a-1"}]',
++            )
++            self.assertEqual(main([str(duplicated), str(DATASET_CLEAN)]), 2)
++            self.assertEqual(main([str(SOURCE_CLEAN), str(duplicated)]), 2)
++
++    def test_jsonl_dataset_is_supported(self) -> None:
++        source = load_records(str(SOURCE_CLEAN))
++        with tempfile.TemporaryDirectory() as tmp:
++            jsonl_path = Path(tmp) / "dataset.jsonl"
++            lines = [
++                json.dumps(
++                    {
++                        "material_unit_id": record["material_unit_id"],
++                        "source_document_id": record["source_document_id"],
++                        "source_file": record["source_file"],
++                        "page_start": record["page_start"],
++                        "page_end": record["page_end"],
++                        "section_title": record.get("section_title"),
++                    },
++                    ensure_ascii=False,
++                )
++                for record in source
++            ]
++            jsonl_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
++            self.assertEqual(main([str(SOURCE_CLEAN), str(jsonl_path)]), 0)
++
++            drifted = Path(tmp) / "dataset_drift.jsonl"
++            mutated = list(lines)
++            mutated[0] = json.dumps(
++                {**json.loads(mutated[0]), "page_start": 99}, ensure_ascii=False
++            )
++            drifted.write_text("\n".join(mutated) + "\n", encoding="utf-8")
++            self.assertEqual(main([str(SOURCE_CLEAN), str(drifted)]), 1)
++
++    def test_no_arguments_exits_two_via_argparse(self) -> None:
++        with self.assertRaises(SystemExit) as ctx:
++            main([])
++        self.assertEqual(ctx.exception.code, 2)
++
++
++if __name__ == "__main__":
++    unittest.main()

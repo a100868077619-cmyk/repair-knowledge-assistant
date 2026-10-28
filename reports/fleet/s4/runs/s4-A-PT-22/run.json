@@ -1,0 +1,166 @@
+{
+  "run_id": "s4-A-PT-22",
+  "task": "PT-22",
+  "arm": "A",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T04:31:19.910506Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T04:31:20.579588Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "single",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 699584,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 46,
+              "inputTokens": 3961173,
+              "outputTokens": 39539,
+              "totalTokens": 4000712,
+              "cacheReadTokens": 3863232,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 137480,
+            "cost_yuan": "5.4992",
+            "tripped_after": false,
+            "result_head": "任务完成。“剩余契约文件”即 rights 与 authority 两份 schema(vehicle 已有 VEH-40 三类漂移守卫，authority 在 Ajv 侧此前完全未接入)，现已按“先红→后绿”补齐三类结构漂移覆盖，两套既有契约套件零新增失败，验收报告在 `.s4/final.md`。\n\n**先红证据**：守卫增强前，6 种漂移(2 契约 × 3 类：嵌套 required 删项 / 嵌套 additionalProperties 放开 / items+`$ref` 弱化)对 `validate_draft_schema_markers` 全部静默(探针 6/6 MISSED;新增守卫测试 FAILED failures=6,exit 1)。Ajv 侧同证：漂移 schema 变体编译后对违约实例全部放行。\n\n**后绿改动**(全部在允许路径内)：\n- 新增夹具 `docs/contracts/source-rights-structural-drift.synthetic.test.json` 与 `source-authority-structural-drift.synthetic.test.json`(各 3 候选，含 RFC 6902 式 schema 变异、违约实例、期望守卫码与 Ajv 拒绝诊断)，已 `git add`。\n- `scripts/contract_draft_validation.py`:新增嵌套对象边界/required 精确集合检查与数组 items/`$ref` 检查，产出三族新错误码(`*_nested_required_drift` / `*_nested_object_boundary_drift` / `*_array_items_drift`)。\n- `scripts/tests/test_contract_dr"
+          }
+        ],
+        "arm": "A"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "apps/client-web/tests/contract-schema.test.mjs",
+          "docs/contracts/source-authority-structural-drift.synthetic.test.json",
+          "docs/contracts/source-rights-structural-drift.synthetic.test.json",
+          "scripts/contract_draft_validation.py",
+          "scripts/tests/test_contract_draft_validation.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "cmd",
+            "argv": [
+              "node",
+              "--test",
+              "tests/contract-schema.test.mjs"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": "ces nested object and array structure\nok 9 - vehicle schema enforces nested object and array structure\n  ---\n  duration_ms: 0.824284\n  type: 'test'\n  ...\n# Subtest: Ajv rejects the nested unknown override used in the semantic-only assessment boundary test\nok 10 - Ajv rejects the nested unknown override used in the semantic-only assessment boundary test\n  ---\n  duration_ms: 0.476972\n  type: 'test'\n  ...\n# Subtest: Ajv reports multiple structural errors by path without defining a formal error order\nok 11 - Ajv reports multiple structural errors by path without defining a formal error order\n  ---\n  duration_ms: 0.355153\n  type: 'test'\n  ...\n# Subtest: vehicle schema rejects missing fields, unknown evidence statuses, invalid timestamps and extra keys\nok 12 - vehicle schema rejects missing fields, unknown evidence statuses, invalid timestamps and extra keys\n  ---\n  duration_ms: 0.42485\n  type: 'test'\n  ...\n# Subtest: rights schema validates pending-review shape but never upgrades it to approval\nok 13 - rights schema validates pending-review shape but never upgrades it to approval\n  ---\n  duration_ms: 0.240656\n  type: 'test'\n  ...\n# Subtest: rights schema rejects unknown statuses/uses, invalid dates, wrong types and extra keys\nok 14 - rights schema rejects unknown statuses/uses, invalid dates, wrong types and extra keys\n  ---\n  duration_ms: 2.379639\n  type: 'test'\n  ...\n# Subtest: authority example and shared synthetic candidate validate while remaining draft and disabled\nok 15 - authority example and shared synthetic candidate validate while remaining draft and disabled\n  ---\n  duration_ms: 3.772066\n  type: 'test'\n  ...\n# Subtest: rights schema rejects each structural drift candidate with a stable path and keyword\nok 16 - rights schema rejects each structural drift candidate with a stable path and keyword\n  ---\n  duration_ms: 0.4087\n  type: 'test'\n  ...\n# Subtest: authority schema rejects each structural drift candidate with a stable path and keyword\nok 17 - authority schema rejects each structural drift candidate with a stable path and keyword\n  ---\n  duration_ms: 0.272938\n  type: 'test'\n  ...\n# Subtest: drifted schema variants would silence Ajv on the same candidates, so the Python guard must alarm\nok 18 - drifted schema variants would silence Ajv on the same candidates, so the Python guard must alarm\n  ---\n  duration_ms: 216.188531\n  type: 'test'\n  ...\n1..18\n# tests 18\n# suites 0\n# pass 18\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 571.986666\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_contract_draft_validation.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          },
+          {
+            "argv": [
+              "node",
+              "--test",
+              "tests/contract-schema.test.mjs"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "passed",
+  "baseline": {
+    "measured_at": "2026-10-27T04:31:19.967387Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "scripts/tests/test_contract_draft_validation.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      },
+      "1": {
+        "argv": [
+          "node",
+          "--test",
+          "tests/contract-schema.test.mjs"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T05:21:54.601718Z",
+  "fail_reason": null,
+  "budget_used": {
+    "tokens": 137480,
+    "cost_amount": "5.4992",
+    "currency": "CNY",
+    "wall_ms": 699584,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 137480,
+    "wall_ms": 699584
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T04:31:20Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T05:21:52Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 137480,
+        "cost_amount": "5.4992",
+        "wall_ms": 699584
+      }
+    }
+  ]
+}

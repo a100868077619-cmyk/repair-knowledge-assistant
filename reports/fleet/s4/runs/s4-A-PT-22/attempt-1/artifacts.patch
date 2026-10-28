@@ -1,0 +1,1083 @@
+diff --git a/apps/client-web/tests/contract-schema.test.mjs b/apps/client-web/tests/contract-schema.test.mjs
+new file mode 100644
+index 0000000..9682871
+--- /dev/null
++++ b/apps/client-web/tests/contract-schema.test.mjs
+@@ -0,0 +1,481 @@
++import assert from "node:assert/strict";
++import { createRequire } from "node:module";
++import { readFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++import path from "node:path";
++import test from "node:test";
++
++const require = createRequire(import.meta.url);
++const Ajv2020 = require("ajv/dist/2020");
++const addFormats = require("ajv-formats");
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
++const readJson = (relativePath) => JSON.parse(readFileSync(path.join(root, relativePath), "utf8"));
++const vehicleSchema = readJson("docs/contracts/vehicle-applicability.schema.draft.json");
++const rightsSchema = readJson("docs/contracts/source-rights.schema.draft.json");
++const authoritySchema = readJson("docs/contracts/source-authority.schema.draft.json");
++const vehicleExample = readJson("docs/contracts/vehicle-applicability-contract-draft.example.json");
++const vehicleCandidateFixture = readJson("docs/contracts/vehicle-applicability-candidate.synthetic.test.json");
++const rightsExample = readJson("docs/contracts/source-rights-contract-draft.example.json");
++const rightsCandidateFixture = readJson("docs/contracts/source-rights-candidate.synthetic.test.json");
++const authorityExample = readJson("docs/contracts/source-authority-contract-draft.example.json");
++const authorityCandidateFixture = readJson("docs/contracts/source-authority-candidate.synthetic.test.json");
++const rightsDriftFixture = readJson("docs/contracts/source-rights-structural-drift.synthetic.test.json");
++const authorityDriftFixture = readJson("docs/contracts/source-authority-structural-drift.synthetic.test.json");
++
++const ajv = new Ajv2020({ allErrors: true, strict: true });
++addFormats(ajv);
++ajv.addKeyword({ keyword: "x-contract-status", schemaType: "string" });
++ajv.addKeyword({ keyword: "x-runtime-enabled", schemaType: "boolean" });
++const validateVehicle = ajv.compile(vehicleSchema);
++const validateRights = ajv.compile(rightsSchema);
++const validateAuthority = ajv.compile(authoritySchema);
++
++// A fresh Ajv instance per schema: drifted variants reuse the checked-in $id and
++// must not collide with the already-compiled checked-in contracts.
++function makeValidator(schema) {
++  const instance = new Ajv2020({ allErrors: true, strict: true });
++  addFormats(instance);
++  instance.addKeyword({ keyword: "x-contract-status", schemaType: "string" });
++  instance.addKeyword({ keyword: "x-runtime-enabled", schemaType: "boolean" });
++  return instance.compile(schema);
++}
++
++function clone(value) {
++  return structuredClone(value);
++}
++
++function errorText(validate) {
++  return (validate.errors ?? []).map((error) => `${error.instancePath || "/"} ${error.keyword}`).join("; ");
++}
++
++function assertRejected(validate, value, label) {
++  assert.equal(validate(value), false, `${label} should be rejected`);
++  assert.ok(validate.errors?.length, `${label} should expose validation errors`);
++}
++
++// Applies the drift fixtures' RFC 6902 subset (add/replace/remove, no escapes).
++function applyMutation(document, mutation) {
++  const tokens = mutation.path.split("/").filter((token) => token !== "");
++  let target = document;
++  for (const token of tokens.slice(0, -1)) {
++    target = Array.isArray(target) ? target[Number(token)] : target[token];
++  }
++  const last = tokens[tokens.length - 1];
++  if (Array.isArray(target)) {
++    const index = Number(last);
++    if (mutation.op === "remove") target.splice(index, 1);
++    else if (mutation.op === "add") target.splice(index, 0, structuredClone(mutation.value));
++    else target[index] = structuredClone(mutation.value);
++  } else if (mutation.op === "remove") {
++    delete target[last];
++  } else {
++    target[last] = structuredClone(mutation.value);
++  }
++  return document;
++}
++
++function syntheticVehicleRecord() {
++  return clone(vehicleCandidateFixture);
++}
++function syntheticPendingRightsRecord() {
++  const record = clone(rightsExample);
++  record.source_record_id = "synthetic-source-record";
++  record.asset_scope = { asset_id: "synthetic-asset", content_version: "synthetic-v1", source_collection_id: null };
++  record.rightsholder = "Synthetic rights holder";
++  record.licensor = "Synthetic licensor";
++  record.license_basis = {
++    basis_type: "synthetic-fixture-only", reference_id: "synthetic-license-ref",
++    effective_from: "2026-01-01T00:00:00Z", effective_until: "2027-01-01T00:00:00Z",
++    territories: ["CN"],
++  };
++  record.allowed_uses = [];
++  record.processing_scope.original_page_display = null;  record.allowed_uses = [];
++  record.processing_scope.storage_regions = ["CN"];
++  record.processing_scope.original_page_display = null;
++  record.review.status = "pending_review";
++  return record;
++}
++
++test("both checked-in examples validate while remaining draft and disabled", () => {
++  assert.equal(validateVehicle(vehicleExample), true, errorText(validateVehicle));
++  assert.equal(validateRights(rightsExample), true, errorText(validateRights));
++  for (const schema of [vehicleSchema, rightsSchema]) {
++    assert.equal(schema["x-contract-status"], "DRAFT");
++    assert.equal(schema["x-runtime-enabled"], false);
++    assert.equal(schema.properties.approval_status.const, "draft");
++    assert.equal(schema.properties.runtime_enabled.const, false);
++  }
++});
++
++test("shared synthetic rights candidate validates structurally but remains draft and non-runtime", () => {
++  assert.equal(validateRights(rightsCandidateFixture), true, errorText(validateRights));
++  assert.equal(rightsCandidateFixture.approval_status, "draft");
++  assert.equal(rightsCandidateFixture.runtime_enabled, false);
++  assert.equal(rightsCandidateFixture.review.status, "approved");
++  assert.ok(rightsCandidateFixture.notes.some((note) => note.includes("SYNTHETIC TEST FIXTURE ONLY")));
++});
++
++test("vehicle schema accepts a complete synthetic shape without asserting real-world fit", () => {
++  const sample = syntheticVehicleRecord();
++  assert.equal(validateVehicle(sample), true, errorText(validateVehicle));
++  assert.equal(sample.approval_status, "draft");
++  assert.equal(sample.runtime_enabled, false);
++});
++
++test("vehicle schema rejects raw VIN transfer and partial decoder provenance", () => {
++  const rawVinTransfer = syntheticVehicleRecord();
++  rawVinTransfer.vin_handling.raw_vin_in_knowledge_service = true;
++  assertRejected(validateVehicle, rawVinTransfer, "raw VIN must not enter knowledge service");
++
++  const partialDecoderProvenance = syntheticVehicleRecord();
++  partialDecoderProvenance.vin_handling.decoder_system = "synthetic-decoder-only";
++  assertRejected(validateVehicle, partialDecoderProvenance, "decoder system requires a decode reference");
++
++  const partialDecodeReference = syntheticVehicleRecord();
++  partialDecodeReference.vin_handling.decode_reference = "synthetic-decode-reference";
++  assertRejected(validateVehicle, partialDecodeReference, "decode reference requires a decoder system");
++});
++
++test("shared synthetic vehicle candidate validates but remains draft and VIN-minimized", () => {
++  assert.equal(validateVehicle(vehicleCandidateFixture), true, errorText(validateVehicle));
++  assert.equal(vehicleCandidateFixture.approval_status, "draft");
++  assert.equal(vehicleCandidateFixture.runtime_enabled, false);
++  assert.equal(vehicleCandidateFixture.vin_handling.raw_vin_in_knowledge_service, false);
++  assert.ok(vehicleCandidateFixture.notes.some((note) => note.includes("SYNTHETIC TEST FIXTURE ONLY")));
++});
++
++test("shared synthetic vehicle candidate rejects contract identity and state drift", () => {
++  const wrongContractId = clone(vehicleCandidateFixture);
++  wrongContractId.contract_id = "unreviewed-contract";
++  assertRejected(validateVehicle, wrongContractId, "unknown contract id");
++
++  const wrongContractVersion = clone(vehicleCandidateFixture);
++  wrongContractVersion.contract_version = "latest";
++  assertRejected(validateVehicle, wrongContractVersion, "non-draft contract version");
++
++  const wrongApprovalState = clone(vehicleCandidateFixture);
++  wrongApprovalState.approval_status = "approved";
++  assertRejected(validateVehicle, wrongApprovalState, "non-draft approval state");
++
++  const runtimeEnabled = clone(vehicleCandidateFixture);
++  runtimeEnabled.runtime_enabled = true;
++  assertRejected(validateVehicle, runtimeEnabled, "runtime enablement");
++});
++
++test("vehicle schema is structural: semantic evidence gaps remain for the Python candidate checker", () => {
++  const missingEvidence = clone(vehicleCandidateFixture);
++  missingEvidence.field_evidence = missingEvidence.field_evidence.filter((item) => item.field !== "series_id");
++  assert.equal(validateVehicle(missingEvidence), true, "schema permits incomplete evidence arrays; candidate checker must block");
++
++  const expiredEvidence = clone(vehicleCandidateFixture);
++  expiredEvidence.field_evidence[0].valid_until = "2026-01-01T00:00:00Z";
++  assert.equal(validateVehicle(expiredEvidence), true, "schema validates date shape, not time-relative expiry");
++
++  const explicitConflict = clone(vehicleCandidateFixture);
++  explicitConflict.conflicts = [{ field: "model_year", source_values: ["2024", "2025"] }];
++  assert.equal(validateVehicle(explicitConflict), true, "schema validates conflict shape but does not resolve conflicts");
++
++  const missingField = clone(vehicleCandidateFixture);
++  delete missingField.vehicle.model_year;
++  assertRejected(validateVehicle, missingField, "missing required vehicle field");
++
++  const unknownEvidenceField = clone(vehicleCandidateFixture);
++  unknownEvidenceField.field_evidence[0].field = "unregistered_vehicle_field";
++  assertRejected(validateVehicle, unknownEvidenceField, "unknown evidence field");
++});
++
++test("vehicle schema requires source metadata strings and leaves version policy unresolved", () => {
++  const wrongSourceSystemType = clone(vehicleCandidateFixture);
++  wrongSourceSystemType.field_evidence[0].source_system = 123;
++  assertRejected(validateVehicle, wrongSourceSystemType, "numeric source_system");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0/source_system" && error.keyword === "type"),
++    "source_system type failure should expose a stable Ajv path and keyword"
++  );
++
++  const nullSourceRecordId = clone(vehicleCandidateFixture);
++  nullSourceRecordId.field_evidence[0].source_record_id = null;
++  assertRejected(validateVehicle, nullSourceRecordId, "null source_record_id");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0/source_record_id" && error.keyword === "type"),
++    "source_record_id type failure should expose a stable Ajv path and keyword"
++  );
++
++  const blankSourceVersion = clone(vehicleCandidateFixture);
++  blankSourceVersion.field_evidence[0].source_version = "  ";
++  assertRejected(validateVehicle, blankSourceVersion, "blank source_version");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0/source_version" && error.keyword === "pattern"),
++    "blank source_version should expose a stable Ajv path and keyword"
++  );
++
++  const driftedSourceVersion = clone(vehicleCandidateFixture);
++  driftedSourceVersion.field_evidence[0].source_version = "fixture-v2";
++  assert.equal(validateVehicle(driftedSourceVersion), true, "a non-empty version remains structurally valid without an approved comparison policy");
++  assert.equal(driftedSourceVersion.runtime_enabled, false);
++});
++
++test("vehicle schema enforces nested object and array structure", () => {
++  const missingCatalogMarket = clone(vehicleCandidateFixture);
++  delete missingCatalogMarket.catalog.market;
++  assertRejected(validateVehicle, missingCatalogMarket, "missing nested catalog market");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/catalog" && error.keyword === "required"),
++    "nested required property should report the containing object path"
++  );
++
++  const wrongVehicleFieldType = clone(vehicleCandidateFixture);
++  wrongVehicleFieldType.vehicle.brand_id = [];
++  assertRejected(validateVehicle, wrongVehicleFieldType, "array brand_id");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/vehicle/brand_id" && error.keyword === "anyOf"),
++    "vehicle field union type failure should retain the nested field path"
++  );
++
++  const wrongOptionItemType = clone(vehicleCandidateFixture);
++  wrongOptionItemType.vehicle.options = ["synthetic-option", 7];
++  assertRejected(validateVehicle, wrongOptionItemType, "non-string vehicle option");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/vehicle/options/1" && error.keyword === "type"),
++    "array item type failure should identify the exact item"
++  );
++
++  const wrongEvidenceItemType = clone(vehicleCandidateFixture);
++  wrongEvidenceItemType.field_evidence[0] = null;
++  assertRejected(validateVehicle, wrongEvidenceItemType, "null evidence item");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0" && error.keyword === "type"),
++    "evidence item type failure should identify the array element"
++  );
++
++  const unknownNestedProperty = clone(vehicleCandidateFixture);
++  unknownNestedProperty.vehicle.unreviewed_override = true;
++  assertRejected(validateVehicle, unknownNestedProperty, "unknown nested vehicle property");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/vehicle" && error.keyword === "additionalProperties"),
++    "unknown nested properties should report the containing object path"
++  );
++});
++
++test("Ajv rejects the nested unknown override used in the semantic-only assessment boundary test", () => {
++  const malformed = clone(vehicleCandidateFixture);
++  malformed.vehicle.unreviewed_override = true;
++  assertRejected(validateVehicle, malformed, "nested override despite otherwise complete candidate evidence");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/vehicle" && error.keyword === "additionalProperties"),
++    "schema rejection must remain independent of Python semantic completeness"
++  );
++});
++
++test("Ajv reports multiple structural errors by path without defining a formal error order", () => {
++  const malformed = clone(vehicleCandidateFixture);
++  malformed.vehicle.model_year = {};
++  malformed.vehicle.options = [false];
++  malformed.field_evidence[0].source_system = 17;
++  malformed.field_evidence[0].observed_at = "not-a-date";
++
++  assertRejected(validateVehicle, malformed, "multiple simultaneous structural errors");
++  const pathsAndKeywords = (validateVehicle.errors ?? []).map((error) => [error.instancePath, error.keyword]);
++  for (const expected of [
++    ["/vehicle/model_year", "anyOf"],
++    ["/vehicle/options/0", "type"],
++    ["/field_evidence/0/source_system", "type"],
++    ["/field_evidence/0/observed_at", "format"],
++  ]) {
++    assert.ok(
++      pathsAndKeywords.some(([path, keyword]) => path === expected[0] && keyword === expected[1]),
++      `expected Ajv diagnostic ${expected[0]} ${expected[1]}`
++    );
++  }
++});
++
++test("vehicle schema rejects missing fields, unknown evidence statuses, invalid timestamps and extra keys", () => {
++  const missing = clone(vehicleExample);
++  delete missing.vehicle;
++  assertRejected(validateVehicle, missing, "missing vehicle");
++
++  const unknownStatus = syntheticVehicleRecord();
++  unknownStatus.field_evidence[0].status = "model_guessed";
++  assertRejected(validateVehicle, unknownStatus, "unknown evidence status");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0/status" && error.keyword === "enum"),
++    "unknown evidence status should expose a stable Ajv path and keyword"
++  );
++
++  const invalidTime = syntheticVehicleRecord();
++  invalidTime.field_evidence[0].observed_at = "not-a-date";
++  assertRejected(validateVehicle, invalidTime, "invalid observed_at");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0/observed_at" && error.keyword === "format"),
++    "invalid timestamp should expose a stable Ajv path and keyword"
++  );
++
++  const timezoneLessTime = syntheticVehicleRecord();
++  timezoneLessTime.field_evidence[0].observed_at = "2026-01-01T00:00:00";
++  assertRejected(validateVehicle, timezoneLessTime, "timezone-less observed_at");
++  assert.ok(
++    validateVehicle.errors?.some((error) => error.instancePath === "/field_evidence/0/observed_at" && error.keyword === "format"),
++    "timezone-less timestamp should expose a stable Ajv path and keyword"
++  );
++
++  const extraKey = clone(vehicleExample);
++  extraKey.unreviewed_override = true;
++  assertRejected(validateVehicle, extraKey, "unknown top-level property");
++
++  const enabled = clone(vehicleExample);
++  enabled.runtime_enabled = true;
++  assertRejected(validateVehicle, enabled, "runtime enablement");
++});
++
++test("rights schema validates pending-review shape but never upgrades it to approval", () => {
++  const sample = syntheticPendingRightsRecord();
++  assert.equal(validateRights(sample), true, errorText(validateRights));
++  assert.equal(sample.approval_status, "draft");
++  assert.equal(sample.runtime_enabled, false);
++  assert.equal(sample.review.status, "pending_review");
++});
++
++test("rights schema rejects unknown statuses/uses, invalid dates, wrong types and extra keys", () => {  const pendingUse = syntheticPendingRightsRecord();
++  pendingUse.allowed_uses = ["original_page_display"];
++  pendingUse.processing_scope.original_page_display = true;
++  assertRejected(validateRights, pendingUse, "pending review cannot claim permitted use");
++
++  const pendingScope = syntheticPendingRightsRecord();
++  pendingScope.processing_scope.download = true;
++  assertRejected(validateRights, pendingScope, "pending review cannot enable processing scope");
++
++  const approvedWithoutReviewEvidence = syntheticPendingRightsRecord();
++  approvedWithoutReviewEvidence.review.status = "approved";
++  assertRejected(validateRights, approvedWithoutReviewEvidence, "approved status requires review evidence");
++
++  const approvedUse = syntheticPendingRightsRecord();
++  approvedUse.review.status = "approved";
++  approvedUse.review.reviewer_role = "synthetic-reviewer";
++  approvedUse.review.reviewed_at = "2026-01-01T00:00:00Z";
++  approvedUse.review.decision_reference = "synthetic-decision-reference";
++  approvedUse.allowed_uses = ["original_page_display"];
++  approvedUse.processing_scope.original_page_display = true;
++  assert.equal(validateRights(approvedUse), true, errorText(validateRights));
++  assert.equal(approvedUse.approval_status, "draft");
++  assert.equal(approvedUse.runtime_enabled, false);
++
++  const missingStorageRegion = clone(approvedUse);
++  missingStorageRegion.processing_scope.storage_regions = [];
++  assertRejected(validateRights, missingStorageRegion, "approved use requires an explicit storage region");
++
++  const missingTerritory = clone(approvedUse);
++  missingTerritory.license_basis.territories = [];
++  assertRejected(validateRights, missingTerritory, "approved use requires an explicit license territory");
++
++  const missingUse = clone(approvedUse);
++  missingUse.allowed_uses = [];
++  assertRejected(validateRights, missingUse, "approved use requires at least one permitted use");
++
++  const missingBasisType = clone(approvedUse);
++  missingBasisType.license_basis.basis_type = null;
++  assertRejected(validateRights, missingBasisType, "approved use requires a license basis type");
++
++  const missingRightsholder = clone(approvedUse);
++  missingRightsholder.rightsholder = null;
++  assertRejected(validateRights, missingRightsholder, "approved use requires a rightsholder");
++
++  const missingContentVersion = clone(approvedUse);
++  missingContentVersion.asset_scope.content_version = null;
++  assertRejected(validateRights, missingContentVersion, "approved use requires an asset content version");
++
++  const mismatchedUse = clone(approvedUse);
++  mismatchedUse.processing_scope.original_page_display = false;
++  assertRejected(validateRights, mismatchedUse, "permitted use requires matching processing scope");
++
++  const unlistedScope = clone(approvedUse);
++  unlistedScope.allowed_uses = [];
++  assertRejected(validateRights, unlistedScope, "enabled processing scope requires explicit use");
++
++  const unknownStatus = syntheticPendingRightsRecord();
++  unknownStatus.review.status = "implicitly_approved";
++  assertRejected(validateRights, unknownStatus, "unknown rights status");
++
++  const unknownUse = syntheticPendingRightsRecord();
++  unknownUse.allowed_uses = ["all"];
++  assertRejected(validateRights, unknownUse, "unknown allowed use");
++
++  const invalidDate = syntheticPendingRightsRecord();
++  invalidDate.license_basis.effective_until = "next year";
++  assertRejected(validateRights, invalidDate, "invalid license end date");
++
++  const wrongType = clone(rightsExample);
++  wrongType.processing_scope.download = "yes";
++  assertRejected(validateRights, wrongType, "wrong processing-scope type");
++
++  const extraKey = clone(rightsExample);
++  extraKey.review.legal_conclusion = "authorized";
++  assertRejected(validateRights, extraKey, "unknown review property");
++
++  const enabled = clone(rightsExample);
++  enabled.runtime_enabled = true;
++  assertRejected(validateRights, enabled, "runtime enablement");
++});
++
++test("authority example and shared synthetic candidate validate while remaining draft and disabled", () => {
++  assert.equal(validateAuthority(authorityExample), true, errorText(validateAuthority));
++  assert.equal(validateAuthority(authorityCandidateFixture), true, errorText(validateAuthority));
++  assert.equal(authoritySchema["x-contract-status"], "DRAFT");
++  assert.equal(authoritySchema["x-runtime-enabled"], false);
++  assert.equal(authoritySchema.properties.approval_status.const, "draft");
++  assert.equal(authoritySchema.properties.runtime_enabled.const, false);
++  for (const record of [authorityExample, authorityCandidateFixture]) {
++    assert.equal(record.approval_status, "draft");
++    assert.equal(record.runtime_enabled, false);
++  }
++  assert.ok(authorityCandidateFixture.notes.some((note) => note.includes("SYNTHETIC TEST FIXTURE ONLY")));
++});
++
++test("rights schema rejects each structural drift candidate with a stable path and keyword", () => {
++  for (const candidate of rightsDriftFixture.candidates) {
++    const expected = candidate.expected_ajv_rejection;
++    assertRejected(validateRights, candidate.drift_candidate, `${candidate.candidate_id} checked-in rights schema`);
++    assert.ok(
++      validateRights.errors?.some(
++        (error) => error.instancePath === expected.instancePath && error.keyword === expected.keyword
++      ),
++      `${candidate.candidate_id} should report ${expected.instancePath} ${expected.keyword}`
++    );
++  }
++});
++
++test("authority schema rejects each structural drift candidate with a stable path and keyword", () => {
++  for (const candidate of authorityDriftFixture.candidates) {
++    const expected = candidate.expected_ajv_rejection;
++    assertRejected(validateAuthority, candidate.drift_candidate, `${candidate.candidate_id} checked-in authority schema`);
++    assert.ok(
++      validateAuthority.errors?.some(
++        (error) => error.instancePath === expected.instancePath && error.keyword === expected.keyword
++      ),
++      `${candidate.candidate_id} should report ${expected.instancePath} ${expected.keyword}`
++    );
++  }
++});
++
++test("drifted schema variants would silence Ajv on the same candidates, so the Python guard must alarm", () => {
++  const fixtures = [
++    [rightsDriftFixture, rightsSchema, validateRights],
++    [authorityDriftFixture, authoritySchema, validateAuthority],
++  ];
++  for (const [fixture, baseSchema, validateCheckedIn] of fixtures) {
++    assert.equal(fixture.schema_ref.endsWith(".json"), true);
++    for (const candidate of fixture.candidates) {
++      const driftedSchema = applyMutation(clone(baseSchema), candidate.schema_mutation);
++      const validateDrifted = makeValidator(driftedSchema);
++      assert.equal(
++        validateDrifted(candidate.drift_candidate),
++        true,
++        `${candidate.candidate_id} drifted schema must expose the enforcement hole`
++      );
++      assert.equal(
++        validateCheckedIn(candidate.drift_candidate),
++        false,
++        `${candidate.candidate_id} checked-in schema must still reject the candidate`
++      );
++    }
++  }
++});
+diff --git a/docs/contracts/source-authority-structural-drift.synthetic.test.json b/docs/contracts/source-authority-structural-drift.synthetic.test.json
+new file mode 100644
+index 0000000..a41858e
+--- /dev/null
++++ b/docs/contracts/source-authority-structural-drift.synthetic.test.json
+@@ -0,0 +1,145 @@
++{
++  "fixture_id": "source-authority-structural-drift",
++  "notes": [
++    "SYNTHETIC TEST FIXTURE ONLY. Not a real source, classification, approval, or authorization.",
++    "Each candidate pairs one contract-schema structural drift mutation with one instance that violates the checked-in source-authority contract.",
++    "Contract acceptance requires: the Python schema guard alarms on the mutated schema, and Ajv rejects the drift_candidate under the checked-in schema.",
++    "The mutated schema compiled by Ajv accepts the drift_candidate; that silent acceptance is the miss both guards exist to prevent."
++  ],
++  "schema_ref": "source-authority.schema.draft.json",
++  "candidate_basis_ref": "source-authority-candidate.synthetic.test.json",
++  "drift_classes": [
++    "required_missing",
++    "additional_properties_extra_field",
++    "items_ref_violation"
++  ],
++  "candidates": [
++    {
++      "candidate_id": "AUTH-DRIFT-01",
++      "drift_class": "required_missing",
++      "description": "Drop review.reviewer_role from the contract schema's nested required list; the drift candidate omits the field entirely while keeping an approved review status.",
++      "schema_mutation": {
++        "op": "replace",
++        "path": "/properties/review/required",
++        "value": ["status", "reviewed_at", "decision_reference"]
++      },
++      "expected_guard_error": "authority_schema_nested_required_drift:review",
++      "drift_candidate": {
++        "contract_id": "source-authority-metadata",
++        "contract_version": "draft-0.1",
++        "approval_status": "draft",
++        "runtime_enabled": false,
++        "source_ref": {
++          "source_system": "synthetic-registry",
++          "source_record_id": "synthetic-source-record",
++          "source_version": "synthetic-content-v1"
++        },
++        "source_type": "oem_repair_manual",
++        "source_priority": 1,
++        "classification_basis": {
++          "basis_type": "oem_official_channel",
++          "reference_id": "synthetic-acquisition-reference"
++        },
++        "review": {
++          "status": "approved",
++          "reviewed_at": "2026-01-01T00:00:00Z",
++          "decision_reference": "synthetic-decision-reference"
++        },
++        "notes": [
++          "SYNTHETIC TEST FIXTURE ONLY. Structural drift candidate: nested required field removed."
++        ]
++      },
++      "expected_ajv_rejection": {
++        "instancePath": "/review",
++        "keyword": "required"
++      },
++      "drifted_schema_accepts_candidate": true
++    },
++    {
++      "candidate_id": "AUTH-DRIFT-02",
++      "drift_class": "additional_properties_extra_field",
++      "description": "Relax the nested classification_basis object boundary in the contract schema; the drift candidate smuggles in an unregistered source_uri field.",
++      "schema_mutation": {
++        "op": "replace",
++        "path": "/properties/classification_basis/additionalProperties",
++        "value": true
++      },
++      "expected_guard_error": "authority_schema_nested_object_boundary_drift:classification_basis",
++      "drift_candidate": {
++        "contract_id": "source-authority-metadata",
++        "contract_version": "draft-0.1",
++        "approval_status": "draft",
++        "runtime_enabled": false,
++        "source_ref": {
++          "source_system": "synthetic-registry",
++          "source_record_id": "synthetic-source-record",
++          "source_version": "synthetic-content-v1"
++        },
++        "source_type": "oem_repair_manual",
++        "source_priority": 1,
++        "classification_basis": {
++          "basis_type": "oem_official_channel",
++          "reference_id": "synthetic-acquisition-reference",
++          "source_uri": "oss://bucket/demo.pdf"
++        },
++        "review": {
++          "status": "approved",
++          "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
++          "reviewed_at": "2026-01-01T00:00:00Z",
++          "decision_reference": "synthetic-decision-reference"
++        },
++        "notes": [
++          "SYNTHETIC TEST FIXTURE ONLY. Structural drift candidate: extra field inside a closed nested object."
++        ]
++      },
++      "expected_ajv_rejection": {
++        "instancePath": "/classification_basis",
++        "keyword": "additionalProperties"
++      },
++      "drifted_schema_accepts_candidate": true
++    },
++    {
++      "candidate_id": "AUTH-DRIFT-03",
++      "drift_class": "items_ref_violation",
++      "description": "Replace the notes items element schema with an unconstrained schema in the contract schema; the drift candidate injects a non-string note element.",
++      "schema_mutation": {
++        "op": "replace",
++        "path": "/properties/notes/items",
++        "value": {}
++      },
++      "expected_guard_error": "authority_schema_array_items_drift:notes",
++      "drift_candidate": {
++        "contract_id": "source-authority-metadata",
++        "contract_version": "draft-0.1",
++        "approval_status": "draft",
++        "runtime_enabled": false,
++        "source_ref": {
++          "source_system": "synthetic-registry",
++          "source_record_id": "synthetic-source-record",
++          "source_version": "synthetic-content-v1"
++        },
++        "source_type": "oem_repair_manual",
++        "source_priority": 1,
++        "classification_basis": {
++          "basis_type": "oem_official_channel",
++          "reference_id": "synthetic-acquisition-reference"
++        },
++        "review": {
++          "status": "approved",
++          "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
++          "reviewed_at": "2026-01-01T00:00:00Z",
++          "decision_reference": "synthetic-decision-reference"
++        },
++        "notes": [
++          "SYNTHETIC TEST FIXTURE ONLY. Structural drift candidate: array element violates the items constraint.",
++          7
++        ]
++      },
++      "expected_ajv_rejection": {
++        "instancePath": "/notes/1",
++        "keyword": "type"
++      },
++      "drifted_schema_accepts_candidate": true
++    }
++  ]
++}
+diff --git a/docs/contracts/source-rights-structural-drift.synthetic.test.json b/docs/contracts/source-rights-structural-drift.synthetic.test.json
+new file mode 100644
+index 0000000..ffae8d9
+--- /dev/null
++++ b/docs/contracts/source-rights-structural-drift.synthetic.test.json
+@@ -0,0 +1,195 @@
++{
++  "fixture_id": "source-rights-structural-drift",
++  "notes": [
++    "SYNTHETIC TEST FIXTURE ONLY. Not a real contract, approval, license, or authorization.",
++    "Each candidate pairs one contract-schema structural drift mutation with one instance that violates the checked-in source-rights contract.",
++    "Contract acceptance requires: the Python schema guard alarms on the mutated schema, and Ajv rejects the drift_candidate under the checked-in schema.",
++    "The mutated schema compiled by Ajv accepts the drift_candidate; that silent acceptance is the miss both guards exist to prevent."
++  ],
++  "schema_ref": "source-rights.schema.draft.json",
++  "candidate_basis_ref": "source-rights-candidate.synthetic.test.json",
++  "drift_classes": [
++    "required_missing",
++    "additional_properties_extra_field",
++    "items_ref_violation"
++  ],
++  "candidates": [
++    {
++      "candidate_id": "RIGHTS-DRIFT-01",
++      "drift_class": "required_missing",
++      "description": "Drop license_basis.reference_id from the contract schema's nested required list; the drift candidate omits the field entirely.",
++      "schema_mutation": {
++        "op": "replace",
++        "path": "/properties/license_basis/required",
++        "value": ["basis_type", "effective_from", "effective_until", "territories"]
++      },
++      "expected_guard_error": "rights_schema_nested_required_drift:license_basis",
++      "drift_candidate": {
++        "contract_id": "source-rights-review",
++        "contract_version": "draft-0.1",
++        "approval_status": "draft",
++        "runtime_enabled": false,
++        "source_record_id": "synthetic-source-record",
++        "asset_scope": {
++          "asset_id": "synthetic-asset",
++          "content_version": "synthetic-content-v1",
++          "source_collection_id": null
++        },
++        "rightsholder": "SYNTHETIC TEST ONLY rights holder",
++        "licensor": "SYNTHETIC TEST ONLY licensor",
++        "license_basis": {
++          "basis_type": "synthetic-fixture-only",
++          "effective_from": "2026-01-01T00:00:00Z",
++          "effective_until": "2027-01-01T00:00:00Z",
++          "territories": ["CN"]
++        },
++        "allowed_uses": ["internal_read", "original_page_display"],
++        "restrictions": [],
++        "processing_scope": {
++          "storage_regions": ["CN"],
++          "subprocessors": [],
++          "model_processing": false,
++          "original_page_display": true,
++          "customer_facing_display": false,
++          "external_sharing": false,
++          "download": false,
++          "derived_content": false,
++          "resale": false
++        },
++        "review": {
++          "status": "approved",
++          "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
++          "reviewed_at": "2026-01-01T00:00:00Z",
++          "decision_reference": "synthetic-decision-reference"
++        },
++        "notes": [
++          "SYNTHETIC TEST FIXTURE ONLY. Structural drift candidate: nested required field removed."
++        ]
++      },
++      "expected_ajv_rejection": {
++        "instancePath": "/license_basis",
++        "keyword": "required"
++      },
++      "drifted_schema_accepts_candidate": true
++    },
++    {
++      "candidate_id": "RIGHTS-DRIFT-02",
++      "drift_class": "additional_properties_extra_field",
++      "description": "Relax the nested review object boundary in the contract schema; the drift candidate smuggles in an unregistered legal_conclusion field.",
++      "schema_mutation": {
++        "op": "replace",
++        "path": "/properties/review/additionalProperties",
++        "value": true
++      },
++      "expected_guard_error": "rights_schema_nested_object_boundary_drift:review",
++      "drift_candidate": {
++        "contract_id": "source-rights-review",
++        "contract_version": "draft-0.1",
++        "approval_status": "draft",
++        "runtime_enabled": false,
++        "source_record_id": "synthetic-source-record",
++        "asset_scope": {
++          "asset_id": "synthetic-asset",
++          "content_version": "synthetic-content-v1",
++          "source_collection_id": null
++        },
++        "rightsholder": "SYNTHETIC TEST ONLY rights holder",
++        "licensor": "SYNTHETIC TEST ONLY licensor",
++        "license_basis": {
++          "basis_type": "synthetic-fixture-only",
++          "reference_id": "synthetic-license-reference",
++          "effective_from": "2026-01-01T00:00:00Z",
++          "effective_until": "2027-01-01T00:00:00Z",
++          "territories": ["CN"]
++        },
++        "allowed_uses": ["internal_read", "original_page_display"],
++        "restrictions": [],
++        "processing_scope": {
++          "storage_regions": ["CN"],
++          "subprocessors": [],
++          "model_processing": false,
++          "original_page_display": true,
++          "customer_facing_display": false,
++          "external_sharing": false,
++          "download": false,
++          "derived_content": false,
++          "resale": false
++        },
++        "review": {
++          "status": "approved",
++          "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
++          "reviewed_at": "2026-01-01T00:00:00Z",
++          "decision_reference": "synthetic-decision-reference",
++          "legal_conclusion": "authorized"
++        },
++        "notes": [
++          "SYNTHETIC TEST FIXTURE ONLY. Structural drift candidate: extra field inside a closed nested object."
++        ]
++      },
++      "expected_ajv_rejection": {
++        "instancePath": "/review",
++        "keyword": "additionalProperties"
++      },
++      "drifted_schema_accepts_candidate": true
++    },
++    {
++      "candidate_id": "RIGHTS-DRIFT-03",
++      "drift_class": "items_ref_violation",
++      "description": "Replace the allowed_uses items $ref with an unconstrained string type in the contract schema; the drift candidate declares an unregistered use.",
++      "schema_mutation": {
++        "op": "replace",
++        "path": "/properties/allowed_uses/items",
++        "value": { "type": "string" }
++      },
++      "expected_guard_error": "rights_schema_array_items_drift:allowed_uses",
++      "drift_candidate": {
++        "contract_id": "source-rights-review",
++        "contract_version": "draft-0.1",
++        "approval_status": "draft",
++        "runtime_enabled": false,
++        "source_record_id": "synthetic-source-record",
++        "asset_scope": {
++          "asset_id": "synthetic-asset",
++          "content_version": "synthetic-content-v1",
++          "source_collection_id": null
++        },
++        "rightsholder": "SYNTHETIC TEST ONLY rights holder",
++        "licensor": "SYNTHETIC TEST ONLY licensor",
++        "license_basis": {
++          "basis_type": "synthetic-fixture-only",
++          "reference_id": "synthetic-license-reference",
++          "effective_from": "2026-01-01T00:00:00Z",
++          "effective_until": "2027-01-01T00:00:00Z",
++          "territories": ["CN"]
++        },
++        "allowed_uses": ["internal_read", "original_page_display", "unreviewed_use"],
++        "restrictions": [],
++        "processing_scope": {
++          "storage_regions": ["CN"],
++          "subprocessors": [],
++          "model_processing": false,
++          "original_page_display": true,
++          "customer_facing_display": false,
++          "external_sharing": false,
++          "download": false,
++          "derived_content": false,
++          "resale": false
++        },
++        "review": {
++          "status": "approved",
++          "reviewer_role": "SYNTHETIC TEST ONLY reviewer",
++          "reviewed_at": "2026-01-01T00:00:00Z",
++          "decision_reference": "synthetic-decision-reference"
++        },
++        "notes": [
++          "SYNTHETIC TEST FIXTURE ONLY. Structural drift candidate: array element outside the items $ref vocabulary."
++        ]
++      },
++      "expected_ajv_rejection": {
++        "instancePath": "/allowed_uses/2",
++        "keyword": "enum"
++      },
++      "drifted_schema_accepts_candidate": true
++    }
++  ]
++}
+diff --git a/scripts/contract_draft_validation.py b/scripts/contract_draft_validation.py
+index 4cd069c..70aeb86 100644
+--- a/scripts/contract_draft_validation.py
++++ b/scripts/contract_draft_validation.py
+@@ -89,6 +89,39 @@ SOURCE_AUTHORITY_TOP_LEVEL_FIELDS = frozenset({
+     "review", "notes",
+ })
+ 
++# Structural drift guard sets for the rights and authority draft schemas. Every
++# nested object below must require exactly its declared properties and keep its
++# boundary closed (additionalProperties false), and every listed array must keep
++# its typed items (or items $ref), so a schema edit cannot silently widen what
++# candidate instances are allowed to carry.
++RIGHTS_NESTED_OBJECT_FIELDS = {
++    "asset_scope": {"asset_id", "content_version", "source_collection_id"},
++    "license_basis": {
++        "basis_type", "reference_id", "effective_from", "effective_until",
++        "territories",
++    },
++    "review": {"status", "reviewer_role", "reviewed_at", "decision_reference"},
++}
++AUTHORITY_NESTED_OBJECT_FIELDS = {
++    "source_ref": {"source_system", "source_record_id", "source_version"},
++    "classification_basis": {"basis_type", "reference_id"},
++    "review": {"status", "reviewer_role", "reviewed_at", "decision_reference"},
++}
++# Flat field name -> property path of the array within the schema.
++RIGHTS_STRING_ARRAY_FIELDS = {
++    "license_basis_territories": ("license_basis", "properties", "territories"),
++    "processing_scope_storage_regions": ("processing_scope", "properties", "storage_regions"),
++    "processing_scope_subprocessors": ("processing_scope", "properties", "subprocessors"),
++    "restrictions": ("restrictions",),
++    "notes": ("notes",),
++}
++AUTHORITY_STRING_ARRAY_FIELDS = {
++    "notes": ("notes",),
++}
++RIGHTS_REF_ARRAY_FIELDS = {
++    "allowed_uses": (("allowed_uses",), "#/$defs/allowedUse"),
++}
++
+ 
+ def _nonempty(value: Any) -> bool:
+     if value is None:
+@@ -805,6 +838,70 @@ def validate_draft_examples(root: Path = ROOT) -> list[str]:
+                 errors.append(f"authority_example_must_not_fabricate_review:{field}")
+     return errors
+ 
++def _nested(properties: Any, *path: str) -> Any:
++    value: Any = properties
++    for key in path:
++        if not isinstance(value, dict):
++            return None
++        value = value.get(key)
++    return value
++
++
++def _check_nested_object_drift(
++    errors: list[str],
++    label: str,
++    schema: dict[str, Any],
++    expected_fields: dict[str, set[str]],
++) -> None:
++    """Nested objects must stay closed and require exactly their declared fields."""
++    properties = schema.get("properties") or {}
++    for object_field, expected in sorted(expected_fields.items()):
++        sub = properties.get(object_field)
++        if (
++            not isinstance(sub, dict)
++            or sub.get("type") != "object"
++            or sub.get("additionalProperties") is not False
++            or not isinstance(sub.get("properties"), dict)
++            or set(sub["properties"]) != expected
++        ):
++            errors.append(f"{label}_schema_nested_object_boundary_drift:{object_field}")
++        required = sub.get("required") if isinstance(sub, dict) else None
++        if not isinstance(required, list) or set(required) != expected:
++            errors.append(f"{label}_schema_nested_required_drift:{object_field}")
++
++
++def _check_array_items_drift(
++    errors: list[str],
++    label: str,
++    schema: dict[str, Any],
++    string_array_fields: dict[str, tuple[str, ...]],
++    ref_array_fields: dict[str, tuple[tuple[str, ...], str]],
++) -> None:
++    """Arrays must keep typed items; enum-backed arrays must keep their items $ref."""
++    properties = schema.get("properties") or {}
++    for field, path in sorted(string_array_fields.items()):
++        array_schema = _nested(properties, *path)
++        items = array_schema.get("items") if isinstance(array_schema, dict) else None
++        if (
++            not isinstance(array_schema, dict)
++            or array_schema.get("type") != "array"
++            or not isinstance(items, dict)
++            or items.get("type") != "string"
++            or items.get("minLength") != 1
++        ):
++            errors.append(f"{label}_schema_array_items_drift:{field}")
++    for field, (path, expected_ref) in sorted(ref_array_fields.items()):
++        array_schema = _nested(properties, *path)
++        items = array_schema.get("items") if isinstance(array_schema, dict) else None
++        if (
++            not isinstance(array_schema, dict)
++            or array_schema.get("type") != "array"
++            or not isinstance(items, dict)
++            or items.get("$ref") != expected_ref
++        ):
++            errors.append(f"{label}_schema_array_items_drift:{field}")
++
++
+ def validate_draft_schema_markers(root: Path = ROOT) -> list[str]:
+     """Check draft-only schema markers and alignment with offline candidate rules."""
+     errors: list[str] = []
+@@ -1099,6 +1196,17 @@ def validate_draft_schema_markers(root: Path = ROOT) -> list[str]:
+     if not isinstance(processing_properties, dict) or set(processing_properties) != expected_processing_properties:
+         errors.append("rights_schema_processing_scope_field_drift_from_candidate_checker")
+ 
++    _check_nested_object_drift(
++        errors,
++        "rights",
++        rights_schema,
++        {**RIGHTS_NESTED_OBJECT_FIELDS, "processing_scope": expected_processing_properties},
++    )
++    _check_array_items_drift(
++        errors, "rights", rights_schema,
++        RIGHTS_STRING_ARRAY_FIELDS, RIGHTS_REF_ARRAY_FIELDS,
++    )
++
+     cross_field_guards = rights_schema.get("allOf")
+     if not isinstance(cross_field_guards, list) or len(cross_field_guards) != 16:
+         errors.append("rights_schema_cross_field_guard_count_mismatch")
+@@ -1284,6 +1392,13 @@ def validate_draft_schema_markers(root: Path = ROOT) -> list[str]:
+     ):
+         errors.append("authority_schema_priority_range_mismatch")
+ 
++    _check_nested_object_drift(
++        errors, "authority", authority_schema, AUTHORITY_NESTED_OBJECT_FIELDS,
++    )
++    _check_array_items_drift(
++        errors, "authority", authority_schema, AUTHORITY_STRING_ARRAY_FIELDS, {},
++    )
++
+     authority_guards = authority_schema.get("allOf")
+     if not isinstance(authority_guards, list) or len(authority_guards) != 7:
+         errors.append("authority_schema_guard_count_mismatch")
+diff --git a/scripts/tests/test_contract_draft_validation.py b/scripts/tests/test_contract_draft_validation.py
+index f6382b6..a511a37 100644
+--- a/scripts/tests/test_contract_draft_validation.py
++++ b/scripts/tests/test_contract_draft_validation.py
+@@ -514,6 +514,92 @@ class DraftExampleGuardTest(unittest.TestCase):
+             )
+ 
+ 
++DRIFT_FIXTURES = (
++    "source-rights-structural-drift.synthetic.test.json",
++    "source-authority-structural-drift.synthetic.test.json",
++)
++DRIFT_CLASSES = {
++    "required_missing",
++    "additional_properties_extra_field",
++    "items_ref_violation",
++}
++
++
++def load_drift_fixture(name: str) -> dict:
++    return json.loads((ROOT / "docs/contracts" / name).read_text(encoding="utf-8"))
++
++
++def apply_mutation(document: Any, mutation: dict[str, Any]) -> Any:
++    """Apply the fixture's RFC 6902 subset (add/replace/remove, no escapes)."""
++    tokens = [token for token in mutation["path"].split("/") if token]
++    target: Any = document
++    for token in tokens[:-1]:
++        target = target[int(token)] if isinstance(target, list) else target[token]
++    last = tokens[-1]
++    index = int(last) if isinstance(target, list) else None
++    if mutation["op"] == "remove":
++        target.pop(index) if isinstance(target, list) else target.pop(last)
++    elif mutation["op"] == "add" and isinstance(target, list):
++        target.insert(index, copy.deepcopy(mutation["value"]))
++    else:  # replace, or add on an object
++        if isinstance(target, list):
++            target[index] = copy.deepcopy(mutation["value"])
++        else:
++            target[last] = copy.deepcopy(mutation["value"])
++    return document
++
++
++class StructuralDriftCandidateGuardTest(unittest.TestCase):
++    """Shared drift fixtures drive both the Python schema guard and the client Ajv suite.
++
++    Each candidate mutates a checked-in contract schema with one structural drift
++    (nested required removal / nested object boundary relaxation / array items or
++    items $ref weakening) and supplies an instance that violates the checked-in
++    contract. The guard must alarm on the mutated schema; Ajv must reject the
++    instance under the checked-in schema (see apps/client-web contract tests).
++    """
++
++    def test_fixtures_declare_exactly_the_three_structural_drift_classes(self) -> None:
++        for fixture_name in DRIFT_FIXTURES:
++            fixture = load_drift_fixture(fixture_name)
++            with self.subTest(fixture=fixture_name):
++                candidates = fixture["candidates"]
++                self.assertEqual(
++                    {candidate["drift_class"] for candidate in candidates},
++                    DRIFT_CLASSES,
++                )
++                self.assertEqual(
++                    len({candidate["candidate_id"] for candidate in candidates}),
++                    len(candidates),
++                )
++                self.assertIn(fixture["schema_ref"], CONTRACT_FILES)
++                for candidate in candidates:
++                    self.assertIn(candidate["schema_mutation"]["op"], ("add", "replace", "remove"))
++                    self.assertTrue(candidate["schema_mutation"]["path"].startswith("/"))
++                    self.assertTrue(candidate["expected_guard_error"])
++                    self.assertIsInstance(candidate["drift_candidate"], dict)
++                    self.assertTrue(candidate["drift_candidate"]["notes"])
++                    self.assertIs(candidate["drifted_schema_accepts_candidate"], True)
++
++    def test_schema_guard_alarms_on_every_structural_drift_candidate(self) -> None:
++        for fixture_name in DRIFT_FIXTURES:
++            fixture = load_drift_fixture(fixture_name)
++            for candidate in fixture["candidates"]:
++                with self.subTest(candidate=candidate["candidate_id"]):
++                    with tempfile.TemporaryDirectory() as temporary:
++                        root = Path(temporary)
++                        contract_dir = copy_contracts(root)
++                        schema = json.loads(
++                            (contract_dir / fixture["schema_ref"]).read_text(encoding="utf-8")
++                        )
++                        apply_mutation(schema, candidate["schema_mutation"])
++                        (contract_dir / fixture["schema_ref"]).write_text(
++                            json.dumps(schema), encoding="utf-8"
++                        )
++                        errors = validate_draft_schema_markers(root)
++                        self.assertIn(candidate["expected_guard_error"], errors)
++
++
+ class VehicleContextOfflineAssessmentTest(unittest.TestCase):
+     def test_semantic_completeness_does_not_imply_schema_validity(self) -> None:
+         sample = vehicle_context()

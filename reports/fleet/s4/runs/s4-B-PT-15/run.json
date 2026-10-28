@@ -1,0 +1,173 @@
+{
+  "run_id": "s4-B-PT-15",
+  "task": "PT-15",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T05:42:06.292906Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T05:42:06.353906Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 304449,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 15,
+              "inputTokens": 497304,
+              "outputTokens": 12703,
+              "totalTokens": 510007,
+              "cacheReadTokens": 462528,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 47479,
+            "cost_yuan": "1.7805",
+            "tripped_after": false,
+            "result_head": "规划完成，`.s4/plan.md` 已写入，本阶段未改动任务允许路径下的任何文件(实现留给下一阶段)。\n\n**任务理解(要点)**:PT-15 要求新建 `scripts/check_material_mapping_sync.py`,以两个路径参数(映射源 JSON、同步后数据集夹具)校验 material-unit id 集合一致与单位/摘要字段未漂移，三类注入漂移(删 id、改单位、改摘要)必须非零退出，干净夹具零误报。\n\n**分析中确认的关键事实**(均已写入计划并附 file:line 证据)：\n\n- 映射源的真实形态是 `config/catalog/material_mapping.schema.json` 约束的记录，由 `packages/catalog/catalog/material_mapping_builder.py` 产出，落盘为 `combined_material_mappings.jsonl`(`services/api-query/src/api_query/app.py:1114`)。\n- “同步后数据集”里的单位即 `app.py:2173 _material_unit_summary` 的投影，且同步链路会**附加额外字段**(如 `document`、评分)——因此计划采用**显式字段白名单比较**(id 集合 + `page_start/page_end/source_document_id/source_file` + `section_title`),而非整对象深比，否则零误报验收必然破。\n- 退出码定为 0=一致、1=漂移、2=输入/用法错误(与 argparse 的 2 天然对齐)；加载器有原则地支持顶层数组 / 包装对象 / JSONL 三种形态，非法结构硬失败不静默。\n- 运行约定已实测:`.venv/bin/py"
+          },
+          {
+            "stage": "implement",
+            "budget_error": "Budget factor tokens is exhausted for task PT-15",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 13,
+              "inputTokens": 466129,
+              "outputTokens": 19238,
+              "totalTokens": 485367,
+              "cacheReadTokens": 407040,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 78327,
+            "cost_yuan_attempted": "2.9373",
+            "wall_ms": 291362,
+            "result_head": "PT-15 实现完成并全部验收通过。\n\n**交付(7 个新文件，均已 `git add`,未 commit,零越界改动)：**\n\n- `scripts/check_material_mapping_sync.py` — 检查器:两个路径参数 `mapping_source`/`synced_dataset`;支持 JSON 数组、对象包装(`material_units` 等五种容器键)、JSONL 三种输入形态；校验 id 集合双向一致 + 白名单字段(单位 `source_document_id/source_file/page_start/page_end`,摘要 `section_title`);数据集额外富化字段(document/score)不误报；退出码 0=一致 / 1=漂移 / 2=输入用法错误。\n- `scripts/tests/test_check_material_"
+          }
+        ],
+        "arm": "B",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "scripts/check_material_mapping_sync.py",
+          "scripts/tests/fixtures/material_sync_dataset_clean.json",
+          "scripts/tests/fixtures/material_sync_dataset_missing_id.json",
+          "scripts/tests/fixtures/material_sync_dataset_summary_drift.json",
+          "scripts/tests/fixtures/material_sync_dataset_unit_drift.json",
+          "scripts/tests/fixtures/material_sync_source_clean.json",
+          "scripts/tests/test_check_material_mapping_sync.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "scripts/tests/test_check_material_mapping_sync.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": "[extra-id] material-doc_unknown_9999-3-procedure-unit: present in synced dataset, absent from mapping source\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /tmp/tmp0xlvsysy/material_sync_dataset_extra_id.json\n[missing-id] material-doc_byd_qin_body-15-procedure-unit: present in mapping source, absent from synced dataset\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_dataset_missing_id.json\n[field-drift] material-doc_byd_qin_window-7-8-fault_code-unit: summary field 'section_title' drifted: source='窗控系统故障症状表' dataset='窗控系统症状表'\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_dataset_summary_drift.json\n[field-drift] material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit: unit field 'page_end' drifted: source=12 dataset=15\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_dataset_unit_drift.json\nmaterial mapping sync check passed: 3 material unit(s) consistent between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /tmp/tmpn1lxlpsy/dataset.jsonl\n[field-drift] material-doc_byd_qin_2018_anti_theft-11-12-system_diagram-unit: unit field 'page_start' drifted: source=11 dataset=99\nmaterial mapping sync check FAILED: 1 drift finding(s) between /home/hj/projects/rka-s4-runs/s4-B-PT-15/scripts/tests/fixtures/material_sync_source_clean.json and /tmp/tmpn1lxlpsy/dataset_drift.jsonl\n"
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "packages/catalog/tests/test_material_mapping_builder.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T03:46:49.675751Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "packages/catalog/tests/test_material_mapping_builder.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T05:52:02.456707Z",
+  "fail_reason": "budget_exceeded",
+  "budget_used": {
+    "tokens": 47479,
+    "cost_amount": "1.7805",
+    "currency": "CNY",
+    "wall_ms": 304449,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 125806,
+    "wall_ms": 595811
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T05:42:06Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T05:47:10Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 47479,
+        "cost_amount": "1.7805",
+        "wall_ms": 304449
+      }
+    },
+    {
+      "at": "2026-10-27T05:52:02Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T05:52:02Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

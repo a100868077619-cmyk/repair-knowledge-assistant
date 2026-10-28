@@ -1,0 +1,175 @@
+{
+  "run_id": "s4-B-PT-11",
+  "task": "PT-11",
+  "arm": "B",
+  "base_commit": "3682f2cb73df974e9e336a624026c7da978cad8e",
+  "started_at": "2026-10-27T03:37:49.365874Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-10-27T03:37:49.728101Z",
+      "dispatch": {
+        "stages": [
+          {
+            "stage": "plan",
+            "ok": true,
+            "timeout": false,
+            "wall_ms": 542506,
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 17,
+              "inputTokens": 775900,
+              "outputTokens": 27295,
+              "totalTokens": 803195,
+              "cacheReadTokens": 694976,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 108219,
+            "cost_yuan": "4.3288",
+            "tripped_after": false,
+            "result_head": "规划完成，实施计划已写入 `.s4/plan.md`。以下是分析结论与计划要点。\n\n## 任务理解\n\n冻结任务 PT-11(源自 NEXT_STEPS「Full-Market Catalog Follow-Ups」#2):扩展 `infra/aliyun/cloud_parse_worker.py` 的 `_taxonomy_metadata`,新建燃油 taxonomy 词汇文件(NEV 文件禁改)，燃油类型/ICE 字段映射为 taxonomy 元数据，字段缺失时显式 unresolved 不猜测，并以 `TAXONOMY_FUEL_DECISION.md` 记录「扩展推断 vs 仅依赖 upload-form 字段」的取舍结论。\n\n## 只读分析中影响设计的四个关键事实\n\n1. **词表现成可对齐**：全量目录 `vehicle_catalog.cn.full.seed.json` 的 `energy_types` 已含燃油码 `ICE_GAS`/`ICE_DIESEL`/`HEV`,且 `packages/catalog` 校验器的 `VALID_ENERGY_TYPES` 认可——新燃油词表直接复用这套码，不发明新码，检索过滤才一致。\n2. **upload-form 今天没有动力类型字段**:`/catalog/upload-schema` 仅 brand/family/model/year/system/doc_type,且表单字段是经 object_key 路径到达 worker 的；api-query 不在本任务允许路径内。方案 B「仅依赖表单」现状等于燃油文档继续零元数据——这是决策文档选 A(扩展推断)的决定性论据，同时吸收 B 的长处为优先级策略(表单声明优先、推断只回填、冲突上报不覆盖)。\n3. **既有测试钉死了保守边界**：legacy B48"
+          },
+          {
+            "stage": "implement",
+            "budget_error": "Budget factor tokens is exhausted for task PT-11",
+            "usage": {
+              "source": "provider",
+              "modelRequestCount": 37,
+              "inputTokens": 2110877,
+              "outputTokens": 28844,
+              "totalTokens": 2139721,
+              "cacheReadTokens": 2005248,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "webFetchRequests": 0,
+              "webSearchRequests": 0
+            },
+            "billable_tokens": 134473,
+            "cost_yuan_attempted": "5.3789",
+            "wall_ms": 550451,
+            "result_head": "PT-11 任务已完成：燃油车 taxonomy 推断扩展按计划全部落地，19/19 测试通过(exit 0),改动严格限于 4 个允许路径，`.s4/final.md` 与 `.s4/implement.md` 已写入工作树根。\n\n**改动清单**\n- `config/taxonomy/fuel.cn.json`(新建，已 git add):燃油动力类型词表 v0.1.0,`ICE_GAS`/`ICE_DIESEL`/`HEV` 三类型，码与 `VALID_ENERGY_TYPES` 及全量目录对齐；别名只收显式类型词，泛词 fuel/燃油 不作类型依据。\n- `infra/aliyun/cloud_parse_worker.py`(+47/-1):新增 `FUEL_TAXONOMY_PATH`、容错加载器 `_load_fuel_taxonomy`、燃油 pass `_fuel_tax"
+          }
+        ],
+        "arm": "B",
+        "stopped": "budget_exhausted"
+      },
+      "changed_files": {
+        "modified_vs_head": [
+          "config/taxonomy/fuel.cn.json",
+          "infra/aliyun/TAXONOMY_FUEL_DECISION.md",
+          "infra/aliyun/cloud_parse_worker.py",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "untracked": [],
+        "commits_since_base": 0
+      },
+      "path_violations": [],
+      "acceptance": {
+        "ok": true,
+        "results": [
+          {
+            "kind": "cmd",
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "infra/aliyun/tests/test_cloud_parse_worker.py"
+            ],
+            "exit": 0,
+            "expect": 0,
+            "ok": true,
+            "stdout_tail": ""
+          },
+          {
+            "kind": "files_exist",
+            "missing": [],
+            "ok": true
+          }
+        ]
+      },
+      "suites": {
+        "ok": true,
+        "suites": [
+          {
+            "argv": [
+              ".venv/bin/python",
+              "-m",
+              "unittest",
+              "infra/aliyun/tests/test_cloud_parse_worker.py"
+            ],
+            "exit": 0,
+            "new_failures": [],
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "status": "failed",
+  "baseline": {
+    "measured_at": "2026-10-27T03:37:49.434244Z",
+    "suites": {
+      "0": {
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "infra/aliyun/tests/test_cloud_parse_worker.py"
+        ],
+        "exit": 0,
+        "failed": [],
+        "fail_count": 0
+      }
+    }
+  },
+  "finished_at": "2026-10-27T03:56:02.960815Z",
+  "fail_reason": "budget_tripped_before_attempt",
+  "budget_used": {
+    "tokens": 108219,
+    "cost_amount": "4.3288",
+    "currency": "CNY",
+    "wall_ms": 542506,
+    "attempts": 1
+  },
+  "usage_attempted": {
+    "billable_tokens": 242692,
+    "wall_ms": 1092957
+  },
+  "budget_ledger": [
+    {
+      "at": "2026-10-27T03:37:49Z",
+      "action": "begin_attempt",
+      "detail": {
+        "attempts": 1
+      }
+    },
+    {
+      "at": "2026-10-27T03:46:52Z",
+      "action": "charge",
+      "detail": {
+        "tokens": 108219,
+        "cost_amount": "4.3288",
+        "wall_ms": 542506
+      }
+    },
+    {
+      "at": "2026-10-27T03:56:02Z",
+      "action": "trip",
+      "detail": {
+        "reason": "tokens exhausted"
+      }
+    },
+    {
+      "at": "2026-10-27T03:56:02Z",
+      "action": "reject",
+      "detail": {
+        "code": "BUDGET_EXHAUSTED",
+        "subcode": "TOKENS",
+        "action": "charge"
+      }
+    }
+  ]
+}

@@ -1,0 +1,213 @@
+diff --git a/services/api-query/tests/test_query_intent_suggestions.py b/services/api-query/tests/test_query_intent_suggestions.py
+new file mode 100644
+index 0000000..b03bcbe
+--- /dev/null
++++ b/services/api-query/tests/test_query_intent_suggestions.py
+@@ -0,0 +1,207 @@
++from __future__ import annotations
++
++import copy
++import json
++import os
++import sys
++import tempfile
++import threading
++import unittest
++from http.client import HTTPConnection
++from http.server import ThreadingHTTPServer
++from pathlib import Path
++from unittest.mock import patch
++
++ROOT = Path(__file__).resolve().parents[3]
++sys.path.insert(0, str(ROOT / "packages" / "retriever"))
++sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
++
++from api_query.app import create_handler
++
++QUESTION = "2018年比亚迪秦防盗系统ECU端子图"
++EXPECTED_SUGGESTED_FILTERS = {"brand": "比亚迪", "model": "秦", "system": "anti_theft"}
++EXPECTED_TOP_LEVEL_KEYS = {
++    "question",
++    "filters",
++    "relaxed_from_filters",
++    "query_intent",
++    "core_entities",
++    "suggested_filters",
++    "query_clarification",
++    "answer_mode",
++    "trace_id",
++    "verification",
++    "material_units",
++    "evidence",
++}
++
++FIXTURE_CHUNK = {
++    "chunk_id": "fixture_chk_antitheft_0011",
++    "document_id": "fixture_doc_antitheft",
++    "chunk_type": "system_diagram",
++    "text": "比亚迪 秦 防盗系统 ECU端子图 防盗控制器 电源 搭铁 CAN线",
++    "source_file": "fixture-anti-theft.pdf",
++    # "raw/<file>" URIs make _metadata_from_source_uri override the declared
++    # brand with the file name; "inbox" carries no path metadata so the chunk
++    # keeps brand=比亚迪 and brand filters can match.
++    "source_uri": "oss://fixture/inbox/fixture-anti-theft.pdf",
++    "page_start": 11,
++    "page_end": 12,
++    "brand": "比亚迪",
++    "model": "秦",
++    "system": "anti_theft",
++    "doc_type": "repair_manual",
++    "source_priority": 3,
++    "risk_level": "normal",
++}
++
++FIXTURE_MATERIAL_MAPPING = {
++    "material_unit_id": "fixture_mu_antitheft_0011_0012",
++    "source_document_id": "fixture_doc_antitheft",
++    "source_file": "fixture-anti-theft.pdf",
++    "source_uri": "oss://fixture/inbox/fixture-anti-theft.pdf",
++    "page_start": 11,
++    "page_end": 12,
++    "repair_refs": [{"system_id": "anti_theft", "material_unit_type": "ecu_terminal_reference"}],
++    "vehicle_refs": [{"brand_id": "brand.byd", "series_id": "series.cn_aec241f9"}],
++    "content_refs": [{"chunk_id": "fixture_chk_antitheft_0011"}],
++    "completeness": {"page_grouping": "cross_page_unit", "is_complete_unit": True},
++    "provenance": {"source_type": "parser_chunker"},
++}
++
++
++class QueryIntentSuggestionsTest(unittest.TestCase):
++    """Integration tests for query-intent suggestions against synthetic fixtures.
++
++    The suggestion field in the current API contract is ``suggested_filters``
++    (consumed by test_api_query.py and the web client), so the frozen spec's
++    "suggestions field" is asserted as that field.
++    """
++
++    def _run_queries(self, payloads: list[dict]) -> list[dict]:
++        with tempfile.TemporaryDirectory() as folder:
++            folder_path = Path(folder)
++            chunks_path = folder_path / "combined_chunks.jsonl"
++            mappings_path = folder_path / "combined_material_mappings.jsonl"
++            chunks_path.write_text(json.dumps(FIXTURE_CHUNK, ensure_ascii=False) + "\n", encoding="utf-8")
++            mappings_path.write_text(
++                json.dumps(FIXTURE_MATERIAL_MAPPING, ensure_ascii=False) + "\n", encoding="utf-8"
++            )
++            env = {
++                "RETRIEVAL_TRACE_PATH": str(folder_path / "traces.jsonl"),
++                "DOCUMENT_REGISTRY_PATH": str(folder_path / "document-registry-absent.json"),
++            }
++            with patch.dict(os.environ, env):
++                server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(chunks_path))
++                thread = threading.Thread(target=server.serve_forever, daemon=True)
++                thread.start()
++                try:
++                    responses = []
++                    for payload in payloads:
++                        conn = HTTPConnection(*server.server_address)
++                        conn.request(
++                            "POST",
++                            "/query",
++                            json.dumps(payload, ensure_ascii=False).encode("utf-8"),
++                            {"Content-Type": "application/json"},
++                        )
++                        response = conn.getresponse()
++                        data = json.loads(response.read().decode("utf-8"))
++                        self.assertEqual(response.status, 200, data)
++                        conn.close()
++                        responses.append(data)
++                    return responses
++                finally:
++                    server.shutdown()
++                    server.server_close()
++                    thread.join(timeout=3)
++
++    def test_suggestions_live_only_in_suggestions_field(self) -> None:
++        payload = self._run_queries([{"question": QUESTION, "top_k": 3}])[0]
++
++        self.assertTrue(payload["query_intent"]["vehicle_intent"]["matched"])
++        self.assertEqual(payload["suggested_filters"], EXPECTED_SUGGESTED_FILTERS)
++        self.assertTrue(payload["evidence"])
++        self.assertTrue(payload["material_units"])
++
++        # Suggestions must not leak into the effective filters.
++        self.assertEqual(payload["filters"], {})
++        for key in EXPECTED_SUGGESTED_FILTERS:
++            self.assertNotIn(key, payload["filters"])
++
++        # Nor into evidence entries or material units.
++        for item in payload["evidence"]:
++            self.assertNotIn("suggested_filters", item)
++            self.assertNotIn("suggestions", item)
++        for unit in payload["material_units"]:
++            self.assertNotIn("suggested_filters", unit)
++            self.assertNotIn("suggestions", unit)
++
++    def test_user_filter_object_unchanged_by_intent_suggestions(self) -> None:
++        # Sub-case A: partial user filters; suggestions stay out of them.
++        user_filters = {"brand": "比亚迪"}
++        before = copy.deepcopy(user_filters)
++        payload = self._run_queries(
++            [{"question": QUESTION, "top_k": 3, "filters": user_filters}]
++        )[0]
++
++        self.assertEqual(user_filters, before)
++        self.assertEqual(payload["filters"], before)
++        self.assertIsNone(payload["relaxed_from_filters"])
++        self.assertTrue(payload["evidence"])
++        self.assertEqual(payload["suggested_filters"], EXPECTED_SUGGESTED_FILTERS)
++
++        # Sub-case B: user filters conflict with suggestions; strict mode must
++        # keep the user values verbatim instead of overriding them.
++        conflict_filters = {"brand": "埃安"}
++        conflict_before = copy.deepcopy(conflict_filters)
++        payload = self._run_queries(
++            [
++                {
++                    "question": QUESTION,
++                    "top_k": 3,
++                    "filters": conflict_filters,
++                    "auto_relax_filters": False,
++                }
++            ]
++        )[0]
++
++        self.assertEqual(conflict_filters, conflict_before)
++        self.assertEqual(payload["filters"], {"brand": "埃安"})
++        self.assertIsNone(payload["relaxed_from_filters"])
++        self.assertEqual(payload["suggested_filters"], EXPECTED_SUGGESTED_FILTERS)
++        self.assertEqual(payload["evidence"], [])
++        self.assertEqual(payload["answer_mode"], "insufficient_evidence")
++        self.assertEqual(payload["verification"]["status"], "insufficient_evidence")
++
++    def test_vehicle_suggestions_and_material_units_coexist_stable_shape(self) -> None:
++        request = {"question": QUESTION, "top_k": 3, "filters": {"brand": "比亚迪"}}
++        first, second = self._run_queries([request, dict(request)])
++
++        self.assertEqual(set(first), EXPECTED_TOP_LEVEL_KEYS)
++        self.assertEqual(first["suggested_filters"]["brand"], "比亚迪")
++        self.assertIn("model", first["suggested_filters"])
++
++        self.assertTrue(first["evidence"])
++        self.assertTrue(first["material_units"])
++        unit = first["material_units"][0]
++        self.assertTrue(
++            {"material_unit_id", "page_start", "page_end", "repair_refs", "completeness"}
++            <= set(unit)
++        )
++        self.assertEqual(unit["material_unit_id"], first["evidence"][0]["material_unit_id"])
++        self.assertEqual(
++            first["evidence"][0]["material_unit"]["material_unit_id"],
++            unit["material_unit_id"],
++        )
++        self.assertEqual(first["answer_mode"], "evidence_only")
++        self.assertEqual(first["verification"]["evidence_count"], len(first["evidence"]))
++
++        # Same request twice: identical shape and content except trace_id.
++        first.pop("trace_id")
++        second.pop("trace_id")
++        self.assertEqual(first, second)
++
++
++if __name__ == "__main__":
++    unittest.main()
