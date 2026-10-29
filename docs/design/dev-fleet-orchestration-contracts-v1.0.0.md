@@ -25,7 +25,9 @@
   **v1.5.0**(minor,2026-10-27:S2-P7 返工新增 MergeCandidate 状态
   瞬态枚举 merging 登记,见 §0 冻结后修订 No.6)→ **v1.5.1**(patch,
   2026-10-27:DEC-002 试点期最小批准 R1 落档与 C-13 描述文字同步,
-  见 §0 冻结后修订 No.7)
+  见 §0 冻结后修订 No.7)→ **v1.5.2**(patch,2026-10-29:DEC-004
+  分支保护落地核验通过,server_protection:unknown → enabled_and_trusted,
+  见 §0 冻结后修订 No.8)
 - 变更规则:semver;破坏性 = major;可选新增 = minor;文字 = patch;
   变更带版本与理由并人审;任何智能体不得放宽验收;冻结后修改一律走
   minor/patch 并登记修订记录
@@ -155,6 +157,19 @@ description 文字同步(原「当前矩阵为空」表述失效);BLOCKED 登记
 ModelRuntimeAdapter 实现期启用(G-01 口径),启用前本条目不被任何
 运行时消费。
 
+**冻结后修订 No.8(v1.5.2 patch,2026-10-29,业务负责人批准 DEC-004
+独立执行)**:server_protection 状态落定——GitHub ruleset
+`main-protection`(id 26087907,Enforcement=Active,目标=main,
+启用 Block force pushes + Restrict deletions;Require PR 未启用以
+保留直推工作流,无状态检查/签名要求)。核验双证:①配置截图逐项
+核对通过;②行为负测通过——孪生提交(与远端 main 168281d 同树同父、
+仅 SHA 不同:a749b2d)非快进 force push 被拒(GH013 "Cannot
+force-push to this branch"),远端 main 事前事后均为 168281d 零改动,
+规则对仓库所有者本人同样强制生效。BLOCKED 登记册行
+server_protection:unknown → enabled_and_trusted;C-07 合并谓词⑥
+括注同步。本修订仅状态同步,不改任何 Schema/语义;真实合并仍随
+S5/P9 门控。
+
 ---
 
 ## BLOCKED 登记册 / 待确认(冻结时点)
@@ -162,7 +177,7 @@ ModelRuntimeAdapter 实现期启用(G-01 口径),启用前本条目不被任何
 | 项 | 状态 | 影响 |
 |----|------|------|
 | 供应商矩阵 | **试点期最小批准 FLEET-DEC-002-R1(2026-10-27,业务负责人「选 2」)**:zhipu-bigmodel,D1/D2,models=[glm-5.3],硬过期 2026-12-31,承载 config/fleet/provider_matrix.json;续期=重新批准 | 受控出口随 ModelRuntimeAdapter 实现期启用(G-01);D3 仍结构性禁入;全判定审计 |
-| server_protection | unknown | 真实合并拒绝 |
+| server_protection | **enabled_and_trusted(DEC-004,2026-10-29)**:ruleset `main-protection`(id 26087907,Active;Block force pushes + Restrict deletions;目标=main;Require PR 未启用)截图核验 + 孪生提交非快进 force push 负测被拒(GH013),远端 SHA 未变 | C-07 谓词⑥外部前提成立;真实合并仍随 S5/P9 门控 |
 | WSL 能力探测 | **已执行并全部通过(2026-10-26 首测 + 2026-10-27 P4 复测)**:P1/P2/P3/P5 pass;P4 复测 pass(nftables 安装后,A1–A7 全过;复测中修复 runner 三缺陷:硬编码输出路径、代理夹具过度转义、A3 断据改为双腿可机判) | 探测前置解除;执行层 dry-run→真实执行的切换随 S4/S5 配置授权 |
 | 远端 Git 对象格式 | 本地实测 sha1;sha256 场景待确认 | 届时 major 升级 |
 | FLEET-S1-DEC-101 | **已裁决 A**(2026-10-25,业务负责人;C-02 §DEC-101) | BG 默认关闭;启用评估属 S2 门(N16 通过为就绪前提) |
@@ -712,8 +727,8 @@ pr_head_sha, policy_version, executor_version) 且未失效;② 存在
 ApprovalRecord approve,绑定四元组相等,审批人批准时点具权限,未过期
 未撤销;③ 试点期 issuer.type=="human";④ candidate_sha == 队列实际
 候选;⑤ 候选全部提交有有效 CommitRecord 且 lease_generation == 当前
-代次;⑥ server_protection_status == enabled_and_trusted(现 unknown
-→ 拒);⑦ 控制面/策略/存储/必需执行器可用(fail-closed);⑧ 无未
+代次;⑥ server_protection_status == enabled_and_trusted(DEC-004
+已达成 2026-10-29,见 BLOCKED 登记册);⑦ 控制面/策略/存储/必需执行器可用(fail-closed);⑧ 无未
 解除全局冻结(含 revert 未决、巡检红/unknown、依赖不可用)。
 
 **拒绝码**:COMMIT_NO_RECORD / COMMIT_STALE_GENERATION / CANDIDATE_STALE
