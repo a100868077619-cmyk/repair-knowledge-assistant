@@ -14,7 +14,7 @@
 - 原 S5 暂缓的恢复触发条件（日常并发 >8 会话或人审/合并成为瓶颈）自此作废；如未来重启舰队，须按全新提案重新立项，不再沿用本路线图自动恢复。
 - 运行时核验（2026-11-17）：无 worker/harness 进程，无 cron/systemd/tmux 舰队条目，舰队工作区 `rka-fleet-s4` 已不存在；DEC-002-R1 受控通道从未启用、零消费，硬过期 2026-12-31 自然失效；智谱 API key 为 zcode CLI 日常编码共用，不随舰队撤销。
 - 保留不删：`reports/fleet/s4/` 全部证据（只追加不覆盖）、`scripts/fleet/`、`packages/fleet_control/`、契约 v1.x、架构/路线图/登记表文档。
-- 遗留待定：worktree `repair-knowledge-assistant-fleet-adapter-offline`（分支 `fleet/offline-model-runtime-adapter`）内未提交修改的去留另行裁定；未裁定期保持原样。DEC-004 远端分支保护留置不动。
+- 遗留已闭环（2026-11-17）：业务负责人裁定丢弃 worktree `repair-knowledge-assistant-fleet-adapter-offline`（分支 `fleet/offline-model-runtime-adapter`）内全部未提交内容（3 个修改文件 + 17 个未跟踪文件，ModelRuntimeAdapter 离线验证产物）；worktree 已移除、分支已删除（无独立提交，原指向 1a2a1fe 已含于 main）。会话级临时备份在 `/tmp/fleet-adapter-offline-discard-2026-11-17/`（重启即失，仓库不留档）。DEC-004 远端分支保护留置不动。
 - 登记行：`dev-fleet-orchestration-parallel-tracks-v0.1.md` §6 `fleet-decommissioned` 行。
 
 ## 1. 已核实状态
