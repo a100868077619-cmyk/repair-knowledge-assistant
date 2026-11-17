@@ -1,12 +1,21 @@
 # 多助手开发舰队编排｜当前状态与续接门禁
 
-- 更新日期：2026-10-25（S1 冻结收口）
+- 更新日期：2026-11-17（舰队弃用封存登记）
 - 唯一工作流：智谱开发的“多助手开发舰队编排架构 · 一人管理百会话”
 - 项目根目录：`/home/hj/projects/repair-knowledge-assistant`
-- 当前阶段：**S4 已验收签收（2026-10-28）；S5 暂缓（恢复触发：并发 >8 会话或人审/合并成为瓶颈）；舰队轻量治理持续运转；工作重心回归汽修知识主线**
+- 当前阶段：**舰队已弃用封存（2026-11-17 业务负责人确认；S5 恢复触发作废）；S4 证据与治理文档保留归档；工作重心回归汽修知识主线**
 - 现行契约：`docs/design/dev-fleet-orchestration-contracts-v1.0.0.md`（v1.0.0 正式版，单文件自包含；由 RC7 基线 + RC9 增量合并）
 - 阶段路线：`docs/design/dev-fleet-orchestration-development-roadmap-v0.1.md`（批准记录见 §35）
 - 架构基线：`docs/design/dev-fleet-orchestration-architecture.md`（v0.3.3）
+
+## 0. 弃用封存登记（2026-11-17）
+
+- 业务负责人于 2026-11-17 确认弃用智谱开发舰队，方案为「文档封存、零删除」。
+- 原 S5 暂缓的恢复触发条件（日常并发 >8 会话或人审/合并成为瓶颈）自此作废；如未来重启舰队，须按全新提案重新立项，不再沿用本路线图自动恢复。
+- 运行时核验（2026-11-17）：无 worker/harness 进程，无 cron/systemd/tmux 舰队条目，舰队工作区 `rka-fleet-s4` 已不存在；DEC-002-R1 受控通道从未启用、零消费，硬过期 2026-12-31 自然失效；智谱 API key 为 zcode CLI 日常编码共用，不随舰队撤销。
+- 保留不删：`reports/fleet/s4/` 全部证据（只追加不覆盖）、`scripts/fleet/`、`packages/fleet_control/`、契约 v1.x、架构/路线图/登记表文档。
+- 遗留待定：worktree `repair-knowledge-assistant-fleet-adapter-offline`（分支 `fleet/offline-model-runtime-adapter`）内未提交修改的去留另行裁定；未裁定期保持原样。DEC-004 远端分支保护留置不动。
+- 登记行：`dev-fleet-orchestration-parallel-tracks-v0.1.md` §6 `fleet-decommissioned` 行。
 
 ## 1. 已核实状态
 

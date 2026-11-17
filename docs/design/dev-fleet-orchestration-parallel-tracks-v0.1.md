@@ -56,7 +56,7 @@ S5(P9)。认领仍走 §6(轨道 ID 填 S2-Pn);所有权按各提示词"所有�
 | P6 Trace/Reconciler | **done**(6fc4b39 合入 main(e6c2387,§40 重编号);五窗口 SIGKILL 证据 all_pass;2 新码已登记 v1.2.0) |
 | P7 S3 测试 + 探测执行 | **done**(初验 N20 驳回→返工 CAS 原子化→复验通过合入;28/28 稳定绿(集成三连跑)、探测 P1/P2/P3/P5 pass、P4 inconclusive 待 nftables 复测、N07/N12/N13 故障注入全过;merging 枚举登记 v1.5.0;执行层维持 BLOCKED 至 P4 复测通过) |
 | P8 S4 影子试点 | **done**(72/72 可追溯;机器 12/60 如实 + 金标准盲评完成;三臂 4/22 CI 完全重叠不证优越;超闸按规收口;验收通过=测量性结论;详见 reports/fleet/s4/) |
-| P9 S5 受控试点 | **deferred**(2026-10-28 业务负责人裁定「S4 签收,S5 暂缓」;恢复触发:日常并发 >8 会话或人审/合并成为瓶颈;恢复时预置 S4 三教训:串行/低并发+退避、预算按实测重定、恢复口径计量) |
+| P9 S5 受控试点 | **cancelled**(2026-11-17 业务负责人确认弃用舰队,2026-10-28「S5 暂缓」及其恢复触发(日常并发 >8 会话或人审/合并成为瓶颈)作废;重启须全新提案,不自动恢复;原 S4 三教训预置(串行/低并发+退避、预算按实测重定、恢复口径计量)留 git 历史) |
 
 ## 2. 轨道详情与验收
 
@@ -170,3 +170,4 @@ S2–S6 阶段并行开发提示词已备于 `fleet-s2-s6-prompts-v1.0.md`
 | 2026-10-28 | T0 | 舰队主线会话(评审+验收代书,业务负责人授权) | s4-gold-review-done | 金标准盲评完成并揭盲:协议事故(原封存哈希系流程缺陷,尽度判非篡改)经补封 seq651 修复,盲性完整;结论 PT-23 A(R005)/C(R025) PASS、B(R055) FAIL,PT-20 三臂 FAIL(零产出);CI/成本闸/失败构成独立复算全吻合;S4 验收通过(测量性)。收账:分支合入 main,§1.1 P8 done |
 | 2026-10-28 | T0 | 业务负责人直授(主线会话代书) | s4-signed-s5-deferred | 业务负责人签收 S4 报告并裁定 S5 暂缓(原文引用「S4 签收,S5 暂缓」);恢复触发条件与 S4 三教训预置同 §1.1 P9 行;舰队保持轻量治理(登记表/worktree/验收)持续服务一切后续工作;DEC-004(分支保护)独立执行,不随 S5 暂缓 |
 | 2026-10-29 | T0 | 舰队主线会话(核验+代书) | dec004-probe-pass | DEC-004 落地核验通过:业务负责人经 Web UI 配置 ruleset `main-protection`(id 26087907,Enforcement=Active,目标=main,Block force pushes + Restrict deletions 均启用;Require PR 未启用保留直推工作流),三张截图逐项核对通过(名称/目标/两规则/Active/已保存)。T0 执行行为负测:孪生提交(与远端 main 168281d 同树同父、仅 SHA 不同 a749b2d)非快进 force push 被拒——GH013 "Cannot force-push to this branch",远端 SHA 事前事后均 168281d 零改动,规则对仓库所有者本人同样强制(方法注记:原拟"同 SHA force push"为无效测试,git 对相同 SHA 报 Everything up-to-date 不触发服务端规则,故改孪生提交法)。契约 v1.5.2 patch(§0 No.8 + BLOCKED 行 server_protection→enabled_and_trusted + C-07 谓词⑥括注);P9 前提「rulesets 非空已核验」达成,S5 仍暂缓 |
+| 2026-11-17 | T0 | 业务负责人直授(主线会话代书) | fleet-decommissioned | 业务负责人确认弃用智谱开发舰队,方案「文档封存、零删除」(登记:handoff §0;本会话运行时核验:无 worker/harness 进程、无 cron/systemd/tmux 舰队条目、rka-fleet-s4 工作区已不存在;DEC-002-R1 通道从未启用零消费,硬过期 2026-12-31 自然失效;智谱 API key 为 zcode CLI 日常编码共用,不随舰队撤销)。S5 恢复触发作废(§1.1 P9 改 cancelled),重启须全新提案;S4 证据(reports/fleet/s4/,只追加不覆盖)、scripts/fleet/、packages/fleet_control/ 与契约/架构/路线图文档全部保留;DEC-004 远端分支保护留置不动;遗留:worktree fleet-adapter-offline 未提交修改去留待业务负责人裁定,未裁定期保持原样 |
