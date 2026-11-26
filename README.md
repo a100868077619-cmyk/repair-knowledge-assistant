@@ -84,12 +84,37 @@ Current working repository root:
 /home/hj/projects/repair-knowledge-assistant
 ```
 
+本机 Ubuntu 已整体迁移，运行磁盘为 `D:\WSL\Ubuntu\ext4.vhdx`，已确认可以
+直接从 D 盘冷启动，不再依赖旧 C 盘兼容磁盘链接。Linux 内部路径不变，开发、
+Git、测试和构建仍在上述主仓库执行，不改到 `/mnt/d/...`。
+`D:\WSL\Backups` 是完整备份目录；C 盘 WSL 程序组件应保留。
+Docker 安装和服务状态需单独检查。
+
+Windows 调用入口：
+
+```powershell
+wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc 'pwd; git rev-parse --show-toplevel; git status --short'
+```
+
+迁移状态、备份恢复边界和本地启动质量门禁见
+[本机 WSL 环境](docs/operations/local-wsl-environment.md)。
+
 Recommended startup flow:
 
 ```bash
 cd /home/hj/projects/repair-knowledge-assistant
 ./scripts/start_cloud_web.sh
 ```
+
+该入口会从 OSS 同步数据并启动 API。只验证迁移后的本地运行时、使用已有数据时：
+
+```bash
+./scripts/start_local_web_loop.sh
+```
+
+本地入口同时启动网页 `http://127.0.0.1:8000` 和 API
+`http://127.0.0.1:8080`。启动前检查端口占用及已有进程，启动后验证 HTTP 状态与
+`/health` 内容；迁移本身不改变端口、凭据或线上部署路径。
 
 ## Current Closed Loop
 

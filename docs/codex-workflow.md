@@ -4,6 +4,24 @@
 
 Codex should work inside the formal project repository, not inside temporary chat folders. Two computers should clone the same Git repository and synchronize through commits.
 
+On this machine, the verified main repository remains
+`/home/hj/projects/repair-knowledge-assistant`. Ubuntu's running disk is now
+`D:\WSL\Ubuntu\ext4.vhdx`, and direct D-drive cold startup is confirmed. Linux
+paths are unchanged. `D:\WSL\Backups` is the complete backup directory, not a
+runtime or source checkout; retain WSL program components on C:.
+
+Use this Windows entry point for development, Git, tests, and builds:
+
+```powershell
+wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc 'pwd; git rev-parse --show-toplevel; git status --short'
+```
+
+Record existing changes before editing and preserve them. Do not relocate the
+main repository to `/mnt/d/...` or rewrite Windows viewing/program paths. Local
+WSL migration does not change server settings, credentials, ports, or deployment
+paths. Check Docker CLI and daemon connectivity separately when containers are
+needed. See [local WSL environment and quality gates](operations/local-wsl-environment.md).
+
 Recommended flow:
 
 ```text
@@ -14,6 +32,12 @@ git status
 git commit
 git push
 ```
+
+Confirm GitHub remote access is enabled before the remote steps. Before closing
+a local migration check, confirm the working directory and Git baseline, inspect
+listeners and service connections, verify API/web startup, run applicable tests
+and builds, then run `git diff --check`. Record failures explicitly; a successful
+WSL start alone does not pass these gates.
 
 ## Model Selection And Token Budget
 

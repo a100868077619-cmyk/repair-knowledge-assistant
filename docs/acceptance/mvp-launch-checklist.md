@@ -43,6 +43,24 @@ Excluded from MVP:
 
 The MVP is launch-ready only when all sections below pass.
 
+### Local Environment Preflight After WSL Migration
+
+Before running these product gates on this machine, follow
+[local WSL environment gates](../operations/local-wsl-environment.md):
+
+- verify `pwd` and `git rev-parse --show-toplevel` both identify
+  `/home/hj/projects/repair-knowledge-assistant`; record and preserve Git changes
+- use the explicit Windows WSL `--cd` / `--exec bash -lc` entry point
+- check `.venv/bin/python`, PDF readiness, listeners, and actual service connections
+- check Docker CLI and daemon separately if using containers; migration alone is
+  not proof of installation or startup
+- validate HTTP status, API health/dataset, web assets, and query behavior after startup
+- run applicable regression/build checks and `git diff --check`; record failures
+
+Ubuntu's runtime disk is `D:\WSL\Ubuntu\ext4.vhdx`; Linux paths and existing
+port choices remain unchanged. `D:\WSL\Backups` is backup-only. This preflight
+does not replace the product acceptance gates below or authorize cloud changes.
+
 ### 1. Upload And Classification
 
 Status: `partial`

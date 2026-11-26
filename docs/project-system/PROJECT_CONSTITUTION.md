@@ -46,6 +46,12 @@ The current product boundary is the smallest real closed loop:
 5. query evidence
 6. open whole-manual context and page images
 
+Vehicle catalog scope (user decision, 2026-10-07): the full China market -
+domestic, joint-venture, import, and all fuel types. New-energy vehicles
+remain the deepest-curated segment, but gasoline/diesel/HEV vehicles are no
+longer out of catalog scope. Retrieval truth rules apply identically to
+every fuel type.
+
 Do not expand scope or perform unrelated refactors during MVP hardening.
 Prefer P0/P1 fixes that improve the verified mechanic-facing loop.
 
@@ -78,10 +84,18 @@ Treat generated code as untrusted until it is read, scoped, and tested.
 ## 6. Runtime Rules
 
 - work WSL-first in `/home/hj/projects/repair-knowledge-assistant`
+- keep that Linux main repository after the local D-drive migration; the running
+  disk is `D:\WSL\Ubuntu\ext4.vhdx`, and `D:\WSL\Backups` is backup-only
+- retain WSL components on C:; Docker readiness requires a separate actual check
+- from Windows use `wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc '...'`
 - prefer `.venv/bin/python`
 - run the narrowest relevant tests first
 - keep commits focused
 - update durable memory only with verified facts
+
+Local environment and startup gates live in
+`docs/operations/local-wsl-environment.md`. Local disk migration does not authorize
+changes to cloud resources or deployment settings.
 
 ## 7. Definition Of Done
 

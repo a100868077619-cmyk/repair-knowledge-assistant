@@ -20,6 +20,18 @@ Expected Python:
 
 If commands are being run from Windows paths, switch to Ubuntu / WSL first.
 
+From Windows:
+
+```powershell
+wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc 'pwd; git rev-parse --show-toplevel; git status --short; .venv/bin/python --version'
+```
+
+After the local migration, Ubuntu runs from `D:\WSL\Ubuntu\ext4.vhdx` with
+unchanged Linux paths. Do not use `D:\WSL\Backups` or `/mnt/d/...` as the main
+repository, or recreate the old C-drive compatibility disk link. Keep the C-drive
+WSL program components. Use [local environment gates](local-wsl-environment.md)
+to check service connections and startup; check Docker separately if required.
+
 ## VS Code Opens An Empty File
 
 Common cause: VS Code opened a single wrong-path file instead of the WSL project

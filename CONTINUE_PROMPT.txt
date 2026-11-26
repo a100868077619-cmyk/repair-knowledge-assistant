@@ -12,12 +12,21 @@ upload file to OSS -> FC ingest task -> parse latest -> sync chunks -> refresh t
 Project root:
 /home/hj/projects/repair-knowledge-assistant
 
+Local environment (migration confirmed 2026-10-05):
+- Ubuntu running disk: D:\WSL\Ubuntu\ext4.vhdx; direct D-drive cold startup is confirmed.
+- Linux paths remain unchanged; do not use /mnt/d/... as the main repository.
+- D:\WSL\Backups is the complete backup directory, not runtime or source.
+- Keep WSL program components on C:; the old C-drive compatibility disk link is no longer needed.
+- Check Docker CLI and daemon status independently; do not infer readiness from migration.
+- From Windows run: wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc '...'
+- Record and preserve existing Git changes; use docs/operations/local-wsl-environment.md for startup gates.
+
 Important:
 - Do not rely on previous chat memory.
 - Do not request or expose secrets.
 - Use the configured Aliyun CLI in WSL when cloud verification is needed.
 - Keep PROJECT_HANDOFF.md updated after meaningful progress.
 - Keep NEXT_STEPS.md updated when immediate task order changes.
-- Start by running the API tests, then start ./scripts/start_cloud_web.sh.
+- Start by running the API tests. For migration/local startup checks with existing data, use ./scripts/start_local_web_loop.sh; use ./scripts/start_cloud_web.sh when OSS sync is intended.
 - Verify http://127.0.0.1:8080/health and http://127.0.0.1:8080/tasks.
 - Do not start 100GB ingestion yet; keep working on the small real cloud loop.

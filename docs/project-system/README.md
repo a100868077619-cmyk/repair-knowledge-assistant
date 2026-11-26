@@ -159,6 +159,9 @@ stable.
 ## Operational Guardrails
 
 - Runtime and WSL recovery notes live in `docs/operations/`.
+- Current local D-drive migration facts, unchanged Linux main repository,
+  backup boundaries, and startup gates:
+  [local-wsl-environment.md](../operations/local-wsl-environment.md).
 - Common WSL, PDF, VS Code, and local loop failures live in
   `docs/operations/troubleshooting.md`.
 - AI code safety, dependency review, secret handling, and fallback rules live in

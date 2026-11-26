@@ -16,6 +16,28 @@ for mechanics:
 - return source file, page range, original text, and page images when available
 - reject or downgrade answers when evidence is missing, damaged, or mismatched
 
+## Parent Product And Repository Boundary
+
+User-confirmed on 2026-10-09: `repair-ai-middle-platform` is the parent business
+product. Its authoritative WSL repository is
+`/home/hj/work/repair-ai-middle-platform`. This repository provides the repair
+knowledge and evidence capability embedded in that product through its knowledge
+gateway; the repositories and service runtimes remain separate.
+
+- Implement middle-platform business pages, work orders, procurement, inventory,
+  customers, vehicles, settlement, reminders, and knowledge-entry/asset integration
+  in the middle-platform repository.
+- Change this repository when the task concerns its catalogs, parsing, retrieval,
+  evidence API, or source reader.
+- Keep the business-facing knowledge entry inside the middle platform. Do not
+  replace it with a standalone-site redirect unless the user explicitly requests
+  that. Preserve existing local/demo clients and source-reading surfaces.
+- Before middle-platform work, read its `AGENTS.md`, `docs/CURRENT_SPRINT.md`,
+  relevant source/tests, and existing Git diff from that WSL root.
+- Keep middle-platform state, configuration, deployment details, and priorities
+  in its own authoritative documents. Record only this integration boundary and
+  this knowledge service's own state here.
+
 ## Required Startup Reading
 
 For a new session, read these files first and treat them as durable memory:
@@ -34,6 +56,14 @@ unless the user explicitly says the files are stale.
 
 - Work WSL-first in `/home/hj/projects/repair-knowledge-assistant`.
 - Preferred Python runtime: `.venv/bin/python`.
+- Ubuntu's running disk is `D:\WSL\Ubuntu\ext4.vhdx`; the Linux repository
+  path is unchanged. `D:\WSL\Backups` is the complete backup directory, not
+  a runtime or source checkout. Keep WSL program components on C:.
+- D-drive cold startup is confirmed; do not restore the old C-drive disk link
+  or relocate this repository to `/mnt/d/...`.
+- Check Docker installation and daemon connectivity separately when needed;
+  WSL migration does not prove Docker readiness. See
+  `docs/operations/local-wsl-environment.md` for the environment and local gates.
 - Do not commit or paste secrets.
 - Do not start full 100GB ingestion unless explicitly requested.
 - Do not perform unrelated refactors.
@@ -46,6 +76,16 @@ Use commands from the WSL repository root:
 cd /home/hj/projects/repair-knowledge-assistant
 .venv/bin/python -m unittest ...
 ```
+
+From Windows, use the verified repository as the explicit WSL working directory:
+
+```powershell
+wsl -d Ubuntu --cd /home/hj/projects/repair-knowledge-assistant --exec bash -lc 'pwd; git rev-parse --show-toplevel; git status --short'
+```
+
+Run development, Git, tests, and builds in that Linux repository. Preserve
+existing changes. Windows viewing copies and WSL program paths are not migration
+targets; local disk migration does not change cloud deployment settings.
 
 ## AI Safety And Scope Rules
 
@@ -83,11 +123,20 @@ Treat AI-generated code as untrusted until it is read, scoped, and tested.
 The project is moving from keyword-only retrieval toward a stable repair
 knowledge architecture:
 
-- vehicle catalog: `config/catalog/vehicle_catalog.cn.nev.seed.json`
+- vehicle catalog (primary, full market): `config/catalog/vehicle_catalog.cn.full.seed.json`
+- vehicle catalog (NEV-only fallback seed): `config/catalog/vehicle_catalog.cn.nev.seed.json`
+- doc type controlled vocabulary: `config/catalog/doc_types.cn.json`
 - repair system tree: `config/catalog/repair_system_tree.cn.json`
 - material unit mapping: `config/catalog/material_mapping.schema.json`
 - query intent contract: `config/catalog/query_intent.schema.json`
 - truth policy: `docs/retrieval-truth-policy.md`
+
+Catalog scope decision (user, 2026-10-07): the vehicle catalog covers the
+full China market - domestic, joint-venture, import, and all fuel types
+(BEV/PHEV/EREV/FCEV plus gasoline/diesel/HEV). New-energy remains the
+deepest-curated segment; fuel-brand coverage comes from the surveyed
+skeleton in the full seed (brand/series/variant dimensions only, no
+third-party assets).
 
 Keep vehicle identity, repair intent, and concrete repair material units
 separate. Domain keywords may remain a fallback, but they are not the main
@@ -125,6 +174,9 @@ Current catalog/retrieval regression set:
   packages/verification/tests/test_evidence_verifier.py \
   infra/aliyun/tests/test_cloud_parse_worker.py \
   services/api-query/tests/test_api_query.py \
+  services/api-query/tests/test_full_scope_catalog.py \
+  services/api-query/tests/test_catalog_tree.py \
+  services/api-query/tests/test_manual_outline.py \
   services/fc-oss-ingest/tests/test_handler.py
 ```
 
