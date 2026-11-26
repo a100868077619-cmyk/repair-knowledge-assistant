@@ -167,22 +167,45 @@ class LocalRetriever:
         query: str,
         filters: dict[str, str | None] | None = None,
         top_k: int = 5,
+        allowed_document_ids: set[str] | frozenset[str] | None = None,
     ) -> list[RetrievalResult]:
         query_tokens = _tokenize(query)
         query_terms = _tokenize_in_order(query)
         query_normalized = " ".join(query_terms)
-        token_index = self._ensure_token_index()
+        if allowed_document_ids is None:
+            search_chunks = self.chunks
+            token_index = self._ensure_token_index()
+        else:
+            # Do not tokenize or score content from any document outside the
+            # caller's explicit allowlist. This path intentionally avoids the
+            # global all-document token cache.
+            allowed_ids = frozenset(
+                value.strip()
+                for value in allowed_document_ids
+                if isinstance(value, str) and value.strip()
+            )
+            search_chunks = [
+                chunk
+                for chunk in self.chunks
+                if _document_id_for_chunk(chunk) in allowed_ids
+            ]
+            token_index = []
+            for chunk in search_chunks:
+                text = _searchable_text(chunk)
+                terms = _tokenize_in_order(text)
+                token_index.append(
+                    (text, set(terms), terms, _compact_match_text(text), " ".join(terms))
+                )
         results = [
             self._score_chunk(
                 chunk, query, query_tokens, query_terms,
                 text, text_tokens, text_terms, compact_text, normalized_text, query_normalized,
             )
-            for chunk, (text, text_tokens, text_terms, compact_text, normalized_text) in zip(self.chunks, token_index)
+            for chunk, (text, text_tokens, text_terms, compact_text, normalized_text) in zip(search_chunks, token_index)
             if _matches_filters(chunk, filters or {})
         ]
         useful_results = [result for result in results if result.score > 0]
         return sorted(useful_results, key=lambda item: item.score, reverse=True)[:top_k]
-
     def _score_chunk(
         self,
         chunk: dict[str, Any],
@@ -221,6 +244,18 @@ class LocalRetriever:
             score=score,
             matched_terms=matched_terms,
         )
+
+
+def _document_id_for_chunk(chunk: dict[str, Any]) -> str:
+    direct = str(chunk.get("document_id") or "").strip()
+    if direct:
+        return direct
+    metadata = chunk.get("metadata")
+    if isinstance(metadata, dict):
+        registry = metadata.get("document_registry")
+        if isinstance(registry, dict):
+            return str(registry.get("document_id") or "").strip()
+    return ""
 
 
 def _matches_filters(chunk: dict[str, Any], filters: dict[str, str | None]) -> bool:
@@ -474,6 +509,10 @@ def _keyword_field_bonus(query_tokens: set[str], chunk: dict[str, Any]) -> float
     if query_tokens & {"fault", "code", "dtc"}:
         if chunk.get("chunk_type") == "fault_code" or chunk.get("doc_type") == "fault_code":
             bonus += 1.0
+        # Prefer a fault-code chunk from a document classified specifically as a
+        # fault-code reference over a fault-code fragment inside a general manual.
+        if chunk.get("chunk_type") == "fault_code" and chunk.get("doc_type") == "fault_code":
+            bonus += 0.5
     if query_tokens & {"wiring", "connector", "pin", "fuse", "relay", "电路", "端子图", "端子", "插头", "针脚"}:
         if chunk.get("chunk_type") == "wiring":
             bonus += 0.9

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CASES_PATH = ROOT / "scripts" / "tests" / "fixtures" / "retrieval_benchmark.jsonl"
 sys.path.insert(0, str(ROOT / "packages" / "retriever"))
 
 from retriever import LocalRetriever
@@ -59,6 +60,8 @@ def run_benchmark(
 
 
 def _evaluate_case(case: dict[str, Any], results: list[dict[str, Any]]) -> BenchmarkOutcome:
+    if "source_priority_min" in case:
+        return BenchmarkOutcome(case["case_id"], False, "deprecated_priority_field:use_max_source_priority")
     if not results:
         return BenchmarkOutcome(case["case_id"], False, "no_results")
 
@@ -82,6 +85,16 @@ def _evaluate_case(case: dict[str, Any], results: list[dict[str, Any]]) -> Bench
     expected_page = case.get("expected_page_start")
     if expected_page is not None and top.get("page_start") != expected_page:
         return _fail(case, top, f"page_start_mismatch:{top.get('page_start')}")
+
+    max_source_priority = case.get("max_source_priority")
+    if max_source_priority is not None:
+        if isinstance(max_source_priority, bool) or not isinstance(max_source_priority, int) or not 1 <= max_source_priority <= 5:
+            return _fail(case, top, "invalid_max_source_priority")
+        source_priority = top.get("source_priority")
+        if isinstance(source_priority, bool) or not isinstance(source_priority, int) or not 1 <= source_priority <= 5:
+            return _fail(case, top, "source_priority_missing_or_invalid")
+        if source_priority > max_source_priority:
+            return _fail(case, top, f"source_priority_too_weak:{source_priority}>{max_source_priority}")
 
     return BenchmarkOutcome(
         case_id=case["case_id"],
@@ -112,7 +125,7 @@ def main() -> None:
     parser.add_argument(
         "--cases",
         type=Path,
-        default=ROOT / "data" / "benchmark" / "retrieval_benchmark.jsonl",
+        default=DEFAULT_CASES_PATH,
     )
     parser.add_argument("--top-k", type=int, default=5)
     args = parser.parse_args()

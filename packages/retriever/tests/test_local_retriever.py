@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -682,6 +683,58 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(results[0].chunk["page_start"], 10)
 
 
+    def test_fault_code_document_beats_fault_code_fragment_in_general_manual(self) -> None:
+        chunks = [
+            {
+                "chunk_id": "chk_smoke_fault_code_fragment",
+                "document_id": "doc_b48_pdf_smoke",
+                "chunk_type": "fault_code",
+                "text": (
+                    "BMW B48 PDF smoke\nEngine oil service\nCapacity with filter: 5.25 L\n"
+                    "Fault code P0171\nCheck intake leaks and fuel trim values."
+                ),
+                "source_file": "b48-pdf-smoke.pdf",
+                "source_uri": "oss://repair-knowledge-dev/raw/bmw/2020/b48/b48-pdf-smoke.pdf",
+                "page_start": 1,
+                "page_end": 1,
+                "section_title": "BMW B48 PDF smoke",
+                "brand": "BMW",
+                "year": "2020",
+                "engine": "B48",
+                "doc_type": "repair_manual",
+                "metadata": {"detected_values": {"fault_codes": ["P0171"]}},
+            },
+            {
+                "chunk_id": "chk_dedicated_fault_code",
+                "document_id": "doc_b48_fault_codes",
+                "chunk_type": "fault_code",
+                "text": (
+                    "Fault code P0171\nSystem too lean.\n"
+                    "Check intake leaks, crankcase ventilation, fuel trim values, "
+                    "and mass air flow sensor readings."
+                ),
+                "source_file": "b48-fault-codes.txt",
+                "source_uri": "oss://repair-knowledge/raw/bmw/2020/b48-fault-codes.txt",
+                "page_start": 1,
+                "page_end": 1,
+                "section_title": "Fault code P0171",
+                "brand": "BMW",
+                "year": "2020",
+                "engine": "B48",
+                "doc_type": "fault_code",
+                "metadata": {"detected_values": {"fault_codes": ["P0171"]}},
+            },
+        ]
+        results = LocalRetriever(chunks).search(
+            "BMW B48 P0171 fuel trim fault code",
+            filters={"brand": "BMW", "year": "2020", "engine": "B48"},
+            top_k=2,
+        )
+
+        self.assertEqual([result.chunk["chunk_id"] for result in results], [
+            "chk_dedicated_fault_code",
+            "chk_smoke_fault_code_fragment",
+        ])
     def test_hybrid_rerank_prefers_specific_torque_chunk_over_broader_procedure(self) -> None:
         chunks = [
             {
@@ -730,6 +783,42 @@ class LocalRetrieverTest(unittest.TestCase):
         self.assertEqual(len(results), 2)
         self.assertEqual(results[0].chunk["chunk_id"], "chk_torque")
         self.assertGreater(results[0].score, results[1].score)
+
+
+    def test_allowlist_filters_before_tokenizing_or_scoring(self) -> None:
+        chunks = [
+            {
+                "chunk_id": "unauthorized-first",
+                "document_id": "doc-unauthorized",
+                "chunk_type": "repair_step",
+                "text": "oil capacity service procedure",
+            },
+            {
+                "chunk_id": "authorized-second",
+                "document_id": "doc-authorized",
+                "chunk_type": "repair_step",
+                "text": "oil capacity service procedure",
+            },
+        ]
+        retriever = LocalRetriever(chunks)
+        visited: list[str] = []
+
+        def tracked_searchable_text(chunk):
+            visited.append(chunk["document_id"])
+            return chunk["text"]
+
+        with patch(
+            "retriever.local_retriever._searchable_text",
+            side_effect=tracked_searchable_text,
+        ):
+            results = retriever.search(
+                "oil capacity service procedure",
+                top_k=1,
+                allowed_document_ids=frozenset({"doc-authorized"}),
+            )
+
+        self.assertEqual(visited, ["doc-authorized"])
+        self.assertEqual([result.chunk["document_id"] for result in results], ["doc-authorized"])
 
 
 if __name__ == "__main__":
