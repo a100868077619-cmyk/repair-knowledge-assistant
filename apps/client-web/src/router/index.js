@@ -6,6 +6,7 @@ import ModelView from "../views/ModelView.vue";
 import SearchView from "../views/SearchView.vue";
 import ReaderView from "../views/ReaderView.vue";
 import TechnicalCardView from "../views/TechnicalCardView.vue";
+import TenantWorkspaceView from "../views/TenantWorkspaceView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -17,5 +18,6 @@ export const router = createRouter({
     { path: "/search", name: "search", component: SearchView },
     { path: "/reader/:chunkId", name: "reader", component: ReaderView },
     { path: "/card", name: "technical-card", component: TechnicalCardView },
+    { path: "/tenant", name: "tenant-workspace", component: TenantWorkspaceView },
   ],
 });

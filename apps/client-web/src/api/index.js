@@ -139,3 +139,75 @@ export function rawDocSearch(query, scope = {}) {
   }
   return request(`/raw-docs/search?${params}`);
 }
+
+/* ---------------------------------------------------------------------------
+ * 独立租户工作区（第三阶段最小产品）。
+ * 演示身份仅在本机回环 demo 门禁开启时可用；生产租户入口需网关断言接口，
+ * 该接口未就绪前 /tenant/workspace/*（非 demo）一律 503 fail-closed。
+ * ------------------------------------------------------------------------ */
+
+/** 演示身份名册（含 active=false 的已退出成员，用于验证撤权路径）。 */
+export function getDemoDirectory() {
+  return request("/tenant/workspace/demo/directory");
+}
+
+/** 统一的租户工作区调用：demo 模式带 demo_member；视图不直接拼 fetch。 */
+export function tenantWorkspace(route, payload = {}, { demoMember } = {}) {
+  return request(`/tenant/workspace/demo/${route}`, {
+    method: "POST",
+    body: JSON.stringify({ demo_member: demoMember || "", ...payload }),
+  });
+}
+
+export function tenantIdentity(demoMember) {
+  return tenantWorkspace("identity", {}, { demoMember });
+}
+
+export function createTenantTask(demoMember, task) {
+  return tenantWorkspace("tasks/create", task, { demoMember });
+}
+
+export function listTenantTasks(demoMember) {
+  return tenantWorkspace("tasks/list", {}, { demoMember });
+}
+
+export function getTenantTask(demoMember, taskId) {
+  return tenantWorkspace("tasks/get", { task_id: taskId }, { demoMember });
+}
+
+export function addTenantTaskFact(demoMember, taskId, text, sourceRef = "") {
+  return tenantWorkspace(
+    "tasks/facts",
+    { task_id: taskId, text, source_ref: sourceRef },
+    { demoMember },
+  );
+}
+
+export function addTenantTaskPending(demoMember, taskId, text) {
+  return tenantWorkspace("tasks/pending/add", { task_id: taskId, text }, { demoMember });
+}
+
+export function resolveTenantTaskPending(demoMember, taskId, itemId) {
+  return tenantWorkspace("tasks/pending/resolve", { task_id: taskId, item_id: itemId }, { demoMember });
+}
+
+export function setTenantTaskProgress(demoMember, taskId, chunkId) {
+  return tenantWorkspace("tasks/progress", { task_id: taskId, chunk_id: chunkId }, { demoMember });
+}
+
+export function handoffTenantTask(demoMember, taskId, toMemberId) {
+  return tenantWorkspace("tasks/handoff", { task_id: taskId, to_member_id: toMemberId }, { demoMember });
+}
+
+export function buildTenantTaskCard(demoMember, payload) {
+  return tenantWorkspace("card", payload, { demoMember });
+}
+
+/** 通过受控原页入口打开：后端按渠道/租户许可判定并记录用量回执。 */
+export function openTenantOriginalWindow(demoMember, ossKey, taskId = "") {
+  return tenantWorkspace("open-original", { task_id: taskId, oss_key: ossKey }, { demoMember });
+}
+
+export function tenantUsageSummary(demoMember) {
+  return tenantWorkspace("usage-summary", {}, { demoMember });
+}

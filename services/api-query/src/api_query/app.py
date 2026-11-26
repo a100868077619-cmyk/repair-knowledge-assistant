@@ -26,6 +26,23 @@ sys.path.insert(0, str(ROOT / "packages" / "observability"))
 sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 
 from catalog import load_catalog, load_doc_type_catalog, load_repair_catalog, match_repair_intent, parse_query_intent
+from api_query.tenant_workspace import (
+    ASSERTION_HEADER,
+    CHANNEL_INDEPENDENT,
+    CHANNEL_MIDDLE_PLATFORM,
+    DEMO_CHANNEL,
+    DEMO_LICENSES,
+    TenantTaskStore,
+    TenantWorkspaceError,
+    UsageLedger,
+    WORKSPACE_DATA_DIRNAME,
+    demo_members_payload,
+    evaluate_document_license,
+    has_knowledge_entitlement,
+    parse_tenant_assertion,
+    resolve_demo_identity,
+    validate_demo_handoff_target,
+)
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 SUPPORTED_UPLOAD_SUFFIXES = {
@@ -79,6 +96,19 @@ def create_handler(chunks_path: Path):
         "repair_entity_registry": repair_entity_registry,
     }
     root = chunks_path.resolve().parents[2] if "data" in chunks_path.parts else Path.cwd()
+
+    # Independent-tenant workspace (phase 3): assertion-gated temp repair
+    # tasks + usage receipts. Demo identities are loopback-gated; the
+    # production-shaped assertion channel stays fail-closed until a real
+    # gateway interface exists.
+    workspace_base_override = os.environ.get("TENANT_WORKSPACE_DATA_DIR", "").strip()
+    tenant_workspace_dir = (
+        Path(workspace_base_override)
+        if workspace_base_override
+        else root / "data" / WORKSPACE_DATA_DIRNAME
+    )
+    tenant_tasks = TenantTaskStore(tenant_workspace_dir)
+    tenant_usage = UsageLedger(tenant_workspace_dir)
 
     class QueryHandler(BaseHTTPRequestHandler):
         server_version = "RepairQueryAPI/0.1"
@@ -331,6 +361,51 @@ def create_handler(chunks_path: Path):
                     )
                 return
 
+            if parsed.path == "/tenant/workspace/demo/directory":
+                access_error = _tenant_workspace_demo_gate(self)
+                if access_error is not None:
+                    status, error_code = access_error
+                    self._send_json(status, {"error": error_code})
+                    return
+                self._send_json(HTTPStatus.OK, demo_members_payload())
+                return
+
+            if parsed.path == "/tenant/workspace/demo/open-original":
+                # GET 形态供手机端 window.open 直开原页；许可拒绝时返回
+                # JSON 错误态（与 POST 相同的许可判定与用量回执）。
+                access_error = _tenant_workspace_demo_gate(self)
+                if access_error is not None:
+                    status, error_code = access_error
+                    self._send_json(status, {"error": error_code})
+                    return
+                query = parse_qs(parsed.query)
+                payload = {
+                    "demo_member": (query.get("demo_member") or [""])[0],
+                    "task_id": (query.get("task_id") or [""])[0],
+                    "oss_key": (query.get("oss_key") or [""])[0],
+                    "base": (query.get("base") or [""])[0],
+                }
+                try:
+                    context = resolve_demo_identity(payload["demo_member"])
+                except TenantWorkspaceError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": exc.code, "message": exc.message})
+                    return
+                try:
+                    self._tenant_workspace_open_original(context, payload, payload["task_id"])
+                except TenantWorkspaceError as exc:
+                    self._send_json(
+                        _tenant_workspace_error_status(exc.code),
+                        {"error": exc.code, "message": exc.message},
+                    )
+                except LookupError:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "tenant_workspace_content_missing"})
+                except Exception:
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": "tenant_workspace_request_failed"},
+                    )
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
         def do_POST(self) -> None:
@@ -442,6 +517,9 @@ def create_handler(chunks_path: Path):
                     )
                 return
 
+            if parsed.path.startswith("/tenant/workspace/"):
+                self._handle_tenant_workspace_post(parsed.path)
+                return
 
             if parsed.path != "/query":
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
@@ -474,6 +552,296 @@ def create_handler(chunks_path: Path):
                     HTTPStatus.INTERNAL_SERVER_ERROR,
                     {"error": f"Internal server error: {exc}"},
                 )
+
+        def _tenant_workspace_context(self, path: str, payload: dict[str, Any]):
+            """Resolve the tenant assertion for one workspace request.
+
+            Demo routes use the isolated demo directory and stay loopback-only.
+            Production-shaped routes require the internal bearer token AND a
+            gateway assertion header; both are fail-closed when absent, so
+            real tenant opening stays blocked until a gateway interface exists.
+            """
+            route = path[len("/tenant/workspace/"):]
+            if route.startswith("demo/"):
+                gate = _tenant_workspace_demo_gate(self)
+                if gate is not None:
+                    return None, gate
+                try:
+                    return resolve_demo_identity(str(payload.get("demo_member") or "")), None
+                except TenantWorkspaceError as exc:
+                    return None, (HTTPStatus.FORBIDDEN, exc.code)
+            auth_error = _tenant_workspace_internal_auth_error(
+                self.headers.get("Authorization", "")
+            )
+            if auth_error is not None:
+                return None, auth_error
+            try:
+                return parse_tenant_assertion(self.headers.get(ASSERTION_HEADER, "")), None
+            except TenantWorkspaceError as exc:
+                return None, (HTTPStatus.UNAUTHORIZED, exc.code)
+
+        def _handle_tenant_workspace_post(self, path: str) -> None:
+            try:
+                payload = self._read_json()
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            context, gate = self._tenant_workspace_context(path, payload)
+            if context is None:
+                status, error_code = gate
+                self._send_json(status, {"error": error_code})
+                return
+            route = path[len("/tenant/workspace/"):].rstrip("/")
+            if route.startswith("demo/"):
+                route = route[len("demo/"):]
+            if payload.get("expected_version") is not None:
+                context = {**context, "expected_version": payload.get("expected_version")}
+            try:
+                response = self._tenant_workspace_action(route, context, payload)
+                if response is not None:
+                    self._send_json(HTTPStatus.OK, response)
+            except TenantWorkspaceError as exc:
+                self._send_json(
+                    _tenant_workspace_error_status(exc.code),
+                    {"error": exc.code, "message": exc.message},
+                )
+            except LookupError:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "tenant_workspace_content_missing"})
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": "tenant_workspace_request_failed"},
+                )
+
+        def _tenant_workspace_action(
+            self, route: str, context: dict[str, Any], payload: dict[str, Any]
+        ) -> dict[str, Any] | None:
+            task_id = str(payload.get("task_id") or "")
+            if route == "identity":
+                return {
+                    "schema_version": "tenant-workspace.identity.v1",
+                    "tenant": {
+                        "tenant_id": context["tenant_id"],
+                        "tenant_name": context["tenant_name"],
+                        "subscription_state": context["subscription_state"],
+                    },
+                    "store": {
+                        "store_id": context["store_id"],
+                        "store_name": context["store_name"],
+                    },
+                    "member": {
+                        "member_id": context["member_id"],
+                        "member_name": context["member_name"],
+                        "roles": context["roles"],
+                    },
+                    "entitlements": {
+                        "knowledge_base": has_knowledge_entitlement(context),
+                    },
+                    "channel": context["channel"],
+                    "demo_mode": context["channel"] == DEMO_CHANNEL,
+                    "notices": (
+                        [
+                            "演示身份：仅限本机回环访问的隔离模拟，不是生产租户接口；"
+                            "实际租户开放需中台网关身份/权益接口就绪。"
+                        ]
+                        if context["channel"] == DEMO_CHANNEL
+                        else []
+                    ),
+                }
+            if route == "members":
+                if context["channel"] != DEMO_CHANNEL:
+                    # 成员名册属于网关能力；没有网关接口时 fail-closed，不伪造名册。
+                    raise TenantWorkspaceError(
+                        "tenant_member_directory_unavailable",
+                        "member directory requires the gateway assertion interface",
+                    )
+                return demo_members_payload()
+            if route == "tasks/create":
+                return tenant_tasks.create_task(context, payload)
+            if route == "tasks/list":
+                return tenant_tasks.list_tasks(context)
+            if route == "tasks/get":
+                return tenant_tasks.get_task(context, task_id)
+            if route == "tasks/facts":
+                return tenant_tasks.add_fact(context, task_id, payload)
+            if route == "tasks/pending/add":
+                return tenant_tasks.add_pending_item(context, task_id, payload)
+            if route == "tasks/pending/resolve":
+                return tenant_tasks.resolve_pending_item(
+                    context, task_id, str(payload.get("item_id") or "")
+                )
+            if route == "tasks/progress":
+                return tenant_tasks.set_progress(context, task_id, payload)
+            if route == "tasks/handoff":
+                validate_target = None
+                if context["channel"] == DEMO_CHANNEL:
+                    # 演示模式：目标成员按隔离模拟目录校验（同租户、在职）。
+                    validate_target = lambda member_id: validate_demo_handoff_target(
+                        member_id, context["tenant_id"]
+                    )
+                return tenant_tasks.handoff_task(context, task_id, payload, validate_target)
+            if route == "tasks/share":
+                return tenant_tasks.share_task(context, task_id, payload)
+            if route == "tasks/archive":
+                return tenant_tasks.archive_task(context, task_id)
+            if route == "tasks/link":
+                return tenant_tasks.link_external(context, task_id, payload)
+            if route == "card":
+                return self._tenant_workspace_card(context, payload, task_id)
+            if route == "open-original":
+                return self._tenant_workspace_open_original(context, payload, task_id)
+            if route == "usage-summary":
+                return tenant_usage.summary(context)
+            raise ValueError(f"Unknown tenant workspace route: {route}")
+
+        def _tenant_workspace_card(
+            self, context: dict[str, Any], payload: dict[str, Any], task_id: str
+        ) -> dict[str, Any]:
+            if not has_knowledge_entitlement(context):
+                raise TenantWorkspaceError(
+                    "tenant_entitlement_missing", "knowledge-base entitlement is required"
+                )
+            if context["subscription_state"] != "active":
+                # 订阅到期与单份资料许可到期是两种状态，分开拒绝、分开展示。
+                raise TenantWorkspaceError(
+                    "tenant_subscription_expired", "tenant subscription has expired"
+                )
+            task = tenant_tasks.get_task(context, task_id)
+            brand_id = str(payload.get("brand_id") or "")
+            series_id = str(payload.get("series_id") or "")
+            doc_type = str(payload.get("doc_type") or "")
+            intent_text = str(payload.get("intent_text") or "").strip()
+            if brand_id != task["vehicle"]["brand_id"] or series_id != task["vehicle"]["series_id"]:
+                raise TenantWorkspaceError(
+                    "tenant_task_vehicle_mismatch",
+                    "card request vehicle does not match the task vehicle",
+                )
+            if not doc_type and not intent_text:
+                raise ValueError("doc_type or intent_text is required for a technical card")
+            operation_id = str(payload.get("operation_id") or "").strip()
+            if not operation_id:
+                operation_id = f"auto_{uuid.uuid4().hex}"
+            fingerprint = tenant_usage.fingerprint_request(
+                {
+                    "task_id": task_id,
+                    "brand_id": brand_id,
+                    "series_id": series_id,
+                    "doc_type": doc_type,
+                    "intent_text": intent_text,
+                }
+            )
+
+            def build() -> dict[str, Any]:
+                card = _technical_card_payload(
+                    {
+                        "brand_id": brand_id,
+                        "series_id": series_id,
+                        "doc_type": doc_type,
+                        "intent_text": intent_text,
+                    },
+                    _run_query_pipeline,
+                )
+                card["tenant_context"] = {
+                    "tenant_id": context["tenant_id"],
+                    "store_id": context["store_id"],
+                    "member_id": context["member_id"],
+                    "task_id": task_id,
+                    "subscription_state": context["subscription_state"],
+                }
+                # 独立端当前没有逐来源许可判定接口：如实标记，不伪装已授权。
+                card["source_license_state"] = "not_recorded"
+                card.setdefault("notices", []).append(
+                    "独立端演示：本次卡片未附逐来源许可判定（not_recorded）；"
+                    "生产开放前须由网关按 source-candidates + authorized-content 流程给出允许清单。"
+                )
+                return card
+
+            try:
+                card, usage = tenant_usage.run_deduplicated(
+                    operation_id,
+                    fingerprint,
+                    build,
+                    kind="card_build",
+                    context=context,
+                )
+            except Exception:
+                tenant_usage.record_event(
+                    kind="card_build",
+                    outcome="failed",
+                    context=context,
+                    operation_id=operation_id,
+                    task_id=task_id,
+                )
+                raise
+            tenant_usage.record_event(
+                kind="card_build",
+                outcome="success",
+                context=context,
+                operation_id=operation_id,
+                task_id=task_id,
+                deduplicated=bool(usage.get("deduplicated")),
+            )
+            card["usage"] = usage
+            return card
+
+        def _tenant_workspace_open_original(
+            self, context: dict[str, Any], payload: dict[str, Any], task_id: str
+        ) -> None:
+            if not has_knowledge_entitlement(context):
+                tenant_usage.record_event(
+                    kind="manual_open", outcome="denied", context=context,
+                    task_id=task_id, detail="tenant_entitlement_missing",
+                )
+                raise TenantWorkspaceError(
+                    "tenant_entitlement_missing", "knowledge-base entitlement is required"
+                )
+            oss_key = str(payload.get("oss_key") or "").strip()
+            if not oss_key:
+                raise ValueError("oss_key is required")
+            channel = (
+                CHANNEL_INDEPENDENT if context["channel"] != CHANNEL_MIDDLE_PLATFORM else CHANNEL_MIDDLE_PLATFORM
+            )
+            decision = evaluate_document_license(
+                DEMO_LICENSES.get(oss_key), context=context, channel=channel
+            )
+            if decision["state"] != "active":
+                tenant_usage.record_event(
+                    kind="manual_open", outcome="denied", context=context,
+                    task_id=task_id, document_key=oss_key, detail=decision["state"],
+                )
+                raise TenantWorkspaceError(
+                    decision["state"],
+                    "document is not licensed for this channel/tenant (fail-closed)",
+                )
+            if context["subscription_state"] != "active":
+                tenant_usage.record_event(
+                    kind="manual_open", outcome="denied", context=context,
+                    task_id=task_id, document_key=oss_key, detail="tenant_subscription_expired",
+                )
+                raise TenantWorkspaceError(
+                    "tenant_subscription_expired", "tenant subscription has expired"
+                )
+            base = str(payload.get("base") or "")
+            try:
+                self._serve_raw_doc(oss_key, base)
+            except LookupError:
+                tenant_usage.record_event(
+                    kind="manual_open", outcome="no_content", context=context,
+                    task_id=task_id, document_key=oss_key,
+                )
+                raise
+            except Exception:
+                tenant_usage.record_event(
+                    kind="manual_open", outcome="failed", context=context,
+                    task_id=task_id, document_key=oss_key,
+                )
+                raise
+            tenant_usage.record_event(
+                kind="manual_open", outcome="success", context=context,
+                task_id=task_id, document_key=oss_key,
+            )
 
         def _handle_upload(self) -> None:
             try:
@@ -1871,6 +2239,62 @@ def _technical_card_demo_access_error_for_handler(handler: Any) -> tuple[HTTPSta
     except (AttributeError, IndexError, TypeError):
         return (HTTPStatus.SERVICE_UNAVAILABLE, "technical_card_demo_context_unavailable")
     return _technical_card_demo_access_error(client_address, server_address)
+
+
+def _tenant_workspace_demo_gate(handler: Any) -> tuple[HTTPStatus, str] | None:
+    """Independent-tenant demo gate: env flag + loopback only (isolated)."""
+    if os.environ.get("TENANT_WORKSPACE_DEMO_MODE", "").strip().lower() not in {"1", "true"}:
+        return (HTTPStatus.SERVICE_UNAVAILABLE, "tenant_workspace_demo_mode_disabled")
+    if not _technical_card_demo_request_allowed(
+        handler.client_address[0], handler.server.server_address[0]
+    ):
+        return (HTTPStatus.FORBIDDEN, "tenant_workspace_demo_loopback_only")
+    return None
+
+
+def _tenant_workspace_internal_auth_error(
+    authorization_header: str,
+) -> tuple[HTTPStatus, str] | None:
+    """Production-shaped workspace gate: internal bearer token, fail-closed
+    when unconfigured (actual tenant opening stays blocked without a gateway)."""
+    expected = os.environ.get("TENANT_WORKSPACE_INTERNAL_TOKEN", "").strip()
+    if not expected:
+        return (HTTPStatus.SERVICE_UNAVAILABLE, "tenant_workspace_auth_unconfigured")
+    scheme, separator, supplied = str(authorization_header or "").partition(" ")
+    if (
+        not separator
+        or scheme.lower() != "bearer"
+        or not supplied.strip()
+        or not hmac.compare_digest(supplied.strip(), expected)
+    ):
+        return (HTTPStatus.UNAUTHORIZED, "tenant_workspace_unauthorized")
+    return None
+
+
+_TENANT_WORKSPACE_ERROR_STATUS = {
+    "tenant_assertion_invalid": HTTPStatus.BAD_REQUEST,
+    "tenant_member_not_active": HTTPStatus.FORBIDDEN,
+    "tenant_entitlement_missing": HTTPStatus.FORBIDDEN,
+    "tenant_subscription_expired": HTTPStatus.FORBIDDEN,
+    "license_expired": HTTPStatus.FORBIDDEN,
+    "license_channel_not_licensed": HTTPStatus.FORBIDDEN,
+    "license_tenant_not_licensed": HTTPStatus.FORBIDDEN,
+    "license_not_recorded": HTTPStatus.FORBIDDEN,
+    "tenant_task_not_found": HTTPStatus.NOT_FOUND,
+    "tenant_task_not_visible": HTTPStatus.NOT_FOUND,
+    "tenant_task_version_stale": HTTPStatus.CONFLICT,
+    "tenant_task_vehicle_mismatch": HTTPStatus.CONFLICT,
+    "tenant_operation_conflict": HTTPStatus.CONFLICT,
+    "tenant_operation_retry_needed": HTTPStatus.CONFLICT,
+    "tenant_member_directory_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+    "tenant_workspace_auth_unconfigured": HTTPStatus.SERVICE_UNAVAILABLE,
+    "demo_member_unknown": HTTPStatus.FORBIDDEN,
+    "demo_member_required": HTTPStatus.BAD_REQUEST,
+}
+
+
+def _tenant_workspace_error_status(code: str) -> HTTPStatus:
+    return _TENANT_WORKSPACE_ERROR_STATUS.get(code, HTTPStatus.BAD_REQUEST)
 
 
 def _technical_card_metadata_field_matches(value: Any, expected: str) -> bool:

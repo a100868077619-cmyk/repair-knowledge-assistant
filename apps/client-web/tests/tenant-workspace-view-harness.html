@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>独立租户工作区 浏览器验收 harness</title>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+/* 真实视图 + 真实 API（vite 代理 → 本机 Python 服务）的端到端 harness。
+ * 场景：身份加载 → 建任务 → 真实检索生成技术卡 → 用量回执 →
+ * 许可拒绝态（仅中台渠道）→ 跨租户不可见 → 缺权益拒绝。
+ * 结果 POST 到 resultPort；截图由测试驱动端保存。 */
+
+import { createApp, h } from "vue";
+import { RouterView } from "vue-router";
+import { router } from "/src/router/index.js";
+
+const params = new URLSearchParams(window.location.search);
+const resultPort = params.get("resultPort");
+const member = params.get("member") || "member-a1-boss";
+const scenario = params.get("scenario") || "full";
+
+const checks = {};
+const errors = [];
+function note(name, ok, detail = "") {
+  checks[name] = { ok: Boolean(ok), detail: String(detail || "").slice(0, 300) };
+  if (!ok) errors.push(`${name}: ${detail}`);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(predicate, timeoutMs, label) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    try {
+      last = predicate();
+      if (last) return last;
+    } catch (err) {
+      last = err;
+    }
+    await sleep(400);
+  }
+  throw new Error(`waitFor timeout: ${label}; last=${last}`);
+}
+
+function setInput(selector, value) {
+  const el = document.querySelector(selector);
+  if (!el) throw new Error(`missing element ${selector}`);
+  el.value = value;
+  el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+}
+
+function clickButton(selector) {
+  const el = document.querySelector(selector);
+  if (!el) throw new Error(`missing element ${selector}`);
+  el.click();
+}
+
+async function fetchJson(url, options = {}) {
+  const response = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  let body = null;
+  try { body = await response.json(); } catch { body = null; }
+  return { status: response.status, body };
+}
+
+async function run() {
+  router.push(`/tenant?member=${encodeURIComponent(member)}`);
+  await router.isReady();
+  const app = createApp({ render: () => h(RouterView) });
+  app.use(router);
+  app.mount("#app");
+
+  // ① 身份面板
+  await waitFor(
+    () => document.querySelector(".id-card"),
+    20000,
+    "identity panel",
+  );
+  note("identity_rendered", true, document.querySelector(".id-line")?.textContent || "");
+
+  if (scenario === "no-entitlement") {
+    // 缺权益成员：任务区不渲染，身份面板显示缺权益标签。
+    const missing = document.body.textContent.includes("缺知识库权益");
+    note("entitlement_denied_visible", missing, "identity shows 缺知识库权益");
+    await finish(missing ? "pass" : "fail");
+    return;
+  }
+
+  // ② 新建任务：品牌 → 车系（异步加载）→ 描述
+  await waitFor(
+    () => document.querySelector('select[aria-label="选择品牌"] option[value="brand.aion"]'),
+    30000,
+    "brand options",
+  );
+  setInput('select[aria-label="选择品牌"]', "brand.aion");
+  await waitFor(
+    () => Array.from(document.querySelectorAll('select[aria-label="选择车系"] option'))
+      .some((option) => option.textContent.trim() === "Y"),
+    20000,
+    "series options",
+  );
+  const seriesOption = Array.from(document.querySelectorAll('select[aria-label="选择车系"] option'))
+    .find((option) => option.textContent.trim() === "Y");
+  setInput('select[aria-label="选择车系"]', seriesOption.value);
+  setInput(".task-new input", "更换制动液");
+  await sleep(150); // Vue 的 DOM 补丁在微任务后刷新，disabled 状态要等一拍
+  note("form_values", true, JSON.stringify({
+    brand: document.querySelector('select[aria-label="选择品牌"]')?.value,
+    series: document.querySelector('select[aria-label="选择车系"]')?.value,
+    intent: document.querySelector(".task-new input")?.value,
+    disabled: document.querySelector(".task-new .btn-cta")?.disabled,
+  }));
+  clickButton(".task-new .btn-cta");
+  await sleep(2500);
+  const snapshotText = document.body.textContent.replace(/\s+/g, " ").slice(0, 600);
+  const errorText = document.querySelector(".error")?.textContent || "";
+  note("after_create_snapshot", true, `${snapshotText} | ERROR=${errorText}`);
+
+  // ③ 任务详情出现 → 生成技术卡（真实检索）
+  await waitFor(() => document.querySelector(".card-block .btn-cta"), 20000, "task detail");
+  const before = Date.now();
+  clickButton(".card-block .btn-cta");
+  // 只认真实完成标记：证据块或明确错误；静态提示元素不算。
+  await waitFor(
+    () => document.querySelector(".card-block .evidence") || document.querySelector(".card-block .error"),
+    90000,
+    "card evidence",
+  );
+  const evidenceCount = document.querySelectorAll(".evidence").length;
+  note("card_evidence_rendered", evidenceCount > 0, `evidence blocks=${evidenceCount}`);
+  const evidenceText = document.querySelector(".evidence .evi-text")?.textContent || "";
+  note("card_evidence_has_brake_content", /制动|刹车|制动液/.test(evidenceText), evidenceText.slice(0, 120));
+  const usageLine = Array.from(document.querySelectorAll(".card-block p"))
+    .map((p) => p.textContent).join(" ");
+  note("usage_receipt_visible", /用量回执/.test(usageLine), usageLine.slice(0, 120));
+  const elapsed = Date.now() - before;
+  note("card_build_latency_recorded", true, `${elapsed}ms`);
+
+  const pageImgCount = document.querySelectorAll(".evidence .img-row img").length;
+  note("page_images_or_notice", true, `imgs=${pageImgCount}`);
+
+  // ④ 原件区：许可拒绝（仅中台渠道文档）必须能用 fetch 复现 403 错误码
+  const taskMatch = window.location.search;
+  void taskMatch;
+  const ossKeyMiddleOnly = "raw/brand/aion/series/aion-v/year/2020/system/whole-vehicle/doc_type/repair_manual/保养操作/维护保养/A18售后专用件总成.html";
+  const denial = await fetchJson(
+    `/api/tenant/workspace/demo/open-original?demo_member=${encodeURIComponent(member)}&oss_key=${encodeURIComponent(ossKeyMiddleOnly)}`,
+  );
+  note(
+    "middle_platform_only_denied",
+    denial.status === 403 && denial.body && denial.body.error === "license_channel_not_licensed",
+    JSON.stringify(denial.body) || String(denial.status),
+  );
+
+  // ⑤ 跨租户隔离：tenant-b 成员看不到 tenant-a 的任务
+  const bDirectory = await fetchJson("/api/tenant/workspace/demo/directory");
+  const bMember = (bDirectory.body?.members || []).find((m) => m.tenant_id === "tenant-b" && m.active);
+  const bList = await fetchJson("/api/tenant/workspace/demo/tasks/list", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ demo_member: bMember ? bMember.member_id : "" }),
+  });
+  const bTaskCount = (bList.body?.tasks || []).length;
+  note("cross_tenant_task_invisible", bList.status === 200 && bTaskCount === 0, `tenant-b tasks=${bTaskCount}`);
+
+  // ⑥ full 场景到此结束：截图定格在技术卡证据页面。
+  // 缺权益拒绝态由独立场景（scenario=no-entitlement）以 member-no-ent 直入验证。
+  await finish(errors.length ? "fail" : "pass");
+}
+
+async function finish(status) {
+  await fetch(`http://127.0.0.1:${resultPort}/result`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, checks, errors }),
+  }).catch(() => {});
+}
+
+run().catch(async (err) => {
+  errors.push(String(err && err.message || err));
+  await finish("fail");
+});
+</script>
+</body>
+</html>

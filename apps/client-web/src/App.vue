@@ -51,8 +51,8 @@ function focusSearch() {
       <button type="button" @click="submitSearch">搜索</button>
     </div>
     <div class="top-right">
-      <!-- P2: real tenant context; P1 keeps the reserved slots -->
-      <span class="tenant-chip muted">租户 · 未登录（P2）</span>
+      <!-- P2: real tenant context; demo workspace stays loopback-only -->
+      <router-link class="tenant-chip muted" to="/tenant">独立租户工作区（演示）</router-link>
       <span class="muted">简体中文</span>
       <span class="avatar">客</span>
     </div>
