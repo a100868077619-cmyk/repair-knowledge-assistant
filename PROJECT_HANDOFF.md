@@ -3,6 +3,214 @@
 This file is the durable memory for Codex sessions. When a new chat, new computer,
 or compacted context starts, read this file first.
 
+## 独立租户最小产品与双入口（2026-11-26）
+
+"维修技术主动到工位"第三阶段完成知识库侧本地隔离验收。**任务指定的两份前置交接文档（`reports/proactive-knowledge-phase-1-handoff.md`、中台 `docs/saas/evidence/proactive-knowledge-phase-2-handoff.md`）在两仓均不存在**（全 worktree/历史/全文零命中）；阶段一候选改以工作树未提交改动为准（技术卡 1-14 批），开工时 177/177、收尾时全量 305/305 验证通过，未回退未覆盖。新增（全部为增量文件+app.py 增量路由块）：`services/api-query/src/api_query/tenant_workspace.py`（网关断言解析、隔离模拟身份目录、临时任务库、用量回执账本、许可四态判定）、`/tenant/workspace/*` 路由组（demo 回环门禁 + `TENANT_WORKSPACE_INTERNAL_TOKEN` 生产形门禁，未配置一律 503 fail-closed=实际租户开放保持阻断）、`apps/client-web` 独立租户工作区（`/tenant`：身份/选车建任务/技术卡/确认事实/待查项/同租户交接/原页受控打开，缺权益/订阅到期/许可到期分层展示）。回执：后端 46/46 新增、全量 305/305；客户端 31/31 + Vite 47 modules；浏览器端到端（真实 23,565 chunk 索引 + 真实视图 + 手机竖屏 375x812）通过，截图 `gui-test-screenshots/tenant-workspace-e2e-{full,no-ent}-375x812.png`。真实样本：埃安 Y 更换制动液=2 条真实 PDF 证据（P.3/P.1 各 1 页图）+ usage 回执；双入口共享同一 `_technical_card_payload` 管道。用量去重=`operation_id` 幂等（并发单次执行线程验证）；试用起算=每租户首次成功打开手册（失败/拒绝/无内容不触发）只读派生。完整矩阵 A-F、中台接口缺口清单（外部租户身份/权益网关、独立渠道逐来源许可判定、试用对账、工单关联、诊断调查渠道）、暂停/重开条件见 `reports/proactive-knowledge-phase-3-final.md`。未提交、未推送、未部署；演示许可表与模拟身份目录是测试资产，生产前必须整体替换。
+
+## 智谱开发舰队弃用封存（2026-11-17）
+
+业务负责人确认弃用智谱开发舰队，方案为「文档封存、零删除」。已核验无任何运行时组件需要停机：无 worker/harness 进程、无 cron/systemd/tmux 舰队条目、`rka-fleet-s4` 工作区已不存在；DEC-002-R1 受控通道从未启用、零消费，硬过期 2026-12-31 自然失效；智谱 API key 为 zcode CLI 日常编码共用，不随舰队撤销。S5 暂缓的恢复触发条件（并发 >8 会话或人审/合并成为瓶颈）作废，重启须全新提案。S4 证据（`reports/fleet/s4/`，只追加不覆盖）、`scripts/fleet/`、`packages/fleet_control/` 与契约/路线图文档全部保留。遗留已闭环（2026-11-17 同日）：业务负责人裁定丢弃 worktree `repair-knowledge-assistant-fleet-adapter-offline`（分支 `fleet/offline-model-runtime-adapter`）内全部未提交内容（3 个修改文件 + 17 个未跟踪文件，ModelRuntimeAdapter 离线验证产物）；worktree 已移除、分支已删除（无独立提交，1a2a1fe 已含于 main），会话级临时备份在 `/tmp`（重启即失，仓库不留档）。登记：`docs/design/dev-fleet-orchestration-handoff.md` §0、`dev-fleet-orchestration-parallel-tracks-v0.1.md` §6 `fleet-decommissioned`/`fleet-adapter-discarded` 行。
+
+## 检索基准优先级语义与候选清单（2026-10-24）
+
+- 已新建 6 个检索场景的候选验收清单 `scripts/tests/fixtures/retrieval_benchmark.jsonl`，并让 `scripts/run_retrieval_benchmark.py` 在当前工作区默认使用它；该清单当前未跟踪/未暂存，尚未进入 Git 历史。旧 `data/benchmark/retrieval_benchmark.jsonl` 仍保持忽略/本地状态，未强制加入 Git。
+- 来源优先级按 `docs/retrieval-truth-policy.md` 的等级顺序解释：1 最强、5 最弱。runner 使用 `max_source_priority`，拒绝旧字段 `source_priority_min`，避免把“数值越小来源越强”反向处理。
+- 当前本地基准仍 0/6。新增检索意图一致性 bonus 后，专用 `b48-fault-codes` chunk 已排在 smoke PDF 的 P0171 片段之前；这是相关性排序修复，不是来源权威认定。登记核查发现 67 条 document registry 和 307 条 raw-doc 索引均没有 `source_type`/`source_priority`/许可权利字段，且没有匹配本地 BMW demo 来源的记录。F10/EPB-C1/R1/G104 仍缺少精确、可追溯、获授权的车型专属资料。未推断 OEM 身份或补造维修数据。
+- 验证：检索基准单元/清单测试 4/4 通过；`scripts/tests` 为 78/78；`packages/retriever/tests/test_local_retriever.py` 为 24/24；独立 `scripts/acceptance/test_retrieval_benchmark_acceptance.py` 为 1/1 失败，因为底层基准仍 0/6。专用 DTC 排序回归测试修改前失败、修改后通过。详细记录：`reports/acceptance-remediation-2026-10-24.md`。
+- 下一步：制定并评审明确的来源权威元数据契约/登记流程，让 `source_type`/`source_priority` 必须带有可追溯的分类依据和审核记录；真实资料没有该证据前继续 fail-closed。DTC 相关性排序已修复。只有获得授权、车型适用性明确的资料后，才解除 F10/EPB-C1/R1/G104 基准阻塞。未提交、未推送、未部署。
+
+## 语义完整但嵌套结构非法的跨引擎边界第十四批（2026-10-23）
+
+第十四批使用共享合成车辆候选，仅添加 `vehicle.unreviewed_override = true`。同一变异下 Python `assess_vehicle_context` 报告 `candidate_identity_complete=True`、无 blocker，但 Ajv 在 `/vehicle` 以 `additionalProperties` 拒绝；Python 的生产使用门禁仍为 false。新增 Python 与 Ajv 独立回归测试，明确候选语义完整度不是 JSON Schema 验收。Python docstring 已说明它不是 Schema validator；未改变函数返回值、业务规则或正式 API 协议。
+
+验证：Python 70/70、Ajv 14/14、客户端 21/21、技术卡/原件读取后端 38/38、API 查询后端 103/103；Vite 构建、锁文件、Schema 守卫、6 份契约 JSON、编译、运行时隔离和 Git 差异检查通过。报告：`reports/technical-card-semantic-vs-schema-boundary-batch14-2026-10-23.md`。
+
+契约验收必须分别检查 Python 候选语义与 Ajv 结构结果。真实来源、字段定义、版本政策、新鲜度/冲突规则、VIN 数据流、资料权利链及正式错误契约仍未批准；V-01 至 V-04、R-01 至 R-04、I-01 继续 BLOCKED。本批不涉及中台、真实 VIN、外部服务、部署/重启、清理、暂存、提交或推送。
+
+## 嵌套结构、数组元素与跨引擎职责边界第十三批（2026-10-23）
+
+第十三批只在知识助手仓库使用合成数据。新增车辆 DRAFT Schema 守卫，覆盖 catalog.required、vehicle.required / additionalProperties、vehicle.options 字符串数组、field_evidence 的元素引用与必需字段、conflicts 元素引用。先写守卫漂移测试时原守卫有 3 个失败，补齐实现后 Python 契约套件 69/69、Ajv Schema 定向套件 13/13、客户端完整测试 20/20、技术卡/原件读取后端 38/38、API 查询后端 103/103 均通过。Vite 构建、依赖锁文件、草案守卫、6 份契约 JSON、编译、运行时隔离及 Git 差异检查通过；详见 `reports/technical-card-nested-structure-cross-engine-batch13-2026-10-23.md`。
+
+职责边界：Ajv 负责结构、类型、必需字段、枚举、格式和额外属性；Python 负责离线候选语义与证据一致性。两层诊断不合并成正式错误码/HTTP/重试契约。Python candidate_identity_complete 不能替代 Ajv Schema 验证，production_use_allowed 仍为 false。V-01 至 V-04、R-01 至 R-04、I-01 继续 BLOCKED。
+
+本批未改中台、未处理真实 VIN、未调用外部服务、未部署/重启、未清理、未暂存/提交/推送。
+
+## 来源元数据类型、版本漂移与时间边界第十二批（2026-10-23）
+
+第十二批在知识助手仓库仅用合成数据处理来源元数据和时间边界。Python 现在将 source_system、source_record_id、source_version 限定为非空文本；非文本值返回离线 source-invalid blocker，null/缺失/空白文本返回 source-missing blocker。JSON Schema 增加非空白字符 pattern，拒绝只含空格的来源元数据。Python 不再把无时区时间戳隐式解释为 UTC，和 Ajv date-time 格式约束一致。新增目录版本证据漂移、source_version 未决比较边界、as_of 等值时间边界及 Schema guard 回归。最终验证：Python 66/66、客户端完整测试 18/18、Ajv 定向测试 11/11、技术卡/原件读取后端 38/38、API 查询后端 103/103；Vite 构建、锁文件、Schema guard、6 份契约 JSON、运行时隔离及 Git 差异检查通过。详情见 reports/technical-card-source-metadata-time-boundary-batch12-2026-10-23.md。
+
+版本政策边界：catalog.version 与 catalog_version 字段证据不一致会阻断候选；source_version 是否必须跨来源或与 catalog.version 一致尚无签署依据，因此不自行添加比较规则。所有候选仍是 DRAFT、runtime disabled、production_use_allowed=false。V-01 至 V-04、R-01 至 R-04、I-01 继续 BLOCKED。
+
+本批未改中台、未处理真实 VIN、未调用外部服务、未部署/重启、未清理、未暂存/提交/推送。
+
+## 车辆候选失败语义与离线诊断稳定性第十一批（2026-10-23）
+
+第十一批只在知识助手仓库使用合成数据加固车辆候选失败语义。Python 离线检查器新增证据状态集合及 Schema 枚举守卫；未知证据状态返回 field_evidence_status_unknown:{field}，字段证据为 conflict 时返回 field_evidence_conflict:{field}，阻断标识按稳定顺序排序去重。来源不可用在当前草案中按必需证据缺失 field_evidence_missing:{field} 失败关闭，不伪造证据、不增加未经批准的 source-unavailable API 状态。客户端 Ajv 测试核验未知状态与非法时间戳的 instancePath / keyword，跨引擎矩阵增加 VEH-28 至 VEH-31。
+
+验证：Python 离线契约测试 60/60、客户端完整测试 17/17、技术卡/原件读取后端 38/38、Vite 构建 44 modules、锁文件检查通过。API 查询后端和最终工作区卫生验证结果见 reports/technical-card-vehicle-failure-semantics-batch11-2026-10-23.md。所有临时诊断标识仅供离线候选校验，不是正式 API 错误码或 HTTP 映射。车辆来源、字段字典、有效期/冲突策略、VIN 数据流、资料权利链、正式错误契约及法务/隐私/安全批准继续 BLOCKED。
+
+本批没有改中台、接入运行时、处理真实 VIN、调用外部服务、部署、重启、暂存、提交或推送。
+
+## 车辆契约与 VIN 边界跨引擎加固第十批（2026-10-23）
+
+第十批在知识助手仓库完成车辆候选契约与 VIN 边界的离线加固。新增共享合成车辆候选 `docs/contracts/vehicle-applicability-candidate.synthetic.test.json`，Python 与客户端 Ajv 共用该夹具；Python 候选检查器要求 `contract_id` 与 draft 版本格式有效、顶层 DRAFT/运行时禁用、拒绝未知顶层字段、要求 VIN 处理结构完整且 `raw_vin_in_knowledge_service=false`，并要求 `decoder_system` 与 `decode_reference` 同时为空或同时为非空。车辆 DRAFT Schema 增加双向解码来源配对约束；Schema 守卫检查原始 VIN 禁止规则和配对门禁。跨引擎矩阵补充 VEH-17 至 VEH-27 场景，另新增 `docs/contracts/vehicle-vin-decision-input-matrix.md`，集中登记可信来源、字段字典、目录版本、证据新鲜度、冲突、VIN 数据流、错误契约和审批输入。
+
+验证：Python 离线契约测试 **55/55**、客户端完整测试 **17/17**（车辆/来源 Schema 定向测试 10 项）、技术卡/原件读取后端 **38/38**、API 查询后端 **103/103**、Vite 构建 44 modules、草案守卫、编译/JSON 语法、锁文件一致性、API 运行时隔离及 `git diff --check` 均通过。所有真实来源、正式字段/版本/有效期/冲突/错误规则、VIN 解码主体及隐私/安全/法务审批仍 **BLOCKED**；DRAFT 规则不代表真实车辆适用或生产授权。
+
+本批仅使用合成数据，不修改中台、不接入 API/运行时、不处理真实 VIN、不调用外部服务，不部署、重启、暂存、提交或推送。报告：`reports/technical-card-vehicle-vin-boundary-hardening-batch10-2026-10-23.md`。
+
+## 来源授权跨字段一致性加固第九批（2026-10-23）
+
+第九批完成来源授权 DRAFT Schema 与 Python 离线候选规则的跨字段一致性加固。先新增合成测试复现缺口，再修复：未知用途与非字符串输入失败关闭；记录必须保持 `approval_status=draft`、`runtime_enabled=false`；全部 `allowed_uses` 与处理范围标志双向匹配；用途/许可地域/存储地域清单检查非空、类型和重复；许可起止区间必须有序；权利主体、许可方、资产/集合范围、内容版本、授权依据类型与审核证据必须满足候选规则。
+
+`source-rights.schema.draft.json` 的 `review.status=approved` 条件分支现在要求审核证据有效，且权利主体、许可方、资产或来源集合标识、内容版本、授权依据、许可地域、允许用途和存储地域完整。Python Schema 守卫精确核对用途枚举和处理范围字段，且验证审核状态门禁与 approved 条件。Schema 顶层仍强制 `approval_status=draft`、`runtime_enabled=false`；这些是结构/候选规则，不是真实法律授权。
+
+验证：Python 离线契约测试 **49/49**；客户端测试 **13/13**；Schema 定向测试 **6/6**；技术卡/原件读取后端 **38/38**；API 查询后端 **103/103**；Vite 构建 **44 modules**；Python 编译、Schema JSON 语法、草案守卫、锁文件一致性、API 运行时隔离和 `git diff --check` 均通过。Python 与 Ajv 共用合成候选记录 `docs/contracts/source-rights-candidate.synthetic.test.json`，记录仅用于测试且顶层保持 DRAFT/禁用。报告：`reports/technical-card-source-rights-hardening-batch9-2026-10-23.md`。
+
+本批仅使用合成数据，不修改中台、不接入 API/运行时、不访问真实 VIN/OSS/供应商/模型，不联网、不部署、不重启、不暂存/提交/推送。真实车辆数据契约、VIN 处理边界、来源权利链和法务/隐私/安全审批继续 **BLOCKED**。
+
+## 车辆适用性证据一致性加固第八批（2026-10-22）
+
+第八批继续只做知识助手侧离线契约验证。修复 `scripts/contract_draft_validation.py` 的证据检查盲区：现在会检查所有已提供的字段证据，而非只检查必需字段；可选身份字段的非 `verified` 状态、值不匹配、过期、重复证据均会阻断候选通过；未知证据字段会阻断；当 `engine_code` 与 `powertrain_code` 同时有值时，两者都必须分别有唯一且匹配的证据。Python 守卫现在要求车辆 Schema 的 `fieldEvidence.field.enum` 与 `fieldConflict.field.enum` 均与离线候选检查器的受控字段集合精确一致，防止仅检查必需字段而漏掉可选字段枚举漂移。
+
+测试先红后绿：旧逻辑下新增的六个针对性测试失败，确认可选字段证据和枚举漂移确有漏检；修复后，新增可选字段过期证据测试也通过。最终 Python 离线契约测试 **35/35**、客户端测试 **12/12**、Vite 构建 **44 modules**、相关技术卡后端回归 **52/52** 均通过；草案守卫、Python 编译、两份 JSON Schema 语法、锁文件一致性、API 运行时隔离和 `git diff --check` 均通过。
+
+本批没有修改 JSON Schema 正文，也没有把候选规则提升为正式契约；没有改中台、没有接入 API/运行时、没有访问真实 VIN/OSS/供应商/模型，没有联网、部署、重启、暂存、提交或推送。车辆真实数据契约、VIN 处理边界、来源授权与法务/隐私/安全审批继续 BLOCKED。报告：`reports/technical-card-vehicle-evidence-hardening-batch8-2026-10-22.md`。
+
+
+
+## 客户端依赖锁文件离线修复与可复现验收第七批（2026-10-22）
+
+第七批修复 `apps/client-web/package-lock.json` 与 `package.json` 不一致的问题。仅在锁文件根 `devDependencies` 加入已声明的 `ajv@^8.17.1`、`ajv-formats@^3.0.1`，新增锁定包 `ajv@8.20.0`、`ajv-formats@3.0.1` 及其四个传递依赖；没有改变任何既有非根包条目或既有依赖版本。生成前先在临时副本执行 `npm install --package-lock-only --offline --ignore-scripts`，随后使用新锁文件执行隔离 `npm ci --offline --ignore-scripts`。再将完整客户端目录（不含现有 `node_modules`/构建产物）复制到临时仓库，在其中完成离线安装、完整客户端测试与 Vite 构建。
+
+验证：锁文件一致性 `npm ls --package-lock-only --depth=0` 通过；离线干净安装 40 个包通过；完整客户端测试 **12/12**（原工作区与隔离干净安装各一次）通过；隔离 Vite 构建 44 modules 通过；Python 契约测试 **28/28**；相关技术卡后端回归 **52/52**；Python 编译、JSON Schema 语法、契约守卫、API 运行时隔离和 `git diff --check` 均通过。未联网、未运行安装脚本、未覆盖工作区 `node_modules`、未清理 npm 缓存。
+
+本批只修改客户端锁文件和本仓库交接/下一步/报告文件；不改中台、不接入 API/运行时、不访问真实 VIN/OSS/供应商/模型、不部署、不重启、不提交/推送。车辆正式契约、真实来源授权、隐私/安全和法务审批仍 BLOCKED。完整报告：`reports/technical-card-dependency-lock-offline-batch7-2026-10-22.md`。
+
+
+
+## 来源许可 Schema 失败关闭加固第六批（2026-10-22）
+
+第六批只在知识助手仓库扩展离线契约校验：来源许可 DRAFT Schema 增加跨字段门禁，非 `approved` 的审核状态必须没有 `allowed_uses` 且不能启用任何处理范围；`approved` 状态必须有非空审核角色、时间与决定引用；七类允许用途与对应处理范围必须双向一致。Ajv 合成测试覆盖待审状态伪装为许可、处理范围提前开启、审核证据缺失及用途/范围不一致；Python Schema 守卫会检测关键门禁被移除。验证：Python 契约测试 **28/28**、独立 Schema 测试 **5/5**、完整客户端测试 **12/12**、相关技术卡后端回归 **52/52**、Vite 构建、Python 编译、运行时隔离和 `git diff --check` 均通过。
+
+第六批发现的依赖复现问题已由第七批解决：`apps/client-web/package-lock.json` 现在包含 `ajv`、`ajv-formats` 及传递依赖，锁文件一致性检查与隔离离线 `npm ci`、完整客户端测试和 Vite 构建均通过。详见 `reports/technical-card-dependency-lock-offline-batch7-2026-10-22.md`。
+
+本批不修改中台、不接入 API/运行时、不访问真实 VIN/OSS/供应商/模型、不部署、不重启、不提交/推送。Schema 仍为 DRAFT 且运行时禁用；真实车辆数据契约、来源授权、隐私与法务审批继续 BLOCKED。报告：`reports/technical-card-contract-hardening-batch6-2026-10-22.md`。
+
+
+
+## JSON Schema 契约草案与自动化测试第五批（2026-10-22）
+
+第五批新增 `docs/contracts/vehicle-applicability.schema.draft.json`、`docs/contracts/source-rights.schema.draft.json` 和 `apps/client-web/tests/contract-schema.test.mjs`。两份 JSON Schema 均为 Draft 2020-12，显式标记 `DRAFT`、`runtime_enabled=false`，并在实例层强制 `approval_status=draft`、`runtime_enabled=false`。Python 离线检查器新增 Schema 标记与候选枚举一致性守卫。验证：Python 离线测试 **27/27**、客户端完整测试 **12/12**（新增 Schema 测试 5 组）、相关技术卡后端回归 **52/52**、Python 编译、草案保护检查、运行时隔离检查和 `git diff --check` 均通过。完整报告：`reports/technical-card-contract-json-schema-batch5-2026-10-22.md`。
+
+本批仍不修改中台、不接入 API/运行时、不访问真实 VIN/OSS/供应商/模型服务、不部署、不重启、不提交/推送。Schema 仅验证结构，不能认定实车适用或资料获授权。正式契约继续 BLOCKED，等待车辆域/中台、隐私/安全、资料负责人/采购/权利人及法务的正式决策。
+
+
+
+## 离线契约校验与样例测试第四批（2026-10-22）
+
+第四批新增 `scripts/contract_draft_validation.py` 离线候选规则检查器、`scripts/tests/test_contract_draft_validation.py` 合成数据测试及 `docs/contracts/offline-contract-test-matrix.md`。离线测试 **25/25**、相关技术卡后端回归 **52/52**、草案保护检查和 `git diff --check` 均通过。车辆检查覆盖必需字段、字段级证据、状态、值匹配、过期、冲突与重复证据；授权检查覆盖状态、资产/版本范围、授权依据、有效期、地域、用途、处理范围与审核记录。**检查器不被 API 运行时导入，任何合成样例通过都返回 `production_use_allowed=false`。** 完整报告：`reports/technical-card-contract-offline-validation-batch4-2026-10-22.md`。
+
+本批仍不改中台、不接入运行时、不外呼、不部署、不重启、不提交/推送。正式契约仍 BLOCKED，待车辆域/中台责任人、资料负责人、权利人/供应商、法务及安全负责人提供并批准真实来源与授权范围。
+
+## 跨系统契约准备第三批（2026-10-22）
+
+第三批完成了实车适用性与资料来源许可两份**未批准草案**、机器可读示例和责任人决策登记表；完整报告：`reports/technical-card-contract-preparation-batch3-2026-10-22.md`。关键事实已核对：目录树只有品牌/车系与系列候选元数据，缺少统一的字段级实车核验来源/有效期/冲突契约；原件索引 307 条只有定位元数据，没有授权依据或允许用途。草案示例均为 `approval_status=draft`、`runtime_enabled=false`，没有接入运行时代码。验证：后端相关 52/52、前端 7/7、Vite 构建、JSON 草案守卫与 `git diff --check` 均通过。
+
+阻塞：车辆目录/中台责任人尚未批准字段与可信来源；资料负责人、权利人/供应商、法务及安全负责人尚未提供真实许可记录、允许用途与实际处理路径。两份契约均保持 BLOCKED；不访问中台仓库，不执行 VIN/OSS/供应商/模型外呼，不部署、重启、提交或推送。下一步等待责任人书面决定后，再另行评审接口融合与许可门禁。
+
+## 动态维修技术卡知识侧第二批（2026-10-22）
+
+第二批已在现有知识助手仓库完成：新增真实 Chrome/Vue Router 自动化测试，覆盖车系/品牌切换、维修意图变化、旧卡立即失效及旧请求晚返回 fencing；API/前端补齐目录年款、动力、发动机、细分变体缺失提示，并新增独立的实车适用性与来源许可状态。相关回归 Python **251/251**、前端 **7/7**（含浏览器测试）、Vite 构建和 `git diff --check` 均通过。真实索引 23,565 chunks、307 条原件索引；AION Y 页图验证成功，AION V 197 份原件。最终真实浏览器截图：`gui-test-screenshots/technical-card-batch2-rights-final-2026-10-22.png`。完整记录：`reports/dynamic-technical-card-batch2-2026-10-22.md`。
+
+边界：原件索引没有许可/授权字段；当前目录缺少 AION V/Y 的年款、动力、发动机和细分变体。API 明确返回 `source_rights_review=not_recorded` 与 `applicability=conditional`，不推断合法使用权或实车适用性。未改中台、未部署、未推送、未执行真实 OSS 外呼。现存 8080 服务未重启，不能假定已加载本轮代码。
+
+## 动态维修技术卡知识侧第一批（2026-10-22）
+
+已在本仓库完成源码修复与隔离本地验收：无车系拒绝检索、未核验证据不标“资料可用”、配置候选提示、受限原件状态、Vue 切车清除旧卡与演示边界。完整 Python 249/249、定向 45/45、Node 6/6、Vite 构建、diff 检查通过；真实本地索引 23,565 片段，埃安 Y 两张页图成功，埃安 V 197 原件，隔离 Chrome 页面截图成功。当前旧 8080 服务未重启；不要误将旧服务输出视为修改后状态。详细记录：`reports/dynamic-technical-card-batch1-2026-10-22.md`。未推送、未部署、未修改中台。
+
+## WebCodex Connection Verified (2026-10-22)
+
+The real checkout already existed on Windows computer `坚定信念勤奋工`, in its
+`Ubuntu` distribution as Linux user `hj`. Source recovery was unnecessary; Git
+HEAD `8bb95e60f02bcdc217beb335855826db315ee35e` and all pre-existing changes were
+preserved. The previously connected `dev` / `Ubuntu-24.04` Runner belongs to a
+different Windows computer, `业精于勤`; its filesystem is separate.
+
+A new Runner on the source computer now uses the existing WebCodex Server and
+Tunnel on `业精于勤`. Verified identifiers and configuration:
+
+- Runtime project: `agent:wsl-hj-knowledge:repair-knowledge-assistant`.
+- Root and sole allowed root: `/home/hj/projects/repair-knowledge-assistant`.
+- Runner: `wsl-hj-knowledge`, running as `hj`, with `allow_cwd_anywhere=false`.
+- WebCodex CLI/Runner: `0.4.6`, source `5072608fe74b2bfa6e8f208515c04242f475582f`,
+  installed at `/home/hj/.local/opt/webcodex/0.4.6/`; official release checksum verified.
+- Enabled user service: `webcodex-runner-knowledge-assistant.service`.
+- Runner config: `/home/hj/.config/webcodex-knowledge/http_192.168.31.75_18080/dev/runner.toml`
+  (mode `0600`; credentials stay outside this repository).
+- Server LAN URL: `http://192.168.31.75:18080`. A Windows administrator approved
+  forwarding to the Server's existing `127.0.0.1:8080`; firewall rule
+  `WebCodex-KnowledgeRunner-LAN` permits source `192.168.31.68` only.
+
+Enrollment used a device-bound one-time pairing code. WebCodex reports the new
+Runner online and the project registered; real `read_files` returned this
+checkout's README/handoff, and Runner execution confirmed its root, Git HEAD,
+existing dirty state and `.venv` Python `3.14.4`. This verifies the connection,
+not application, cloud, ingestion or deployment readiness.
+
+Both computers and the source Ubuntu environment must remain running. If either
+LAN address changes, update the forwarding/firewall rule and Runner Server URL.
+Check the local Runner with `systemctl --user status webcodex-runner-knowledge-assistant.service`.
+Windows forwarding script on the Server computer:
+`C:\Users\55036\AppData\Local\WebCodexLauncher\Enable-KnowledgeRunner-LAN.ps1`
+(use `-Undo` as administrator to remove its forwarding and firewall rule).
+
+## Repository Recheck And Index Integrity (2026-10-18)
+
+Resumed from the actual WSL checkout, startup documents, source/tests and local
+Git history. The latest local commit at startup was `8bb95e6`; the delivered
+knowledge-side work includes full-market catalogs, scoped evidence/original
+lookup and the two technical-card batches described below. Earlier deployment,
+parent-repository and acceptance entries remain dated records, not fresh runtime
+verification. Existing uncommitted documents, components, design files and
+screenshots were preserved; this session did not resume third-party login or
+collection, start an ingestion batch, or change remote/cloud resources.
+
+Focused follow-up: original-index integrity now fails explicitly instead of
+claiming there are no materials. Missing/unreadable/non-UTF-8 JSONL, invalid JSON
+or malformed records raise a server-side index error. `/raw-docs/search` returns
+HTTP 500 for these faults (invalid user scope still returns 400); technical-card
+originals report `error`, preserving separately available cited evidence as a
+partial card. A valid empty index or a valid query with no matches still means
+`missing`. Cache identity includes resolved path, nanosecond timestamps and size;
+failed reloads do not return stale/partial rows, and repairs reload without a
+restart. Source index files themselves were not rewritten.
+
+Fresh isolated local HTTP verification against the current real dataset:
+
+- API loads 23,565 chunks; the complete raw index validates all 307 rows.
+- AION Y `识别信息`: strict brand/model/doc-type filters, two PDF evidence
+  items from pages 1 and 2, source URIs preserved, both PNG endpoints return 200;
+  five matching historical originals use the valid Chinese `埃安/y` path.
+- AION V repair manuals: evidence `missing`, originals `ready` with 197 indexed
+  documents, card `partial`; no cross-vehicle evidence substitution.
+- SHA-256 unchanged before/after for the raw index, combined chunk index and
+  full-market/NEV vehicle seeds. Originals were listed, not downloaded or parsed.
+- Final backend regression 248/248 passed with zero unexpected real cloud
+  commands under the subprocess guard; frontend node tests 5/5, Vite build and
+  `git diff --check` passed. Verification details, exact
+  backend commands and remaining limits: `reports/raw-doc-index-integrity-2026-10-18.md`.
+
+Regression isolation issue found in this session: existing `/sync`,
+`/parse-latest` and `/tasks` smoke tests invoked real OSS/worker operations.
+The first broad run was stopped. It downloaded local chunk/mapping caches and
+a task report/HTML; HTML is unsupported, so no new normalized/chunk/status
+parse outputs were produced. Main index/seed hashes remained unchanged.
+These three tests now explicitly mock cloud operations and assert both success
+and failure. Five fixture-only deletion/entity tests also mock missing-source
+downloads. The downloaded cache data was retained; generated CLI reports were
+moved outside the checkout. Do not use the aborted run as acceptance proof.
+
 ## Parent Product Integration (2026-10-09)
 
 The user confirmed that this knowledge assistant is an embedded capability of
@@ -23,6 +231,24 @@ For middle-platform work, recover current state from its own `AGENTS.md`,
 and deployment notes below are dated records of this knowledge service, not the
 current authority for the parent product. This boundary check did not verify or
 change live deployment state.
+
+## Codex with ChatGPT Connection (2026-10-11)
+
+First configuration completed against the authoritative WSL repository through
+its Windows UNC path. Connector: `Codex with ChatGPT · repair-knowledge-assistant`;
+workspace identity: `865532d0615c`. The dedicated ChatGPT Project uses project-only
+memory with library access disabled; its instructions name this connector only.
+C2C settings and pairing credentials remain outside the repository.
+
+Verified in the project's first ChatGPT conversation: `workspace_info` returned
+`repair-knowledge-assistant`; `read_file` read lines 1-45 of `README.md` and
+`docs/project-system/PROJECT_CONSTITUTION.md`, returning the correct headings
+and total line counts (152 and 120). Local connection health passed.
+
+Known boundary: the Windows-hosted connector reports `git.isRepo=false` and
+`projectType=unknown` for the WSL UNC root, although WSL Git confirms this is a
+repository. File access is verified; Git/diff review through this connector is
+not yet verified. Continue running development, Git and tests in WSL.
 
 ## Current Goal
 
