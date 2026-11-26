@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "packages" / "retriever"))
@@ -10,12 +14,14 @@ sys.path.insert(0, str(ROOT / "packages" / "catalog"))
 sys.path.insert(0, str(ROOT / "services" / "api-query" / "src"))
 
 from api_query.app import (  # noqa: E402
+    _load_raw_docs_index,
     _resolve_asset_path,
     _rewrite_raw_doc_html,
     _validate_asset_base,
     _validate_raw_doc_key,
     _raw_doc_search,
 )
+import api_query.app as api_module
 
 FIXTURE_ROWS = [
     {
@@ -33,6 +39,82 @@ FIXTURE_ROWS = [
         "title": "比亚迪-唐电路识图手册",
     },
 ]
+
+
+class RawDocsIndexTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = Path(self.folder.name) / "index.jsonl"
+        index_patch = patch.object(api_module, "RAW_DOCS_INDEX_PATH", self.path)
+        index_patch.start()
+        self.addCleanup(index_patch.stop)
+        cache_patch = patch.object(api_module, "_RAW_DOCS_INDEX_CACHE", {"state": None, "rows": []})
+        cache_patch.start()
+        self.addCleanup(cache_patch.stop)
+
+    def write_rows(self, rows):
+        self.path.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+            encoding="utf-8",
+        )
+
+    def test_missing_index_is_failure_even_after_cache_hit(self):
+        with self.assertRaises(RuntimeError):
+            _load_raw_docs_index()
+        self.write_rows(FIXTURE_ROWS)
+        self.assertEqual(_load_raw_docs_index(), FIXTURE_ROWS)
+        with patch.object(Path, "stat", side_effect=FileNotFoundError):
+            with self.assertRaises(RuntimeError):
+                _load_raw_docs_index()
+
+    def test_empty_existing_index_is_valid(self):
+        self.path.write_text("\n  \n", encoding="utf-8")
+        self.assertEqual(_load_raw_docs_index(), [])
+
+    def test_corrupt_index_rejects_whole_result_and_can_recover(self):
+        self.write_rows(FIXTURE_ROWS)
+        original = _load_raw_docs_index()
+        self.assertIs(_load_raw_docs_index(), original)
+        with self.path.open("a", encoding="utf-8") as output:
+            output.write("invalid-json\n")
+        with self.assertRaisesRegex(api_module.RawDocsIndexError, "line 3"):
+            _load_raw_docs_index()
+        self.write_rows(FIXTURE_ROWS[:1])
+        self.assertEqual(_load_raw_docs_index(), FIXTURE_ROWS[:1])
+
+    def test_invalid_row_is_failure_instead_of_a_false_no_match(self):
+        for row in (None, [], {}, {**FIXTURE_ROWS[0], "brand": ""},
+                    {**FIXTURE_ROWS[0], "chapters": "not-a-list"},
+                    {**FIXTURE_ROWS[0], "oss_key": "../wrong.pdf"}):
+            with self.subTest(row=row):
+                self.write_rows([row])
+                with self.assertRaises(RuntimeError):
+                    _load_raw_docs_index()
+
+    def test_encoding_and_permission_failures_are_explicit(self):
+        self.path.write_bytes(b"\xff")
+        with self.assertRaises(RuntimeError):
+            _load_raw_docs_index()
+        self.write_rows(FIXTURE_ROWS)
+        with patch.object(Path, "read_text", side_effect=PermissionError):
+            with self.assertRaises(RuntimeError):
+                _load_raw_docs_index()
+
+    def test_cache_is_scoped_to_file_and_detects_change_with_same_mtime(self):
+        self.write_rows(FIXTURE_ROWS)
+        _load_raw_docs_index()
+        original_stat = self.path.stat()
+        other = self.path.with_name("other.jsonl")
+        other.write_text("", encoding="utf-8")
+        os.utime(other, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+        with patch.object(api_module, "RAW_DOCS_INDEX_PATH", other):
+            self.assertEqual(_load_raw_docs_index(), [])
+        # Same path and mtime, different contents/size must invalidate too.
+        self.assertEqual(_load_raw_docs_index(), FIXTURE_ROWS)
+        self.write_rows(FIXTURE_ROWS[:1])
+        os.utime(self.path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+        self.assertEqual(_load_raw_docs_index(), FIXTURE_ROWS[:1])
 
 
 class RawDocSearchTest(unittest.TestCase):

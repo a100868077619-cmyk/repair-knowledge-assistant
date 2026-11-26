@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTechnicalCard } from '../src/api/index.js';
+import { buildTechnicalCard, canBuildTechnicalCard } from '../src/api/index.js';
 
 globalThis.window = {CLIENT_API_BASE:'/api'};
 const requests = [];
@@ -8,6 +8,13 @@ globalThis.fetch = async (url, options) => {
   requests.push({url, options});
   return {ok:true, json:async()=>({card_status:'ready'})};
 };
+
+test('card builder requires exact brand and series plus a repair intent', () => {
+  assert.equal(canBuildTechnicalCard({brand_id:'brand.aion', intent_text:'制动液'}), false);
+  assert.equal(canBuildTechnicalCard({brand_id:'brand.aion', series_id:'series.v'}), false);
+  assert.equal(canBuildTechnicalCard({brand_id:'brand.aion', series_id:'series.v', doc_type:'repair_manual'}), true);
+  assert.equal(canBuildTechnicalCard({brand_id:'brand.aion', series_id:'series.v', intent_text:'制动液'}), true);
+});
 
 test('technical card posts catalog ids and intent, never label-only scope', async () => {
   await buildTechnicalCard({
@@ -17,7 +24,7 @@ test('technical card posts catalog ids and intent, never label-only scope', asyn
     intent_text:'更换制动液',
   });
   const request = requests.at(-1);
-  assert.equal(request.url, '/api/technical-card');
+  assert.equal(request.url, '/api/technical-card/demo');
   assert.equal(request.options.method, 'POST');
   assert.deepEqual(JSON.parse(request.options.body), {
     brand_id:'brand.aion',

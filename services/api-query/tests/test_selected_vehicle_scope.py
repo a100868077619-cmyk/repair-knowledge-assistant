@@ -30,7 +30,7 @@ class SelectedVehicleScopeTest(unittest.TestCase):
                 "source_uri":"oss://test-fixture/other-manual.pdf", "document_id":"other-document",
                 "source_priority": 3, "risk_level": "normal",
             }, ensure_ascii=False) + "\n", encoding="utf-8")
-            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(Path(folder) / "trace.jsonl")}):
+            with patch.dict(os.environ, {"RETRIEVAL_TRACE_PATH": str(Path(folder) / "trace.jsonl"), "TECHNICAL_CARD_DEMO_MODE": "1"}):
                 server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(chunks))
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()

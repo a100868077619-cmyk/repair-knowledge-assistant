@@ -69,6 +69,8 @@ class ApiQueryTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.trace_dir = tempfile.TemporaryDirectory()
         cls.old_trace_path = os.environ.get("RETRIEVAL_TRACE_PATH")
+        cls.old_demo_mode = os.environ.get("TECHNICAL_CARD_DEMO_MODE")
+        os.environ["TECHNICAL_CARD_DEMO_MODE"] = "1"
         os.environ["RETRIEVAL_TRACE_PATH"] = str(Path(cls.trace_dir.name) / "retrieval_traces.jsonl")
         handler = create_handler(CHUNKS_PATH)
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -85,6 +87,10 @@ class ApiQueryTest(unittest.TestCase):
             os.environ.pop("RETRIEVAL_TRACE_PATH", None)
         else:
             os.environ["RETRIEVAL_TRACE_PATH"] = cls.old_trace_path
+        if cls.old_demo_mode is None:
+            os.environ.pop("TECHNICAL_CARD_DEMO_MODE", None)
+        else:
+            os.environ["TECHNICAL_CARD_DEMO_MODE"] = cls.old_demo_mode
         cls.trace_dir.cleanup()
 
     def test_health(self) -> None:
@@ -351,7 +357,9 @@ class ApiQueryTest(unittest.TestCase):
                     "MATERIAL_MAPPINGS_PATH": str(combined_materials_path),
                 },
                 clear=False,
-            ), patch("api_query.app._delete_oss_uri", return_value=(True, None)):
+            ), patch("api_query.app._delete_oss_uri", return_value=(True, None)), patch(
+                "api_query.app._download_oss_uri_to_local", return_value=None
+            ):
                 result = _delete_document(
                     document_id="doc_registry_a",
                     chunks_path=combined_chunks_path,
@@ -413,7 +421,9 @@ class ApiQueryTest(unittest.TestCase):
                     "MATERIAL_MAPPINGS_PATH": str(combined_materials_path),
                 },
                 clear=False,
-            ), patch("api_query.app._delete_oss_uri", return_value=(True, None)):
+            ), patch("api_query.app._delete_oss_uri", return_value=(True, None)), patch(
+                "api_query.app._download_oss_uri_to_local", return_value=None
+            ):
                 _delete_document(
                     document_id="doc_classified",
                     chunks_path=combined_chunks_path,
@@ -1121,7 +1131,8 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(payload["query_clarification"]["reason"], "core_entity_not_found")
         self.assertIn("精准资料", payload["query_clarification"]["message"])
 
-    def test_query_prefers_anti_theft_can_entity_hit(self) -> None:
+    @patch("api_query.app._download_oss_uri_to_local", return_value=None)
+    def test_query_prefers_anti_theft_can_entity_hit(self, _download) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
             entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
@@ -1202,7 +1213,8 @@ class ApiQueryTest(unittest.TestCase):
         self.assertTrue(payload["evidence"])
         self.assertEqual(payload["evidence"][0]["chunk_id"], "chk_anti_theft_can")
 
-    def test_query_prefers_terminal_reference_entity_hit(self) -> None:
+    @patch("api_query.app._download_oss_uri_to_local", return_value=None)
+    def test_query_prefers_terminal_reference_entity_hit(self, _download) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
             entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
@@ -1302,7 +1314,8 @@ class ApiQueryTest(unittest.TestCase):
         self.assertEqual(trace["retrieval"]["core_entity_gate"]["matched_query_entities"], 1)
         self.assertIn("blocked_all_candidates", trace["retrieval"]["core_entity_gate"])
 
-    def test_query_prefers_tang_constant_deceleration_entity_hit(self) -> None:
+    @patch("api_query.app._download_oss_uri_to_local", return_value=None)
+    def test_query_prefers_tang_constant_deceleration_entity_hit(self, _download) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             chunks_path = Path(temp_dir) / "combined_chunks.jsonl"
             entity_path = Path(temp_dir) / "repair_entity_synonyms.cn.json"
@@ -2898,13 +2911,25 @@ class ApiQueryTest(unittest.TestCase):
         self.assertIn("partial_stderr=network still pending", message)
 
     def test_sync_endpoint_exists(self) -> None:
-        conn = HTTPConnection(self.host, self.port)
-        conn.request("POST", "/sync")
-        response = conn.getresponse()
-        payload = json.loads(response.read().decode("utf-8"))
-
-        self.assertIn(response.status, {200, 500})
-        self.assertTrue("status" in payload or "error" in payload)
+        # Unit tests must not download real cloud indexes into the demo data.
+        for failure, expected_status in ((None, 200), (RuntimeError("fixture sync failure"), 500)):
+            with self.subTest(status=expected_status), patch(
+                "api_query.app._sync_cloud_chunks", side_effect=failure
+            ) as sync:
+                conn = HTTPConnection(self.host, self.port, timeout=10)
+                try:
+                    conn.request("POST", "/sync")
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    conn.close()
+                self.assertEqual(response.status, expected_status)
+                sync.assert_called_once_with(CHUNKS_PATH)
+                if failure is None:
+                    self.assertEqual(payload["status"], "synced")
+                    self.assertEqual(payload["chunk_count"], EXPECTED_CHUNK_COUNT)
+                else:
+                    self.assertIn("fixture sync failure", payload["error"])
 
     def test_sync_cloud_chunks_merges_local_parsed_chunks(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -2962,22 +2987,48 @@ class ApiQueryTest(unittest.TestCase):
         self.assertIn("起动型铁电池", merged)
 
     def test_parse_latest_endpoint_exists(self) -> None:
-        conn = HTTPConnection(self.host, self.port)
-        conn.request("POST", "/parse-latest")
-        response = conn.getresponse()
-        payload = json.loads(response.read().decode("utf-8"))
-
-        self.assertIn(response.status, {200, 500})
-        self.assertTrue("status" in payload or "error" in payload)
+        report_uri = "oss://fixture/reports/task.json"
+        parsed = {"status": "PARSED", "task_id": "fixture-task", "chunk_count": 1}
+        for failure, expected_status in ((None, 200), (RuntimeError("fixture parse failure"), 500)):
+            with self.subTest(status=expected_status), patch(
+                "api_query.app._latest_ingest_report_uri", return_value=report_uri
+            ) as latest, patch(
+                "api_query.app._run_parse_worker", return_value=parsed, side_effect=failure
+            ) as worker:
+                conn = HTTPConnection(self.host, self.port, timeout=10)
+                try:
+                    conn.request("POST", "/parse-latest")
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    conn.close()
+                self.assertEqual(response.status, expected_status)
+                latest.assert_called_once_with()
+                worker.assert_called_once_with(ROOT, report_uri)
+                if failure is None:
+                    self.assertEqual(payload, parsed)
+                else:
+                    self.assertIn("fixture parse failure", payload["error"])
 
     def test_tasks_endpoint_exists(self) -> None:
-        conn = HTTPConnection(self.host, self.port)
-        conn.request("GET", "/tasks")
-        response = conn.getresponse()
-        payload = json.loads(response.read().decode("utf-8"))
-
-        self.assertIn(response.status, {200, 500})
-        self.assertTrue("tasks" in payload or "error" in payload)
+        tasks = [{"task_id": "fixture-task", "status": "PARSED"}]
+        for failure, expected_status in ((None, 200), (RuntimeError("fixture task failure"), 500)):
+            with self.subTest(status=expected_status), patch(
+                "api_query.app._list_tasks", return_value=tasks, side_effect=failure
+            ) as listing:
+                conn = HTTPConnection(self.host, self.port, timeout=10)
+                try:
+                    conn.request("GET", "/tasks")
+                    response = conn.getresponse()
+                    payload = json.loads(response.read().decode("utf-8"))
+                finally:
+                    conn.close()
+                self.assertEqual(response.status, expected_status)
+                listing.assert_called_once_with()
+                if failure is None:
+                    self.assertEqual(payload["tasks"], tasks)
+                else:
+                    self.assertIn("fixture task failure", payload["error"])
 
     def test_enrich_task_detail_reads_local_normalized_suffix_variant(self) -> None:
         detail = {

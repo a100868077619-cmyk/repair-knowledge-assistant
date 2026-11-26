@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { apiBase, apiUrl, buildTechnicalCard, getBrandDetail, getUploadSchema } from "../api";
+import { apiBase, apiUrl, buildTechnicalCard, canBuildTechnicalCard, getBrandDetail, getUploadSchema } from "../api";
 
 /* 动态维修技术卡 - 知识侧最小闭环.
  * Inherits the catalog-selected vehicle, requires an explicit repair
@@ -21,6 +21,7 @@ const CARD_STATUS_TEXT = {
   ready: "技术卡就绪",
   partial: "部分就绪",
   conditional: "待补条件",
+  restricted: "访问受限",
   missing: "未找到资料",
   error: "读取失败",
 };
@@ -48,9 +49,16 @@ const loading = ref(false);
 const error = ref("");
 let latestBuild = 0;
 
-const canBuild = computed(() => !!scope.value.brand_id && !!(scope.value.doc_type || scope.value.intent_text.trim()));
+const canBuild = computed(() => canBuildTechnicalCard(scope.value));
 
 const statusMeta = (status) => STATUS_META[status] || { label: status, cls: "none" };
+const evidenceLabel = (evidence, applicability) => {
+  if ((evidence.items || []).length && evidence.verification?.status !== "verified") return "证据待核验";
+  if ((evidence.items || []).length && applicability?.status !== "verified") return "适用性待确认";
+  return statusMeta(evidence.status).label;
+};
+const applicabilityStatusLabel = (review) => review?.status === "verified" ? "已核验" : "待核验";
+
 
 const selectedSeries = computed(() => {
   if (!scopeMeta.value || !scope.value.series_id) return null;
@@ -66,6 +74,7 @@ const vehicleChips = computed(() => {
   const years = vehicle.year_range || [];
   if (years.length === 2) chips.push(`${years[0]}${years[0] !== years[1] ? "–" + years[1] : ""}款`);
   if ((vehicle.fuel_types || []).length) chips.push(vehicle.fuel_types.slice(0, 3).join(" / "));
+  if ((vehicle.engines || []).length) chips.push(`发动机 ${vehicle.engines.slice(0, 3).join(" / ")}`);
   if ((vehicle.chassis_codes || []).length) chips.push(`底盘 ${vehicle.chassis_codes.slice(0, 2).join(" / ")}`);
   return chips;
 });
@@ -93,22 +102,27 @@ function openOriginal(doc) {
   );
 }
 
-async function build() {
+async function build(syncRoute = true) {
   if (!canBuild.value) return;
-  await router.replace({
-    name: "technical-card",
-    query: {
-      brand_id: scope.value.brand_id,
-      series_id: scope.value.series_id,
-      doc_type: scope.value.doc_type,
-      q: scope.value.intent_text.trim(),
-    },
-  });
+  const requestedScope = { ...scope.value, intent_text: scope.value.intent_text.trim() };
   const buildId = ++latestBuild;
+  card.value = null; // old vehicle evidence must not remain visible while refreshing
   loading.value = true;
   error.value = "";
   try {
-    const result = await buildTechnicalCard(scope.value);
+    if (syncRoute !== false) {
+      await router.replace({
+        name: "technical-card",
+        query: {
+          brand_id: requestedScope.brand_id,
+          series_id: requestedScope.series_id,
+          doc_type: requestedScope.doc_type,
+          q: requestedScope.intent_text,
+        },
+      });
+    }
+    if (buildId !== latestBuild) return;
+    const result = await buildTechnicalCard(requestedScope);
     if (buildId === latestBuild) card.value = result;
   } catch (err) {
     if (buildId === latestBuild) error.value = err.message;
@@ -117,12 +131,48 @@ async function build() {
   }
 }
 
+// Any edit or route change invalidates previous evidence immediately.
+watch(
+  () => [scope.value.brand_id, scope.value.series_id, scope.value.doc_type, scope.value.intent_text],
+  () => { latestBuild++; card.value = null; error.value = ""; loading.value = false; },
+  { flush: "sync" },
+);
+onBeforeUnmount(() => { latestBuild++; });
+
+// Vue Router reuses this component for /card links from different vehicles.
+// Read each new URL as a new scope, never reuse a previous vehicle's card.
+watch(
+  () => [route.query.brand_id, route.query.series_id, route.query.doc_type, route.query.q],
+  async ([brandId, seriesId, docType, query]) => {
+    const nextScope = {
+      brand_id: String(brandId || ""), series_id: String(seriesId || ""),
+      doc_type: String(docType || ""), intent_text: String(query || ""),
+    };
+    if (Object.keys(nextScope).every((key) => scope.value[key] === nextScope[key])) return;
+    scope.value = nextScope;
+    scopeMeta.value = null;
+    if (nextScope.brand_id) {
+      try {
+        const detail = await getBrandDetail(nextScope.brand_id);
+        if (scope.value.brand_id === nextScope.brand_id) scopeMeta.value = detail;
+      } catch {
+        // Cannot display the directory labels; the API validates ids independently.
+      }
+    }
+    if (Object.keys(nextScope).every((key) => scope.value[key] === nextScope[key]) && canBuild.value) {
+      build(false);
+    }
+  },
+);
+
 onMounted(async () => {
-  if (scope.value.brand_id) {
+  const initialBrandId = scope.value.brand_id;
+  if (initialBrandId) {
     try {
-      scopeMeta.value = await getBrandDetail(scope.value.brand_id);
+      const detail = await getBrandDetail(initialBrandId);
+      if (scope.value.brand_id === initialBrandId) scopeMeta.value = detail;
     } catch {
-      scopeMeta.value = null; // header falls back to card payload identity
+      if (scope.value.brand_id === initialBrandId) scopeMeta.value = null;
     }
   }
   try {
@@ -131,7 +181,7 @@ onMounted(async () => {
   } catch (err) {
     schemaError.value = err.message;
   }
-  if (canBuild.value) {
+  if (canBuild.value && !loading.value && !card.value) {
     build();
   }
 });
@@ -158,7 +208,7 @@ onMounted(async () => {
       <div>
         <h1>动态维修技术卡</h1>
         <p class="muted small">
-          按目录选择的车辆严格限定车型与资料类型；不放宽到其他车辆，不用模型补齐步骤、参数或配置。
+          本机索引演示（API 需显式启用且仅允许回环地址访问）；未接入中台逐来源授权，资料权利未核验，不可用于生产维修决策或对外提供受限资料。
         </p>
       </div>
       <span v-if="card" class="card-badge" :class="statusMeta(card.card_status === 'ready' ? 'ready' : card.card_status).cls">
@@ -195,8 +245,13 @@ onMounted(async () => {
       </div>
       <p v-if="schemaError" class="muted small">资料类型清单加载失败：{{ schemaError }}</p>
       <p v-if="!canBuild" class="muted small">
-        需要先在品牌库选择车辆，并明确维修项目（资料类型或自然语言意图）后才能生成技术卡。
+        需要先在品牌库选择品牌与车系，并明确维修项目（资料类型或自然语言意图）后才能生成技术卡。
       </p>
+    </div>
+
+    <div v-if="card && card.source_rights_review" class="rights-review">
+      <b>资料许可/授权：{{ card.source_rights_review.status === "verified" ? "已核验" : "未核验" }}</b>
+      <p>{{ card.source_rights_review.message || "当前索引未提供可核验的许可/授权依据；系统不据此认定允许公开发布、转售或向第三方提供。" }}</p>
     </div>
 
     <p v-if="error" class="error">技术卡生成失败：{{ error }}</p>
@@ -247,9 +302,13 @@ onMounted(async () => {
       <article class="tc-section">
         <header>
           <h2>③ 适用资料（证据）</h2>
-          <span class="badge" :class="statusMeta(card.evidence.status).cls">{{ statusMeta(card.evidence.status).label }}</span>
+          <span class="badge" :class="statusMeta(card.evidence.status).cls">{{ evidenceLabel(card.evidence, card.applicability) }}</span>
         </header>
         <p class="muted">{{ card.evidence.message }}</p>
+        <p v-if="card.applicability" class="applicability-note">
+          <b>实车适用性：{{ applicabilityStatusLabel(card.applicability) }}</b>
+          {{ card.applicability.message }}
+        </p>
         <p v-if="card.evidence.strict" class="muted small">
           严格限定条件：{{ Object.entries(card.evidence.filters || {}).map(([k, v]) => `${k}=${v}`).join(" · ") }}（未命中不放宽）
         </p>
@@ -309,6 +368,9 @@ onMounted(async () => {
                 {{ doc.brand }} / {{ doc.series }}<template v-if="doc.year"> · {{ doc.year }}款</template> · {{ doc.doc_type }}
                 <template v-if="(doc.chapters || []).length"> · {{ doc.chapters.slice(0, -1).join(" / ") }}</template>
               </span>
+              <span v-if="doc.applicability" class="muted small">
+                适用性待核验：{{ doc.applicability.source_year ? `原件索引标注 ${doc.applicability.source_year} 款；` : "原件年款未记录；" }}当前实车配置未核验
+              </span>
             </div>
             <span class="open-state" :class="doc.open_state">{{ OPEN_STATE_TEXT[doc.open_state] || doc.open_state }}</span>
             <button class="btn btn-sm" :disabled="doc.open_state === 'unavailable'" @click="openOriginal(doc)">打开原件</button>
@@ -325,7 +387,7 @@ onMounted(async () => {
       </article>
 
       <footer class="legend muted small">
-        状态说明：<span class="badge ok">资料可用</span> 存在合法且适用的证据 ；
+        状态说明：<span class="badge ok">资料可用</span> 证据内容通过核验（不等于实车适用性或授权已核验）；
         <span class="badge warn">配置待确认</span> 需确认车辆配置或维修项目 ；
         <span class="badge none">未找到</span> 完整检索后未命中（不等于没有资料）；
         <span class="badge warn">访问受限</span> 来源存在但当前环境暂无法读取 ；
@@ -405,6 +467,15 @@ h1 { margin: 4px 0 6px; color: var(--primary); font-size: 22px; }
   font-size: 13px;
   color: var(--ink);
 }
+.applicability-note, .rights-review {
+  border-left: 3px solid var(--warning);
+  border-radius: 6px;
+  background: var(--bg-alt);
+  padding: 8px 10px;
+  margin: 8px 0;
+  font-size: 12.5px;
+}
+.rights-review p { margin: 4px 0 0; }
 .pending { margin: 6px 0 0; padding-left: 18px; color: var(--warning); font-size: 13px; }
 .cand-note { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .veh-chip.dtc { border: 1px dashed var(--warning); background: #fff; }

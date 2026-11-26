@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import ipaddress
 import json
 import os
 import re
@@ -88,6 +90,12 @@ def create_handler(chunks_path: Path):
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
+            if _technical_card_is_local_demo_content_path(parsed.path):
+                access_error = _technical_card_demo_access_error_for_handler(self)
+                if access_error is not None:
+                    status, error_code = access_error
+                    self._send_json(status, {"error": error_code})
+                    return
             if parsed.path == "/health":
                 self._send_json(
                     HTTPStatus.OK,
@@ -327,6 +335,12 @@ def create_handler(chunks_path: Path):
 
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
+            if _technical_card_is_local_demo_content_path(parsed.path):
+                access_error = _technical_card_demo_access_error_for_handler(self)
+                if access_error is not None:
+                    status, error_code = access_error
+                    self._send_json(status, {"error": error_code})
+                    return
             if parsed.path == "/sync":
                 self._handle_sync()
                 return
@@ -359,21 +373,75 @@ def create_handler(chunks_path: Path):
                 self._handle_mini_query()
                 return
 
-            if parsed.path == "/technical-card":
+            if parsed.path == "/technical-card/demo":
+                access_error = _technical_card_demo_access_error_for_handler(self)
+                if access_error is not None:
+                    status, error_code = access_error
+                    self._send_json(status, {"error": error_code})
+                    return
                 try:
                     payload = self._read_json()
+                    response_payload = _technical_card_payload(payload, _run_query_pipeline)
+                    response_payload["demo_mode"] = True
+                    response_payload["notices"] = [
+                        "本机演示模式：未接入中台逐来源权利授权，不得用于生产维修决策或对外提供受限资料。",
+                        *(response_payload.get("notices") or []),
+                    ]
+                    self._send_json(HTTPStatus.OK, response_payload)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except Exception:
                     self._send_json(
-                        HTTPStatus.OK,
-                        _technical_card_payload(payload, _run_query_pipeline),
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": "Local demo technical card failed."},
+                    )
+                return
+
+            if parsed.path in {"/technical-card", "/technical-card/source-candidates", "/technical-card/authorized-content"}:
+                auth_error = _technical_card_internal_auth_error(
+                    self.headers.get("Authorization", "")
+                )
+                if auth_error is not None:
+                    status, error_code = auth_error
+                    self._send_json(status, {"error": error_code})
+                    return
+                try:
+                    payload = self._read_json()
+                    if parsed.path == "/technical-card/source-candidates":
+                        response_payload = _technical_card_source_candidates(
+                            payload, retriever_holder["document_registry"]
+                        )
+                    else:
+                        response_payload = _technical_card_authorized_content_payload(
+                            payload,
+                            _run_query_pipeline,
+                            retriever_holder["document_registry"],
+                        )
+                    self._send_json(HTTPStatus.OK, response_payload)
+                except TechnicalCardSourceSelectionIncomplete:
+                    self._send_json(
+                        HTTPStatus.SERVICE_UNAVAILABLE,
+                        {"error": "technical_card_source_selection_incomplete"},
+                    )
+                except StaleTechnicalCardSourceSelection:
+                    self._send_json(
+                        HTTPStatus.CONFLICT,
+                        {"error": "technical_card_candidate_revision_stale"},
+                    )
+                except PermissionError:
+                    self._send_json(
+                        HTTPStatus.FORBIDDEN,
+                        {"error": "technical_card_source_not_authorized"},
                     )
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-                except Exception as exc:
+                except Exception:
                     self._send_json(
                         HTTPStatus.INTERNAL_SERVER_ERROR,
-                        {"error": f"Build technical card failed: {exc}"},
+                        {"error": "Authorized technical card request failed."},
                     )
                 return
+
 
             if parsed.path != "/query":
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
@@ -962,6 +1030,24 @@ def create_handler(chunks_path: Path):
         query_intent = _parse_query_intent_for_api(expanded_question)
         suggested_filters = _suggest_filters_from_query_intent(query_intent)
         filters = _clean_filters(payload.get("filters", {}))
+        allowed_document_ids_raw = payload.get("allowed_document_ids")
+        if allowed_document_ids_raw is None:
+            allowed_document_ids = None
+        else:
+            if (
+                not isinstance(allowed_document_ids_raw, list)
+                or any(
+                    not isinstance(value, str)
+                    or not value.strip()
+                    or value != value.strip()
+                    for value in allowed_document_ids_raw
+                )
+                or len(set(allowed_document_ids_raw)) != len(allowed_document_ids_raw)
+            ):
+                raise ValueError(
+                    "Field 'allowed_document_ids' must contain unique, normalized non-empty strings."
+                )
+            allowed_document_ids = frozenset(allowed_document_ids_raw)
         if bool(payload.get("auto_override_filters")):
             filters = _merge_filters_with_suggested(
                 filters,
@@ -969,7 +1055,12 @@ def create_handler(chunks_path: Path):
                 query_intent,
             )
         top_k = int(payload.get("top_k", 5))
-        results = retriever_holder["retriever"].search(expanded_question, filters=filters, top_k=top_k)
+        results = retriever_holder["retriever"].search(
+            expanded_question,
+            filters=filters,
+            top_k=top_k,
+            allowed_document_ids=allowed_document_ids,
+        )
         effective_filters = filters
         relaxed_from_filters: dict[str, str] | None = None
         if not results and filters and bool(payload.get("auto_relax_filters", True)):
@@ -979,13 +1070,19 @@ def create_handler(chunks_path: Path):
                     expanded_question,
                     filters=relaxed_filters,
                     top_k=top_k,
+                    allowed_document_ids=allowed_document_ids,
                 )
                 if relaxed_results:
                     results = relaxed_results
                     effective_filters = relaxed_filters
                     relaxed_from_filters = filters
         if not results and bool(payload.get("auto_relax_filters", True)):
-            fallback_results = retriever_holder["retriever"].search(question, filters={}, top_k=top_k)
+            fallback_results = retriever_holder["retriever"].search(
+                question,
+                filters={},
+                top_k=top_k,
+                allowed_document_ids=allowed_document_ids,
+            )
             if fallback_results:
                 results = fallback_results
                 relaxed_from_filters = effective_filters
@@ -1011,8 +1108,16 @@ def create_handler(chunks_path: Path):
             retriever_holder["document_registry"],
             retriever_holder["material_index"],
             limit=top_k,
+            allowed_document_ids=allowed_document_ids,
         )
-        material_units = _material_units_for_evidence(evidence, retriever_holder["material_index"])
+        # Derived material units may aggregate content from multiple sources. Until
+        # each unit has its own complete source-rights projection, do not return them
+        # through the authorized-source path.
+        material_units = (
+            []
+            if allowed_document_ids is not None
+            else _material_units_for_evidence(evidence, retriever_holder["material_index"])
+        )
         material_units = [
             _attach_document_to_material_unit(unit, retriever_holder["document_registry"])
             for unit in material_units
@@ -1608,18 +1713,448 @@ def _technical_card_vehicle_section(brand_id: str, series_id: str, notices: list
             f"动力类型存在 {len(fuel_types)} 个候选：{' / '.join(fuel_types[:4])}，需按实车确认"
         )
     year_range = [str(year) for year in series["year_range"] if str(year).strip()]
-    if len(year_range) == 2 and year_range[0] != year_range[1]:
+    if not year_range:
+        vehicle["pending_confirmations"].append("目录未记录年款范围，具体年款需按实车/VIN确认")
+    elif len(year_range) == 2 and year_range[0] != year_range[1]:
         vehicle["pending_confirmations"].append(
             f"年款范围 {year_range[0]}–{year_range[1]}，具体年款需按实车确认"
         )
+    if not engines:
+        vehicle["pending_confirmations"].append("目录未记录发动机/动力总成配置，需按实车/VIN确认")
+    if not fuel_types:
+        vehicle["pending_confirmations"].append("目录未记录动力类型，需按实车/VIN确认")
+    if int(series.get("variant_count") or 0) <= 0:
+        vehicle["pending_confirmations"].append("目录未提供细分配置变体，无法核验具体配置/选装适用性")
     if vehicle["pending_confirmations"]:
-        vehicle["message"] = "已按目录选择限定车辆；车辆身份未经 VIN 级核验，以下配置为候选值，需现场确认。"
+        vehicle["status"] = "conditional"
+        vehicle["message"] = (
+            "已按目录选择限定品牌与车系；车辆身份未经 VIN 级核验，"
+            "目录中的候选配置需按实车确认，未记录的配置不能推断。"
+        )
     else:
-        vehicle["message"] = "已按目录选择限定车辆；车辆身份未经 VIN 级核验。"
+        vehicle["message"] = "已按目录选择限定车辆；车辆身份未经 VIN 级核验，具体实车配置仍需核对。"
     notices.append(
         "车辆身份来自目录选择，未做 VIN 级核验；年款、发动机等配置为候选值，关键施工参数需按实车配置确认。"
     )
     return vehicle
+
+
+def _technical_card_applicability_review(vehicle: dict[str, Any]) -> dict[str, Any]:
+    """Report what the catalog can and cannot prove about the selected real vehicle."""
+    directory_missing_fields: list[str] = []
+    if not vehicle.get("series_id"):
+        directory_missing_fields.append("series")
+    if not vehicle.get("year_range"):
+        directory_missing_fields.append("year_range")
+    if not vehicle.get("fuel_types"):
+        directory_missing_fields.append("fuel_types")
+    if not vehicle.get("engines"):
+        directory_missing_fields.append("engines")
+    if not vehicle.get("variant_count"):
+        directory_missing_fields.append("vehicle_variants")
+
+    labels = {
+        "series": "车系",
+        "year_range": "年款范围",
+        "fuel_types": "动力类型",
+        "engines": "发动机/动力总成",
+        "vehicle_variants": "细分配置变体",
+    }
+    missing = [labels[field] for field in directory_missing_fields]
+    if missing:
+        message = (
+            "目录未记录以下配置字段：" + "、".join(missing) + "；"
+            "当前只确认到目录品牌/车系，尚未核验 VIN、实车年款、动力总成及具体配置。"
+            "资料命中不等于适用于当前实车。"
+        )
+    else:
+        message = (
+            "目录提供的是年款/动力候选信息；当前只选择品牌/车系，尚未核验 VIN、实车年款、"
+            "动力总成及具体配置。资料命中不等于适用于当前实车。"
+        )
+    return {
+        "status": "conditional",
+        "verified": False,
+        "scope_level": "brand_series" if vehicle.get("series_id") else "brand_only",
+        "directory_missing_fields": directory_missing_fields,
+        "unverified_fields": ["vin", "model_year", "fuel_type", "engine", "trim_or_variant"],
+        "message": message,
+    }
+
+
+def _technical_card_source_applicability(
+    source_year: Any,
+    applicability_review: dict[str, Any],
+) -> dict[str, Any]:
+    """A document's indexed year is provenance, not proof of real-vehicle fit."""
+    year = str(source_year or "").strip()
+    prefix = f"原件索引标注 {year} 款；" if year else "原件索引未记录明确年款；"
+    return {
+        "status": "conditional",
+        "verified": False,
+        "source_year": year or None,
+        "message": prefix + str(applicability_review["message"]),
+    }
+
+
+def _technical_card_source_rights_review() -> dict[str, Any]:
+    """The current raw-doc index has no authoritative license/permission contract."""
+    return {
+        "status": "not_recorded",
+        "source": "data/raw-docs/index.jsonl",
+        "message": (
+            "当前原件索引未提供可核验的许可/授权依据，系统尚未核验该资料的可用范围；"
+            "不据此认定允许公开发布、转售或向第三方提供。"
+        ),
+    }
+
+
+class TechnicalCardSourceSelectionIncomplete(RuntimeError):
+    """The provider cannot prove a complete metadata-only candidate set."""
+
+
+class StaleTechnicalCardSourceSelection(RuntimeError):
+    """The candidate list changed or the request context no longer matches."""
+
+
+def _technical_card_internal_auth_error(
+    authorization_header: str,
+) -> tuple[HTTPStatus, str] | None:
+    expected = os.environ.get("TECHNICAL_CARD_INTERNAL_TOKEN", "").strip()
+    if not expected:
+        return (HTTPStatus.SERVICE_UNAVAILABLE, "technical_card_internal_auth_unconfigured")
+    scheme, separator, supplied = str(authorization_header or "").partition(" ")
+    if (
+        not separator
+        or scheme.lower() != "bearer"
+        or not supplied.strip()
+        or not hmac.compare_digest(supplied.strip(), expected)
+    ):
+        return (HTTPStatus.UNAUTHORIZED, "technical_card_internal_unauthorized")
+    return None
+
+
+def _technical_card_demo_request_allowed(client_address: str, server_address: str) -> bool:
+    """Allow the local demo only when both client and server are loopback."""
+    try:
+        return (
+            ipaddress.ip_address(client_address).is_loopback
+            and ipaddress.ip_address(server_address).is_loopback
+        )
+    except ValueError:
+        return False
+
+
+def _technical_card_demo_access_error(
+    client_address: str, server_address: str
+) -> tuple[HTTPStatus, str] | None:
+    if os.environ.get("TECHNICAL_CARD_DEMO_MODE", "").strip().lower() not in {"1", "true"}:
+        return (HTTPStatus.SERVICE_UNAVAILABLE, "technical_card_demo_mode_disabled")
+    if not _technical_card_demo_request_allowed(client_address, server_address):
+        return (HTTPStatus.FORBIDDEN, "technical_card_demo_loopback_only")
+    return None
+
+
+def _technical_card_is_local_demo_content_path(path: str) -> bool:
+    if path in {"/query", "/mini/query"}:
+        return True
+    return path.startswith((
+        "/chunks/", "/raw-docs/", "/page-images/", "/manual-viewer/",
+        "/manual-open/", "/manuals/", "/documents/",
+    ))
+
+
+def _technical_card_demo_access_error_for_handler(handler: Any) -> tuple[HTTPStatus, str] | None:
+    try:
+        client_address = handler.client_address[0]
+        server_address = handler.server.server_address[0]
+    except (AttributeError, IndexError, TypeError):
+        return (HTTPStatus.SERVICE_UNAVAILABLE, "technical_card_demo_context_unavailable")
+    return _technical_card_demo_access_error(client_address, server_address)
+
+
+def _technical_card_metadata_field_matches(value: Any, expected: str) -> bool:
+    left = re.sub(r"[\s_\-·/]+", "", str(value or "")).casefold()
+    right = re.sub(r"[\s_\-·/]+", "", str(expected or "")).casefold()
+    left = re.sub(r"[（）()【】\[\]{}:：,，.。]+", "", left)
+    right = re.sub(r"[（）()【】\[\]{}:：,，.。]+", "", right)
+    return bool(left and right and (left in right or right in left))
+
+
+def _technical_card_source_candidates(
+    payload: dict[str, Any],
+    document_registry: dict[str, Any],
+) -> dict[str, Any]:
+    """Return a complete, metadata-only source set; never inspect chunk text."""
+    brand_id = _technical_card_scope_text(payload.get("brand_id"))
+    series_id = _technical_card_scope_text(payload.get("series_id"))
+    doc_type = _technical_card_scope_text(payload.get("doc_type"))
+    intent_text = _technical_card_scope_text(payload.get("intent_text"))
+    top_k = _safe_int(payload.get("top_k")) or 5
+    if not brand_id or not series_id:
+        raise ValueError("brand_id and series_id are required for source selection")
+    if not doc_type and not intent_text:
+        raise ValueError("doc_type or intent_text is required for source selection")
+    if doc_type and _technical_card_doc_label(doc_type) is None:
+        raise ValueError(f"Unknown document type: {doc_type}")
+
+    try:
+        vehicle = _technical_card_vehicle_section(brand_id, series_id, [])
+    except LookupError as exc:
+        raise ValueError("Selected series does not belong to the selected brand") from exc
+    if not vehicle.get("series_id"):
+        raise ValueError("A valid catalog series must be selected")
+    brand_filter = str(vehicle.get("brand_name_cn") or "").strip()
+    model_filter = _technical_card_series_model_scope(
+        str(vehicle.get("brand_name_en") or ""),
+        brand_filter,
+        str(vehicle.get("series_name_cn") or ""),
+    )
+    if not brand_filter or not model_filter:
+        raise TechnicalCardSourceSelectionIncomplete(
+            "The selected vehicle does not have complete source-filter metadata"
+        )
+
+    records = document_registry.get("records") if isinstance(document_registry, dict) else None
+    if not isinstance(records, list) or not records:
+        raise TechnicalCardSourceSelectionIncomplete("Document registry is unavailable or empty")
+
+    candidates_by_id: dict[str, dict[str, Any]] = {}
+    revision_fields_by_id: dict[str, dict[str, Any]] = {}
+    for record in records:
+        if not isinstance(record, dict):
+            raise TechnicalCardSourceSelectionIncomplete("Document registry contains a non-object row")
+        record_brand = str(record.get("brand") or "").strip()
+        record_model = str(record.get("model") or "").strip()
+        record_doc_type = str(record.get("doc_type") or "").strip()
+        if not record_brand or not record_model:
+            continue
+        if not _technical_card_metadata_field_matches(record_brand, brand_filter):
+            continue
+        if not _technical_card_metadata_field_matches(record_model, model_filter):
+            continue
+        if doc_type and record_doc_type != doc_type:
+            continue
+        document_id = str(record.get("document_id") or "").strip()
+        if not document_id:
+            raise TechnicalCardSourceSelectionIncomplete(
+                "A matching document registry row has no stable document ID"
+            )
+        public_candidate = {
+            "document_id": document_id,
+            "title": str(record.get("title") or ""),
+            "brand": record_brand,
+            "model": record_model,
+            "year": str(record.get("year") or ""),
+            "system": str(record.get("system") or ""),
+            "doc_type": record_doc_type,
+            "version": str(record.get("version") or ""),
+            "review_status": str(record.get("review_status") or ""),
+        }
+        revision_fields = {
+            **public_candidate,
+            "source_uri": str(record.get("source_uri") or ""),
+            "canonical_source_uri": str(record.get("canonical_source_uri") or ""),
+            "original_source_uri": str(record.get("original_source_uri") or ""),
+            "created_at": str(record.get("created_at") or ""),
+            "file_size_bytes": record.get("file_size_bytes"),
+        }
+        previous = revision_fields_by_id.get(document_id)
+        if previous is not None and previous != revision_fields:
+            raise TechnicalCardSourceSelectionIncomplete(
+                "Document registry contains conflicting metadata for one document ID"
+            )
+        candidates_by_id[document_id] = public_candidate
+        revision_fields_by_id[document_id] = revision_fields
+
+    candidates = [candidates_by_id[key] for key in sorted(candidates_by_id)]
+    revision_rows = [revision_fields_by_id[key] for key in sorted(revision_fields_by_id)]
+    query_context = {
+        "brand_id": brand_id,
+        "series_id": series_id,
+        "doc_type": doc_type,
+        "intent_text": intent_text,
+        "top_k": top_k,
+    }
+    query_fingerprint = hashlib.sha256(
+        json.dumps(query_context, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    candidate_revision = hashlib.sha256(
+        json.dumps(revision_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return {
+        "schema_version": "technical-card.source-candidates.v1",
+        "complete": True,
+        "query_fingerprint": query_fingerprint,
+        "candidate_revision": candidate_revision,
+        "candidate_count": len(candidates),
+        "candidates": candidates,
+    }
+
+
+def _technical_card_chunk_document_id(chunk: dict[str, Any]) -> str:
+    direct = str(chunk.get("document_id") or "").strip()
+    if direct:
+        return direct
+    metadata = chunk.get("metadata")
+    if isinstance(metadata, dict):
+        registry = metadata.get("document_registry")
+        if isinstance(registry, dict):
+            return str(registry.get("document_id") or "").strip()
+    return ""
+
+
+def _strip_direct_source_links(value: Any) -> Any:
+    blocked_keys = {
+        "source_uri",
+        "original_source_uri",
+        "canonical_source_uri",
+        "manual_link",
+        "oss_key",
+        "source_file",
+        "file_url",
+        "object_key",
+        "signed_url",
+        "download_url",
+        "material_unit",
+        "material_unit_id",
+        "material_units",
+    }
+    if isinstance(value, dict):
+        return {
+            key: _strip_direct_source_links(item)
+            for key, item in value.items()
+            if key not in blocked_keys
+        }
+    if isinstance(value, list):
+        return [_strip_direct_source_links(item) for item in value]
+    return value
+
+
+def _technical_card_document_id_from_item(item: dict[str, Any]) -> str:
+    direct = str(item.get("document_id") or "").strip()
+    if direct:
+        return direct
+    document = item.get("document")
+    if isinstance(document, dict):
+        return str(document.get("document_id") or "").strip()
+    metadata = item.get("metadata")
+    if isinstance(metadata, dict):
+        registry = metadata.get("document_registry")
+        if isinstance(registry, dict):
+            return str(registry.get("document_id") or "").strip()
+    return ""
+
+
+def _technical_card_authorized_content_payload(
+    payload: dict[str, Any],
+    run_query_pipeline,
+    document_registry: dict[str, Any],
+) -> dict[str, Any]:
+    """Read content only for a metadata candidate set approved by the middle platform."""
+    selection = _technical_card_source_candidates(payload, document_registry)
+    if (
+        payload.get("candidate_revision") != selection["candidate_revision"]
+        or payload.get("query_fingerprint") != selection["query_fingerprint"]
+    ):
+        raise StaleTechnicalCardSourceSelection("Candidate set or query context changed")
+
+    raw_allowed_ids = payload.get("allowed_document_ids")
+    if (
+        not isinstance(raw_allowed_ids, list)
+        or any(
+            not isinstance(value, str)
+            or not value.strip()
+            or value != value.strip()
+            for value in raw_allowed_ids
+        )
+        or len(set(raw_allowed_ids)) != len(raw_allowed_ids)
+    ):
+        raise ValueError("allowed_document_ids must be a list of unique normalized document IDs")
+    allowed_ids = frozenset(raw_allowed_ids)
+    candidate_ids = {item["document_id"] for item in selection["candidates"]}
+    if not allowed_ids.issubset(candidate_ids):
+        raise PermissionError("The allowlist contains a document outside the selected candidate set")
+
+    safe_payload = dict(payload)
+    safe_payload["allowed_document_ids"] = list(sorted(allowed_ids))
+    safe_payload["skip_originals"] = True
+    if allowed_ids:
+        card = _technical_card_payload(safe_payload, run_query_pipeline)
+    else:
+        card = _technical_card_payload(
+            safe_payload,
+            lambda query_payload: {
+                "evidence": [],
+                "verification": {
+                    "status": "insufficient_evidence",
+                    "confidence": 0.0,
+                    "issues": [{"code": "no_authorized_sources", "severity": "warning"}],
+                },
+                "material_units": [],
+                "filters": query_payload.get("filters") or {},
+                "trace_id": "",
+            },
+        )
+
+    evidence_section = card.get("evidence")
+    if not isinstance(evidence_section, dict):
+        raise RuntimeError("Technical card evidence section is malformed")
+    items = evidence_section.get("items")
+    if not isinstance(items, list):
+        raise RuntimeError("Technical card evidence items are malformed")
+    for item in items:
+        if not isinstance(item, dict):
+            raise PermissionError("Evidence item has no verifiable document identity")
+        document_id = _technical_card_document_id_from_item(item)
+        if not document_id or document_id not in allowed_ids:
+            raise PermissionError("Evidence response contains a document outside the allowlist")
+        item["source_ref"] = {
+            "document_id": document_id,
+            "page_start": item.get("page_start"),
+            "page_end": item.get("page_end"),
+        }
+    evidence_section["material_units"] = []
+    card["originals"] = {
+        "status": "restricted",
+        "message": "原件内容需经中台逐来源权利核验后通过单独阅读入口访问。",
+        "results": [],
+        "total": 0,
+    }
+    if allowed_ids:
+        rights_status = "upstream_authorization_asserted"
+        rights_message = (
+            "知识服务仅返回调用方显式列出的来源；本服务不授予或推断许可。"
+            "中台必须在读取前及发布前核验来源权利。"
+        )
+    elif selection["candidate_count"] == 0:
+        rights_status = "no_registered_candidates"
+        rights_message = "当前严格车辆范围内没有已登记的来源候选。"
+    else:
+        rights_status = "no_authorized_sources"
+        rights_message = "存在来源候选,但没有来源通过中台当前资料权利核验。"
+
+    card["source_rights_review"] = {
+        "status": rights_status,
+        "source": "repair-ai-middle-platform",
+        "message": rights_message,
+    }
+    card["authorization_binding"] = {
+        "query_fingerprint": selection["query_fingerprint"],
+        "candidate_revision": selection["candidate_revision"],
+        "authorized_document_count": len(allowed_ids),
+    }
+    if items:
+        card["card_status"] = "ready" if evidence_section.get("status") == "ready" else "partial"
+    elif selection["candidate_count"] == 0:
+        card["card_status"] = "missing"
+        card["originals"]["status"] = "missing"
+        card["originals"]["message"] = rights_message
+    elif not allowed_ids:
+        card["card_status"] = "restricted"
+    else:
+        card["card_status"] = "missing"
+    return _strip_direct_source_links(card)
 
 
 def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict[str, Any]:
@@ -1640,6 +2175,8 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
     ]
 
     vehicle = _technical_card_vehicle_section(brand_id, series_id, notices)
+    applicability_review = _technical_card_applicability_review(vehicle)
+    source_rights_review = _technical_card_source_rights_review()
     brand_name = str(vehicle.get("brand_name_cn") or "")
     series_name = str(vehicle.get("series_name_cn") or "")
 
@@ -1712,7 +2249,9 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
         strict_filters["system"] = resolved_system["system_name_cn"]
     if len(dtc_codes) == 1:
         strict_filters["dtc"] = dtc_codes[0]
-    can_query = bool(brand_id) and has_intent
+    # Brand-only scope is not one vehicle. Do not return cross-series results
+    # while the selected series remains unconfirmed.
+    can_query = bool(vehicle.get("series_id")) and has_intent
 
     evidence_section: dict[str, Any] = {
         "status": "conditional",
@@ -1723,9 +2262,10 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
         "material_units": [],
         "verification": None,
         "trace_id": "",
+        "applicability": applicability_review,
     }
-    if not brand_id:
-        evidence_section["message"] = "车辆未确认，检索未执行。"
+    if not vehicle.get("series_id"):
+        evidence_section["message"] = "品牌与车系尚未同时确认，严格车型检索未执行。"
     elif not has_intent:
         evidence_section["message"] = "维修项目未明确，检索未执行。"
     else:
@@ -1734,15 +2274,16 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
             question_parts.append(doc_label)
         question = " ".join(question_parts)
         try:
-            result = run_query_pipeline(
-                {
-                    "question": question,
-                    "filters": strict_filters,
-                    "top_k": top_k,
-                    "auto_relax_filters": False,
-                    "auto_override_filters": False,
-                }
-            )
+            query_payload = {
+                "question": question,
+                "filters": strict_filters,
+                "top_k": top_k,
+                "auto_relax_filters": False,
+                "auto_override_filters": False,
+            }
+            if "allowed_document_ids" in payload:
+                query_payload["allowed_document_ids"] = payload["allowed_document_ids"]
+            result = run_query_pipeline(query_payload)
         except Exception as exc:
             evidence_section["status"] = "error"
             evidence_section["message"] = f"证据检索失败：{str(exc)[:160]}"
@@ -1750,15 +2291,30 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
             verification = result.get("verification") or {}
             items = result.get("evidence") or []
             evidence_section["filters"] = result.get("filters") or strict_filters
-            evidence_section["items"] = items
+            evidence_section["items"] = [
+                {
+                    **item,
+                    "applicability": _technical_card_source_applicability(
+                        item.get("year") or (
+                            item.get("document", {}).get("year")
+                            if isinstance(item.get("document"), dict)
+                            else None
+                        ),
+                        applicability_review,
+                    ),
+                }
+                for item in items
+                if isinstance(item, dict)
+            ]
             evidence_section["material_units"] = result.get("material_units") or []
             evidence_section["verification"] = verification
             evidence_section["trace_id"] = str(result.get("trace_id") or "")
             if items:
                 verification_status = str(verification.get("status") or "unknown")
-                evidence_section["status"] = "ready"
+                evidence_section["status"] = "ready" if verification_status == "verified" else "conditional"
                 evidence_section["message"] = (
                     f"严格限定检索命中 {len(items)} 条证据；验证状态 {verification_status}。"
+                    + ("证据尚未通过核验，仅供进一步查证，不能据此认定施工步骤或参数。" if verification_status != "verified" else "")
                 )
                 if verification_status != "verified":
                     notices.append(
@@ -1782,7 +2338,10 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
         "results": [],
         "total": 0,
     }
-    if not can_query:
+    if payload.get("skip_originals"):
+        originals_section["status"] = "restricted"
+        originals_section["message"] = "原件内容需经中台逐来源授权后通过单独阅读入口访问。"
+    elif not can_query:
         originals_section["message"] = "车辆或维修项目未确认，原件未检索。"
     else:
         raw_scope: dict[str, str] = {"brand_id": brand_id}
@@ -1813,6 +2372,10 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
                 originals_section["total"] = len(rows)
             for item in originals_section["results"]:
                 item["open_state"] = _raw_doc_open_state(str(item.get("oss_key") or ""))
+                item["applicability"] = _technical_card_source_applicability(
+                    item.get("year"),
+                    applicability_review,
+                )
             open_states = {str(item.get("open_state")) for item in originals_section["results"]}
             if not originals_section["results"]:
                 originals_section["status"] = "missing"
@@ -1848,6 +2411,7 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
     )
     if (
         vehicle["status"] == "ready"
+        and applicability_review["status"] == "verified"
         and intent["status"] == "ready"
         and evidence_section["status"] == "ready"
         and originals_section["status"] in {"ready", "missing"}
@@ -1857,6 +2421,15 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
         card_status = "partial"
     elif "error" in section_statuses:
         card_status = "error"
+    elif "restricted" in section_statuses:
+        card_status = "restricted"
+    elif (
+        bool(vehicle.get("series_id"))
+        and intent["status"] == "ready"
+        and evidence_section["status"] == "missing"
+        and originals_section["status"] == "missing"
+    ):
+        card_status = "missing"
     elif "conditional" in section_statuses:
         card_status = "conditional"
     else:
@@ -1873,6 +2446,8 @@ def _technical_card_payload(payload: dict[str, Any], run_query_pipeline) -> dict
             "intent_text": intent_text,
         },
         "vehicle": vehicle,
+        "applicability": applicability_review,
+        "source_rights_review": source_rights_review,
         "intent": intent,
         "evidence": evidence_section,
         "originals": originals_section,
@@ -1901,6 +2476,7 @@ def _expand_diagnostic_page_group(
     registry: dict[str, dict[str, Any]],
     material_index: dict[str, dict[str, Any]],
     limit: int,
+    allowed_document_ids: frozenset[str] | None = None,
 ) -> list[dict[str, Any]]:
     expanded = list(evidence)
     seen_keys = {_evidence_dedupe_key(item) for item in expanded}
@@ -1914,6 +2490,11 @@ def _expand_diagnostic_page_group(
             continue
         next_chunk = by_source_page.get((source_uri, page_end + 1))
         if not next_chunk:
+            continue
+        if (
+            allowed_document_ids is not None
+            and _technical_card_chunk_document_id(next_chunk) not in allowed_document_ids
+        ):
             continue
         enriched = _attach_material_mapping(
             _attach_document_registry(
@@ -2600,22 +3181,50 @@ def _chunk_detail(
     )
 
 
-_RAW_DOCS_INDEX_CACHE: dict[str, Any] = {"mtime": None, "rows": []}
+class RawDocsIndexError(RuntimeError):
+    """A source-index failure, distinct from bad query input or no matches."""
+
+
+_RAW_DOCS_INDEX_CACHE: dict[str, Any] = {"state": None, "rows": []}
 
 
 def _load_raw_docs_index() -> list[dict[str, Any]]:
     path = RAW_DOCS_INDEX_PATH
-    if not path.exists():
-        return []
-    mtime = path.stat().st_mtime
-    if _RAW_DOCS_INDEX_CACHE["mtime"] == mtime:
+    try:
+        stat = path.stat()
+    except OSError as exc:
+        raise RawDocsIndexError("Raw-document index is unavailable; check the local index file.") from exc
+    state = (str(path.resolve()), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+    if _RAW_DOCS_INDEX_CACHE.get("state") == state:
         return _RAW_DOCS_INDEX_CACHE["rows"]
-    rows = [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    _RAW_DOCS_INDEX_CACHE.update({"mtime": mtime, "rows": rows})
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise RawDocsIndexError("Raw-document index could not be read; check access and UTF-8 encoding.") from exc
+    rows = []
+    for line_number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise ValueError("row must be an object")
+            for field in ("oss_key", "brand", "title"):
+                if not isinstance(row.get(field), str) or not row[field].strip():
+                    raise ValueError(f"{field} must be a non-empty string")
+            _validate_raw_doc_key(row["oss_key"])
+            for field in ("series", "year", "system", "doc_type"):
+                if field in row and not isinstance(row[field], str):
+                    raise ValueError(f"{field} must be a string")
+            chapters = row.get("chapters", [])
+            if not isinstance(chapters, list) or any(not isinstance(part, str) for part in chapters):
+                raise ValueError("chapters must be a list of strings")
+        except ValueError as exc:
+            # Do not classify broken server data as a bad user request, skip
+            # damaged rows, or publish a partially loaded index as complete.
+            raise RawDocsIndexError(f"Raw-document index has an invalid record at line {line_number}.") from exc
+        rows.append(row)
+    _RAW_DOCS_INDEX_CACHE.update({"state": state, "rows": rows})
     return rows
 
 

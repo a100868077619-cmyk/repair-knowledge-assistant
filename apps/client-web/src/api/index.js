@@ -100,11 +100,19 @@ export function runQuery(question, filters = {}, { autoRelaxFilters = true } = {
   });
 }
 
-/** Knowledge-side dynamic technical card: strict catalog scope, honest
- * section statuses (ready/conditional/missing/restricted/error). The card
- * never relaxes vehicle scope server-side; pass catalog ids, not labels. */
+/** A brand alone is not an exact vehicle. Require both catalog ids and
+ * a repair intent or controlled document type before offering a card. */
+export function canBuildTechnicalCard(scope = {}) {
+  return typeof scope.brand_id === "string" && !!scope.brand_id.trim()
+    && typeof scope.series_id === "string" && !!scope.series_id.trim()
+    && ((typeof scope.doc_type === "string" && !!scope.doc_type.trim())
+      || (typeof scope.intent_text === "string" && !!scope.intent_text.trim()));
+}
+
+/** Local-only technical-card demo. It is disabled by default and must never
+ * be treated as the middle-platform's per-source authorization flow. */
 export function buildTechnicalCard(scope = {}) {
-  return request("/technical-card", {
+  return request("/technical-card/demo", {
     method: "POST",
     body: JSON.stringify({
       brand_id: typeof scope.brand_id === "string" ? scope.brand_id : "",
